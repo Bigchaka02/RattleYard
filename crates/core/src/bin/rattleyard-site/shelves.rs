@@ -51,7 +51,7 @@ fn ranked(title: &str, apps: &[&App], fact: impl Fn(&App) -> String) -> String {
                 tile = tile(app),
                 name = esc(&app.manifest.name),
                 fact = esc(&fact(app)),
-                stars = star_count(app.meta.stars),
+                stars = app.star_count().map(star_count).unwrap_or_default(),
             )
         })
         .collect();

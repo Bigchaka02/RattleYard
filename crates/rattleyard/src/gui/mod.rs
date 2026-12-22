@@ -638,11 +638,10 @@ fn capitalize(s: &str) -> String {
 
 /// "Star · 71k": how many have starred it already. Without a count, the
 /// label alone.
-fn star_label(label: &str, stars: u64) -> String {
-    if stars == 0 {
-        label.to_string()
-    } else {
-        format!("{label} · {}", short_number(stars))
+fn star_label(label: &str, stars: Option<u64>) -> String {
+    match stars {
+        Some(n) => format!("{label} · {}", short_number(n)),
+        None => label.to_string(),
     }
 }
 
@@ -1530,10 +1529,10 @@ mod tests {
 
     #[test]
     fn star_buttons_show_how_many_starred_already() {
-        assert_eq!(star_label("Star", 71_234), "Star · 71.2k");
-        assert_eq!(star_label("Star", 136_000), "Star · 136k");
-        assert_eq!(star_label("Star", 512), "Star · 512");
-        assert_eq!(star_label("Star", 0), "Star");
+        assert_eq!(star_label("Star", Some(71_234)), "Star · 71.2k");
+        assert_eq!(star_label("Star", Some(136_000)), "Star · 136k");
+        assert_eq!(star_label("Star", Some(512)), "Star · 512");
+        assert_eq!(star_label("Star", None), "Star");
     }
 
     #[test]

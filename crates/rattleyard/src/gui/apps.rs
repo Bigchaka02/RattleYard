@@ -483,18 +483,18 @@ impl RattleYard {
             .into()
     }
 
-    /// A star count, or nothing for 0: see `App::star_count`.
-    pub(super) fn stars<'a>(&self, n: u64) -> Element<'a, Message> {
-        if n == 0 {
-            return Space::new().into();
-        }
+    /// The app's star count, or nothing where it is not known.
+    pub(super) fn stars<'a>(&self, app: &App) -> Option<Element<'a, Message>> {
         let theme = self.theme();
-        rich_text![
-            span::<(), _>("★ ").color(style::GREEN),
-            span(short_number(n)).color(style::muted(&theme))
-        ]
-        .size(12.5)
-        .into()
+        let count = short_number(app.star_count()?);
+        Some(
+            rich_text![
+                span::<(), _>("★ ").color(style::GREEN),
+                span(count).color(style::muted(&theme))
+            ]
+            .size(12.5)
+            .into(),
+        )
     }
 
     /// The app suggested for each program found here: its first alternative
@@ -647,7 +647,7 @@ impl RattleYard {
                 )
                 .width(FILL)
                 .clip(true),
-            container(self.stars(app.meta.stars)).width(64).align_x(Alignment::End),
+            container(self.stars(app)).width(64).align_x(Alignment::End),
             container(self.action(app)).width(96).align_x(Alignment::End),
         ]
         .spacing(14)
@@ -778,7 +778,7 @@ impl RattleYard {
                 }),
             row![
                 text(app.manifest.name.clone()).size(16).font(style::SEMIBOLD),
-                self.stars(app.meta.stars)
+                self.stars(app)
             ]
             .spacing(10)
             .align_y(Alignment::Center),
@@ -1701,7 +1701,7 @@ impl RattleYard {
                 steps.wrap().vertical_spacing(8),
                 soft_line(),
                 row![
-                    button(starred(star_label("Star on GitHub", app.meta.stars), 13.5, style::MEDIUM).height(FILL))
+                    button(starred(star_label("Star on GitHub", app.star_count()), 13.5, style::MEDIUM).height(FILL))
                         .height(34)
                         .padding([0, 14])
                         .style(style::secondary)

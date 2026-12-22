@@ -164,7 +164,7 @@ impl RattleYard {
                 let mut name = row![
                     text(app.manifest.name.clone()).size(15).font(style::SEMIBOLD),
                     fit(*rel),
-                    self.stars(app.meta.stars),
+                    self.stars(app),
                 ]
                 .spacing(10)
                 .align_y(Alignment::Center);

@@ -152,10 +152,7 @@ fn feature_row(index: &Index, claim: &Claim) -> String {
 /// A link to the repository, where the visitor stars it. Outside
 /// `.downloads`, which crates/site-web empties down to one button.
 fn star(app: &App) -> String {
-    let count = match app.meta.stars {
-        0 => String::new(),
-        n => format!(" · {}", stars(n)),
-    };
+    let count = app.star_count().map(|n| format!(" · {}", stars(n))).unwrap_or_default();
     format!(
         "<p class=\"star\"><a class=\"button quiet\" href=\"{}\" rel=\"noopener\">{}Star on GitHub{count}</a> <span>Like it? A star tells its developers it helped.</span></p>\n",
         esc(&app.manifest.repository),

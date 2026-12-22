@@ -157,7 +157,7 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
         old = esc(&old.join(", ")),
         name = esc(&app.manifest.name),
         about = esc(app.description()),
-        stars = star_count(app.meta.stars),
+        stars = app.star_count().map(star_count).unwrap_or_default(),
     )
 }
 

@@ -290,9 +290,9 @@ impl RattleYard {
                         STAR_SLOT,
                         self.index
                             .app(&r.id)
-                            .filter(|app| app.star_count().is_some())
-                            .map(|app| {
-                                button(self.stars(app.meta.stars))
+                            .and_then(|app| Some((app, self.stars(app)?)))
+                            .map(|(app, stars)| {
+                                button(stars)
                                     .padding([4, 6])
                                     .style(style::quiet)
                                     .on_press(Message::Url(app.manifest.repository.clone()))
