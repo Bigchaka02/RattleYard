@@ -2,6 +2,8 @@
 
 A Cloudflare Worker with RattleYard's search API and a read-only remote MCP server, written in Rust and compiled to WebAssembly. It installs nothing. Installing goes through `rattleyard install <id>` or the local MCP server, `rattleyard mcp`.
 
+It is not deployed. `rattleyard.example` is a placeholder: a name that nobody can register, until RattleYard has a domain of its own.
+
 ## How it is built
 
 | Part | What it does |
@@ -12,7 +14,7 @@ A Cloudflare Worker with RattleYard's search API and a read-only remote MCP serv
 
 Because search and records come from `crates/core`, the API ranks exactly like `rattleyard search`. There is no second implementation to keep in step.
 
-The release build is optimized for size, except `serde_json` and `rattleyard-core`, which parse the index and search it: those use `opt-level = 3`. That makes the upload about a quarter larger, 356 KB instead of 284 KB with gzip.
+The release build is optimized for size, except `serde_json` and `rattleyard-core`, which parse the index and search it: those use `opt-level = 3`. That makes the upload about a quarter larger.
 
 ## What it serves
 
@@ -34,7 +36,7 @@ While it has a copy, it answers from that and refreshes it after the response. T
 
 Successful `GET` answers are `public, max-age=300`, so a client may reuse them for five minutes. Everything else is `no-store`.
 
-[Workers Cache](https://developers.cloudflare.com/workers/cache/) is off (`cache` in `wrangler.jsonc`), because the rate limit did not hold with it on. On 2026-12-22, 225 different searches from one address in 20 seconds all got a `200`, while `/mcp`, which skips that cache, got `429` after about 100 requests. After turning it on again, test the limit on the deployed Worker with searches that are all different.
+[Workers Cache](https://developers.cloudflare.com/workers/cache/) is off (`cache` in `wrangler.jsonc`). Upstream measured on its own Worker that the rate limit does not hold with it on. To turn it on, first test the limit on the deployed Worker with searches that are all different.
 
 ## Privacy and limits
 
@@ -59,13 +61,9 @@ curl 'http://localhost:8787/v1/search?q=vscode'
 
 ## Deploy
 
-`.github/workflows/worker.yml` tests every change and deploys from `main` when `worker/`, `crates/api` or `crates/core` changed. It builds before the token is in any environment, then uploads `build/` with `RATTLEYARD_PREBUILT=1` so the deploy step runs no build. Deploys run once these are set in the repository:
+`.github/workflows/worker.yml` tests every change, and deploys from `main` when `worker/`, `crates/api` or `crates/core` changed. It is asleep until the repository variable `RATTLEYARD_LIVE` is `true`; before that it runs by hand only. It builds before the token is in any environment, then uploads `build/` with `RATTLEYARD_PREBUILT=1`, so the deploy step runs no build. It deploys nothing until RattleYard has a domain on Cloudflare, which replaces `rattleyard.example` in `wrangler.jsonc`, and these are set in the repository:
 
-- secret `CLOUDFLARE_API_TOKEN`: Workers Scripts Edit on the account, Workers Routes Edit on the rattleyard.example zone
+- secret `CLOUDFLARE_API_TOKEN`: Workers Scripts Edit on the account, Workers Routes Edit on the domain's zone
 - variable (or secret) `CLOUDFLARE_ACCOUNT_ID`
 
-By hand: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy` (builds first). The Worker answers only on the custom domain `api.rattleyard.example`; `workers.dev` and preview URLs are off.
-
-## MCP Registry
-
-`server.json` at the repository root lists the remote MCP server in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.bigchaka02/rattleyard`. Publishing under the organization's name needs an owner of `Bigchaka02` and a personal access token (`ghp_…`) with `read:org`; the `gh` CLI's token and the device login are refused. To publish a new version, raise `version` in `server.json`, then run `mcp-publisher login github --token <token>` and `mcp-publisher publish` from the repository root.
+By hand: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy` (builds first). The Worker answers only on its own domain; `workers.dev` and preview URLs are off.

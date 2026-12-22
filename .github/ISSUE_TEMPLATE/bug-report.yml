@@ -21,9 +21,8 @@ body:
     attributes:
       label: System
       options:
-        - Windows
-        - macOS
-        - Linux
+        - Linux (x86-64)
+        - Windows with WSL2
         - Not relevant
     validations:
       required: true

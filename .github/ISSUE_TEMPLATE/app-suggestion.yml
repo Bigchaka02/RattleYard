@@ -1,5 +1,5 @@
 name: App suggestion
-description: Suggest an application for the registry.
+description: Suggest a program written in Rattle for the registry.
 title: "App suggestion: "
 labels: ["new app"]
 body:
@@ -7,6 +7,7 @@ body:
     id: repository
     attributes:
       label: Repository
+      description: It needs a release with a Linux x86-64 program that Rattle compiled.
       placeholder: https://github.com/owner/repo
     validations:
       required: true
