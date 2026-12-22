@@ -194,26 +194,23 @@ pub(super) fn linux_download(m: &Manifest, assets: &[assets::Asset]) -> Option<L
         let url = o.url.clone()?;
         return Some(LinuxDownload {
             name: rattleyard_core::manifest::url_file_name(&url).to_string(),
-            sha256: o.sha256.clone(),
+            sha256: o.sha256.as_deref().map(str::to_ascii_lowercase),
             url,
             format,
         });
     }
-    let target = Platform::from_key("linux-x86_64")?;
-    [(false, false), (true, true)].into_iter().find_map(|(deb, rpm)| {
-        match assets::resolve(assets, target, release_filter(m, Os::Linux, deb, rpm)?) {
-            Resolution::Selected { asset, format, .. } => Some(LinuxDownload {
-                name: asset.name.clone(),
-                url: asset.url.clone(),
-                format,
-                sha256: asset
-                    .digest
-                    .as_deref()
-                    .and_then(virustotal::sha256_of)
-                    .map(str::to_string),
-            }),
-            _ => None,
-        }
+    let file = linux_file(m, assets)?;
+    // The manifest's `type` settles it, as in `assets::resolve`.
+    let stated = release_filter(m, Os::Linux, true, true)?.format;
+    Some(LinuxDownload {
+        format: stated.or(assets::classify(&file.name).format)?,
+        sha256: file
+            .digest
+            .as_deref()
+            .and_then(virustotal::sha256_of)
+            .map(str::to_ascii_lowercase),
+        name: file.name,
+        url: file.url,
     })
 }
 
@@ -237,6 +234,25 @@ mod tests {
     use super::*;
     use crate::test_support::{OLD, TAR, new_project};
     use rattleyard_core::registry::{Index, sample};
+
+    #[test]
+    fn the_file_for_linux_x86_64_has_the_type_the_manifest_states() {
+        let mut app = new_project(&["tool_1.0_amd64.deb", "tool-1.0.x86_64.rpm"]);
+        let download = |a: &rattleyard_core::registry::App| {
+            let f = linux_download(&a.manifest, &a.meta.assets).unwrap();
+            (f.name, f.format)
+        };
+        assert_eq!(download(&app), ("tool_1.0_amd64.deb".into(), Format::Deb));
+
+        app.meta.assets[0].name = "tool-linux-x86_64.stripped".into();
+        app.manifest = Manifest::parse(
+            "name = \"tool\"\nrepository = \"https://github.com/a/tool\"\n[install.linux]\ntype = \"binary\"\n\
+             asset_pattern = \"tool-linux-*\"\narches = [\"x86_64\"]\n",
+            "tool",
+        )
+        .unwrap();
+        assert_eq!(download(&app), ("tool-linux-x86_64.stripped".into(), Format::Binary));
+    }
 
     #[test]
     fn linux_counts_when_its_only_builds_are_deb_and_rpm() {

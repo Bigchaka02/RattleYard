@@ -7,7 +7,7 @@
 
 use super::audit::{AppReview, Check, FileRef, Outcome, Target, plain};
 use super::compiled;
-use super::release_files::{linux_file, offered_files};
+use super::release_files::{linux_download, offered_files};
 use super::resolve::enrich;
 use rattleyard_core::github;
 use rattleyard_core::manifest::{Manifest, Source};
@@ -574,14 +574,11 @@ pub fn review_one(
             "Enough people use it to notice a bad release: no scan needed.",
         ));
     }
-    let linux = linux_file(&app.manifest, &app.meta.assets).map(|a| FileRef {
-        sha256: a
-            .digest
-            .as_deref()
-            .and_then(virustotal::sha256_of)
-            .map(str::to_ascii_lowercase),
-        name: a.name,
-        url: a.url,
+    // The file whose programs `compiled` read.
+    let linux = linux_download(&app.manifest, &app.meta.assets).map(|f| FileRef {
+        name: f.name,
+        url: f.url,
+        sha256: f.sha256,
     });
     let maker = pr
         .author
