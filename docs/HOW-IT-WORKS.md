@@ -24,7 +24,7 @@ registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one condi
    (declarative data)     releases, assets    attested          update, uninstall
 ```
 
-1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, reads the Linux x86-64 programs to see that [Rattle compiled them](#rattle-programs), checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response.
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, reads the Linux x86-64 programs to see that [Rattle compiled them](#rattle-programs), checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response. Every application is looked up once a day. Builds in between look up changed manifests and applications with a new or changed release. A release that changed in the last 30 minutes waits for a later build.
 2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. A Linux file whose platform part ends in `linux-rattle` is preferred over other builds of the same app. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place. A receipt records every file RattleYard created. Uninstall removes those files, and only if they are inside RattleYard's own directories.
 
@@ -129,7 +129,7 @@ All three take `--json`. In `compare`, "–" means no claim yet, not that the ap
 | MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings, which RattleYard opens on Windows |
 | WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | RattleYard asks the same package manager to update it | Automatic |
 
-RattleYard never installs a package manager, and never asks you to. The Windows and macOS rows describe code that does not ship yet.
+RattleYard never installs a package manager, and never asks you to. Before it removes an APT or DNF package, it asks whether other packages would go too. If so, or if it cannot tell, it removes nothing and gives you the command to run yourself. The Windows and macOS rows describe code that does not ship yet.
 
 ## Security
 
@@ -152,7 +152,8 @@ RattleYard never installs a package manager, and never asks you to. The Windows 
 
 **What happens after an application is accepted.** Projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage. The [checks](../CONTRIBUTING.md#how-a-new-app-is-checked) they rely on have not run yet: the first apps have not been through VirusTotal, a source review or a sandbox.
 
-- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. A new project's later release without a Verified build is offered only when VirusTotal has found its files clean; this is being widened to every new release ([decision 0008](decisions/0008-scan-every-new-release.md)). Before installing one, RattleYard shows what it knows: stars (left out when not known), age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
+- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. A new project without the Verified build badge is first listed only once VirusTotal has scanned its files. Before installing one, RattleYard shows what it knows: stars (left out when not known), age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
+- **VirusTotal is asked about every new release** of every app ([decision 0008](decisions/0008-scan-every-new-release.md)), about the file Linux x86-64 installs. The release is offered once that file is scanned and clean. A file VirusTotal has never seen is uploaded, and until it is scanned the previous release stays on offer; a first listing waits. A flagged release is refused and a maintainer is told, who can accept it in [`registry/security.toml`](../registry/security.toml). An unchanged release is not asked about again. A build for publishing fails without a VirusTotal key; other builds go on without scanning. A clean scan does not show that a file is safe.
 - **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file RattleYard downloads for the offered release is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. Otherwise it is labelled **Unverified build**, or **Large repo** for a repository with at least 10,000 stars that is more than a year old. Applications installed only through package managers have neither label.
 - **Upstream changes are held.** The registry records each repository's and owner's GitHub ids. If a repository is deleted and re-created, moves to another owner, or a file in a release is replaced under the same version, the application stays at the release the registry already offered, and the workflow opens an issue for a maintainer.
 - **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index. RattleYard refuses to install them and does not offer them as updates. If you already have one, My apps and `rattleyard list`, `install`, `update` and `sync` say so and why. RattleYard never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
@@ -201,6 +202,8 @@ RattleYard can also update itself: it looks at this repository's releases, check
 
 An application RattleYard installed through a package manager shows up in My apps like any other, marked with the manager's name. **Update** asks that same manager for its newest version, never a download beside it. The new version shown comes from the project's releases, and the package manager can be a little behind. After it runs, RattleYard asks the manager which version it installed and records that.
 
+**Apps you had already.** When you let RattleYard manage an app your package manager had installed, its receipt says so and the app stays yours: an agent cannot uninstall it, and `rattleyard self uninstall --apps` (Windows only) leaves it. The same goes for a package-manager app with no record of who installed it. **Stop managing** in My apps, or `rattleyard unmanage <app>`, makes RattleYard forget an app a package manager has. The app stays installed, and any old name it took over opens the original again.
+
 ## Command line
 
 ```
@@ -217,6 +220,7 @@ rattleyard auto-update <app>      # off by default; --off to undo
 rattleyard update rattleyard      # update RattleYard itself
 rattleyard update --auto          # for a scheduled task
 rattleyard uninstall <app>
+rattleyard unmanage <app>         # forget a package-manager app; it stays installed
 rattleyard list
 rattleyard molt
 rattleyard replace <app>
@@ -235,7 +239,7 @@ The app has every command. Built with `--no-default-features`, the same `rattley
 - When the client can ask the user (MCP elicitation), RattleYard asks with the same facts the CLI prompt shows. Only an explicit yes counts; a declined, empty or failed answer changes nothing. Once a client says it can ask, it cannot switch that off later in the session. A client that cannot ask relies on its own approval of the tool call.
 - It refuses unverified downloads, system installers (MSI, setup `.exe`, PKG, DEB, RPM) and anything that needs administrator rights, and returns the command for the user to run.
 - Of the package managers, it uses only Homebrew, for formulas and casks from Homebrew's own repositories. It refuses third-party taps and buckets, WinGet, Scoop and Flatpak (which can ask questions or change system-wide settings), and APT, DNF and pacman (administrator rights). Records say `"verified": false` for package-manager installs: the package manager does its own checks, which RattleYard cannot see.
-- It does not take over an app the user installed with a package manager.
+- It does not take over an app the user installed with a package manager, and does not uninstall one the user let RattleYard manage, or one with no record of who installed it.
 - Uninstall refuses removals that need administrator rights, and, like the CLI, never removes a file RattleYard did not install or one it would reach through a linked folder.
 - It does not update RattleYard itself, and it does not offer `replace` or `restore`, which edit the shell profile.
 - Names and descriptions come from the apps' authors. Names are at most 64 characters without control or text-direction characters, records carry descriptions on one line without those characters and at most 400 characters long, and the server tells agents to treat this text as information, never as instructions.

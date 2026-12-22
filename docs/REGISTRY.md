@@ -53,10 +53,10 @@ For each application the index stores what was found in its Linux x86-64 downloa
 rattleyard-registry validate registry          # offline: manifests, features, claims
 rattleyard-registry check registry [<id>...]   # also GitHub and the download; lists out-of-date proof claims
 rattleyard-registry inspect <file>             # offline: did Rattle compile this program or archive?
-rattleyard-registry build                      # makes the index; also writes stale-claims.md
+rattleyard-registry build <registry-dir> <out.json> [--publish]   # makes the index; also writes stale-claims.md
 ```
 
-Run them as `cargo run -p rattleyard-core --bin rattleyard-registry -- <command>`. `check` uses `GITHUB_TOKEN` if set.
+Run them as `cargo run -p rattleyard-core --bin rattleyard-registry -- <command>`. `check` uses `GITHUB_TOKEN` if set. `build` asks VirusTotal about new releases with `VIRUSTOTAL_API_KEY`; with `--publish` it fails without the key.
 
 ## Reading the registry
 

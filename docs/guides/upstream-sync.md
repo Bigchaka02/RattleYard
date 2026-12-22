@@ -2,6 +2,19 @@
 
 RattleYard is a fork of [Rustyard](https://github.com/rustyardorg/rustyard). The branch `upstream` holds nothing but Rustyard as renamed by [`tools/upstream/rebrand.py`](../../tools/upstream/rebrand.py); nobody edits it by hand. `develop` merges it and carries our own changes, so git brings in only what changed upstream.
 
+## Before you start
+
+- See what the new version adds. For anything we will not run or will write ourselves, add it to `LEAVE_OUT` or `PATCHES` in the script and commit that on `develop` first. For 0.49.1 this was app requests and their voting service, and the pages we rewrote.
+- The import does not bring `CONTRIBUTING.md`, `docs/*.md`, `packaging/README.md` or `crates/xtask/src/e2e.rs`. Read what upstream changed in them, and in its workflows, and carry over by hand what matters, security fixes first:
+
+  ```bash
+  git -C ../rustyard diff <old> <new> -- docs CONTRIBUTING.md .github packaging/README.md crates/xtask/src/e2e.rs
+  ```
+
+- Look for rules upstream removed that we want to keep. 0.49 stopped scanning later releases on VirusTotal ([decision 0008](../decisions/0008-scan-every-new-release.md)).
+
+## Import and merge
+
 From `develop`, with Rustyard cloned at the new tag in `../rustyard`. `upstream` is written in a folder of its own, so nothing in this one is touched before the merge:
 
 ```bash
@@ -14,3 +27,14 @@ python3 tools/upstream/rebrand.py --check . && cargo fmt --all --check && cargo 
 ```
 
 When the script stops, upstream changed something one of its tables names: update the table on `develop` first, then start over. When `--check` finds an old name, add a rule instead of editing the file.
+
+## What to expect
+
+The merge of v0.49.1:
+
+| Conflict | Files | What to do |
+|---|---|---|
+| Both sides changed the same lines | `crates/app-check/src/main.rs`, `rattleyard-registry.rs`, `rattleyard-registry/audit.rs`, `rattleyard-registry/new_projects.rs`, `gui/alternatives.rs` | Resolve by hand |
+| "modify/delete": deleted on `upstream`, changed by us | The eleven pages and `e2e.rs` that the script had just started to leave out | Keep ours: `git add <path>`. This happens once, when a path is first left out |
+
+The merge was committed about four minutes after the import. That does not count preparing the script.

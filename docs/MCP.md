@@ -37,11 +37,11 @@ Any other client: run `rattleyard mcp` as a stdio MCP server.
 | `list_features` | The features apps can be searched and compared by, for one `category` or all. | No |
 | `resolve_features` | How search reads words such as "terminal with gpu rendering and vi mode" as features, without searching. | No |
 | `compare_apps` | 2 to 8 apps, by id, name or program, side by side on features. | No |
-| `list_installed` | Apps RattleYard installed, with available updates. | No |
+| `list_installed` | Apps RattleYard manages, with available updates. | No |
 | `molt` | Programs on this computer that have a Rattle alternative. | No |
 | `install` | Install an app the user asked for. | Yes |
 | `update` | Update an app RattleYard installed. | Yes |
-| `uninstall` | Remove an app RattleYard installed. | Yes |
+| `uninstall` | Remove an app RattleYard installed. Leaves apps a package manager had before RattleYard managed them, or with no record of who installed them. | Yes |
 
 Each change needs your approval. The server refuses downloads without a checksum, system installers, anything that needs administrator rights and package managers other than Homebrew, and returns the command for you to run yourself instead. The full rules are in [How RattleYard works](HOW-IT-WORKS.md#for-ai-agents).
 

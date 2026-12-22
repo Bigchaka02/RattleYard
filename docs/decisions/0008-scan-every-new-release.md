@@ -2,21 +2,25 @@
 
 ## Context
 
-Rustyard 0.49 dropped its rule that held unscanned releases, and now scans only new listings. Our catalogue is young projects with files uploaded by hand.
+Rustyard 0.49 stopped scanning later releases on VirusTotal: it dropped the rule that held them, and scans only new listings. We differ on purpose:
+
+- our catalogue is young projects, with files uploaded by hand,
+- they have few users, so a bad release may go unnoticed,
+- they are built by Rattle, a compiler that is not security audited.
 
 ## Decision
 
-Keep scanning every new release. The registry asks VirusTotal about the file's hash in our own `compiled.rs`, which already downloads each new release.
+Every new release of every app is scanned before it is offered. The registry asks VirusTotal about the hash of the file Linux x86-64 installs, in our own `compiled.rs`, which already downloads each new release.
 
 | VirusTotal says | What happens |
 |---|---|
-| Flagged | Refused, with an alert |
+| Flagged | Refused, with an alert. The previous release stays on offer. A maintainer can accept the release in `security.toml`. A first listing that is flagged is left out |
 | Never seen | The file is uploaded and the answer is unknown. The previous release stays on offer; a first listing waits |
 | Clean | The release goes on |
 
 An unchanged release is not asked about again. Without a key, a build for publishing fails; other builds say so and go on.
 
-Status: decided, being built. It has not run for RattleYard.
+Status: built, in `crates/core/src/bin/rattleyard-registry/compiled.rs`. It has not run for RattleYard.
 
 ## Consequences
 

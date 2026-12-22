@@ -86,7 +86,14 @@ It fails when it finds no program that Rattle compiled. It accepts formats by co
 
 The check is inherited from Rustyard and adapted to Rattle. It has not run for RattleYard, and its workflow is still being updated to match the code. **The first apps have not been through VirusTotal, a source review or a sandbox.** The check is to get a manual start that takes app ids, so that they go through it before anything is public.
 
-A pull request that adds an app gets:
+A pull request that adds an app is checked in this order:
+
+1. the checks in the table below that cost nothing,
+2. VirusTotal and the sandbox run,
+3. the source review by Claude, only once every other check is clear,
+4. a person merges it.
+
+"Clear" means no check failed, is still waiting, did not finish or needs a maintainer. A note does not hold the source review back. When a check needs a maintainer, the review waits until a maintainer accepts it.
 
 | Check | What it looks at | Can stop a listing |
 | --- | --- | --- |
@@ -95,12 +102,12 @@ A pull request that adds an app gets:
 | Publisher | The age and track record of the account that owns the repository (new projects) | No |
 | VirusTotal | Each file (new projects) | Yes |
 | Red flags | Fixed rules over the source, such as credential stores named in code that sends data out | No |
-| Source review | When a maintainer adds the `merge` label, Claude reads the source at the release tag for signs of malware | Yes |
 | Sandbox run | The Linux x86-64 programs, run with no network and fake credentials | No |
+| Source review | Claude reads the source at the release tag for signs of malware | Yes |
 
 What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds or proves the code.
 
-A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. A later release of a new project without a verified build is offered only once VirusTotal has found its files clean. This is being widened to every new release ([decision 0008](docs/decisions/0008-scan-every-new-release.md)).
+A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. After an app is listed, each new release of it is offered only once VirusTotal has scanned its Linux x86-64 file and it is clean ([decision 0008](docs/decisions/0008-scan-every-new-release.md)).
 
 ### Verified build
 
@@ -343,13 +350,7 @@ More: [Development](docs/DEVELOPMENT.md) and [How RattleYard works](docs/HOW-IT-
 
 ## Maintainers
 
-The New app check labels a pull request `waiting on author` or `waiting on maintainer`. A maintainer uses three labels:
-
-| Label | What it does |
-| --- | --- |
-| `merge` | Runs the source review. The pull request merges once CI passes if it only adds apps, no check failed and the review is clean. Anything more is merged by hand |
-| `hold` | Stops the merge |
-| `recheck` | Runs the check again |
+A maintainer merges a pull request once its checks are clear and the source review is clean.
 
 Before merging a registry pull request by hand:
 

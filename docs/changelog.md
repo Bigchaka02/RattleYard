@@ -8,7 +8,10 @@ What changed, by date. Nothing has been released.
 
 - Merged Rustyard v0.49.1 (`447881c`) by following the [guide](guides/upstream-sync.md).
 - RattleYard remembers which apps a package manager had installed before it managed them. `self uninstall --apps` leaves those, and an agent cannot remove them.
-- Added `rattleyard unmanage <app>`, which forgets such an app and leaves it installed.
+- Added `rattleyard unmanage <app>`, which forgets an app a package manager has and leaves it installed.
+- APT and DNF removals that would take other packages along are refused.
+- Registry builds between the daily ones also look up apps with a new release.
+- Every new release is scanned on VirusTotal before it is offered, and a build for publishing needs the key ([decision 0008](decisions/0008-scan-every-new-release.md)). Upstream stopped scanning later releases.
 - Left out Rustyard's app requests: the page and its voting service.
 
 ### Fixes from the first reviews
