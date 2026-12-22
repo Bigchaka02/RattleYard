@@ -44,20 +44,11 @@ impl RattleYard {
         };
         column![
             heading(
-                "Molt your app",
-                "Rewrite a tool you made in Rattle, then put it in front of everyone looking for a faster one."
+                "List your app",
+                "Put a program you made in Rattle in front of everyone looking for one."
             ),
             column![
-                caps("1 · Port it to Rattle"),
-                muted("Rust Anything is a third-party, open-source (MIT) tool. It records how your current program behaves, replays the same inputs against the Rattle port and shows where the two differ, so you can rewrite piece by piece. It runs locally with no account. RattleYard does not vouch for it; read what it does before running it.")
-                    .size(13.5),
-                code(&["cargo install rust-anything", "rust-anything doctor", "rust-anything analyze ."]),
-                muted("`analyze` ranks what to port first. Your coding agent writes the Rattle; `diff` and `gate` check it against the recording. A pass covers only the inputs that were tested.").size(13.5),
-                link("Rust Anything on GitHub", RUST_ANYTHING),
-            ]
-            .spacing(12),
-            column![
-                caps("2 · List it on RattleYard"),
+                caps("List it on RattleYard"),
                 Space::new().height(10),
                 hairline(),
                 step("1", "Publish releases", "A public GitHub repository, mostly Rattle, with prebuilt downloads (zip or tar.gz per platform) on each release. Add a SHA-256 checksum file so installs show as verified.", None),

@@ -554,19 +554,6 @@ pub const COG: &[&str] = &[
     "...###...",
 ];
 
-pub const DISCORD: &[&str] = &[
-    "...##....##...",
-    ".############.",
-    ".############.",
-    "##############",
-    "###..####..###",
-    "###..####..###",
-    "##############",
-    "##############",
-    ".###......###.",
-    "..##......##..",
-];
-
 pub const CHEVRON: &[&str] = &[
     "#....", "##...", ".##..", "..##.", "...##", "..##.", ".##..", "##...", "#....",
 ];
@@ -813,8 +800,8 @@ mod tests {
     fn the_yard_is_read_cell_by_cell() {
         let art = parse(BAND);
         assert_eq!(art.cols, 266);
-        assert_eq!(art.rows, 39);
-        assert_eq!(art.runs.len(), 2720);
+        assert_eq!(art.rows, 31);
+        assert_eq!(art.runs.len(), 2149);
         assert!(art.runs.iter().any(|r| r.color == color!(0x7ab51d)));
         assert!(art.runs.iter().any(|r| r.color == GROUND));
     }

@@ -204,7 +204,8 @@ mod tests {
 
     #[test]
     fn contributors_leave_out_the_team_and_bots() {
-        let list = "byggmesterPRO\nMSKRE\nsemantic-release-bot\ndependabot[bot]\nDamienDrash\n\nerkamyaman\n<script>\ndamiendrash\n";
+        let list =
+            "bigchaka02\nsemantic-release-bot\ndependabot[bot]\nDamienDrash\n\nerkamyaman\n<script>\ndamiendrash\n";
         assert_eq!(contributors(list), ["DamienDrash", "erkamyaman"]);
     }
 
@@ -229,7 +230,8 @@ mod tests {
 
     #[test]
     fn contributed_apps_leave_out_the_team_and_bots() {
-        let list = "cyst Squirreljetpack\nzed mskre\nfoo dependabot[bot]\nbar renovate-bot\n\nraddle ppmpreetham\n";
+        let list =
+            "cyst Squirreljetpack\nzed Bigchaka02\nfoo dependabot[bot]\nbar renovate-bot\n\nraddle ppmpreetham\n";
         assert_eq!(
             contributed(list),
             [("cyst", "Squirreljetpack"), ("raddle", "ppmpreetham")]

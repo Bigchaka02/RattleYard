@@ -199,7 +199,7 @@ impl RattleYard {
                 auto_update,
                 setting(
                     "Made a Rattle app?".into(),
-                    vec![muted("Port your tool to Rattle and list it in RattleYard.").size(12)],
+                    vec![muted("List it in RattleYard, where people look for one.").size(12)],
                     Some(
                         button(text("How to list your app \u{2192}").size(13).font(style::SEMIBOLD))
                             .padding(0)
@@ -209,27 +209,11 @@ impl RattleYard {
                     ),
                 ),
                 setting(
-                    "Questions or ideas?".into(),
-                    vec![muted("Get help, suggest apps or just chat with us and other users.").size(12)],
-                    Some(
-                        button(text("Join our Discord \u{2192}").size(13).font(style::SEMIBOLD))
-                            .padding(0)
-                            .style(style::link)
-                            .on_press(Message::Url(DISCORD.to_string()))
-                            .into()
-                    ),
-                ),
-                setting(
                     format!("RattleYard {VERSION}"),
                     vec![
                         muted(format!("MIT license · {}", self.host.platform)).size(12),
                         faint(self.paths.data.display().to_string()).size(11).font(style::MONO),
-                        // CC-BY asks for credit where the logo is distributed.
-                        faint(
-                            "Rust logo © Rust Foundation, CC-BY 4.0, from rust-lang/rust-artwork (converted to PNG and recoloured). \
-                             RattleYard is not affiliated with or endorsed by the Rust Foundation."
-                        )
-                        .size(11),
+                        faint(credits::UNOFFICIAL).size(11),
                         faint("Geist and Geist Mono by Vercel, SIL Open Font License 1.1.").size(11),
                     ],
                     Some(star("Star RattleYard", REPO).into()),
@@ -241,7 +225,7 @@ impl RattleYard {
         .into()
     }
 
-    /// Who makes RattleYard: a name per line with links to their profiles.
+    /// Who makes RattleYard and what it is based on, with a link to each.
     fn credits(&self) -> Element<'static, Message> {
         let link = |label: &'static str, url: &'static str| {
             button(text(label).size(12))
@@ -254,15 +238,16 @@ impl RattleYard {
             muted(credits::summary()).size(12)
         ]
         .spacing(6);
-        for p in credits::PEOPLE {
-            let mut r = row![text(p.name).size(13).width(180)]
-                .spacing(12)
-                .align_y(Alignment::Center);
-            if let Some(l) = p.linkedin {
-                r = r.push(link("LinkedIn", l));
-            }
-            r = r.push(link("GitHub", p.github));
-            people = people.push(r);
+        let links = credits::PEOPLE
+            .map(|p| (p.name, p.github))
+            .into_iter()
+            .chain([credits::BASED_ON]);
+        for (name, url) in links {
+            people = people.push(
+                row![text(name).size(13).width(180), link("GitHub", url)]
+                    .spacing(12)
+                    .align_y(Alignment::Center),
+            );
         }
         people.into()
     }

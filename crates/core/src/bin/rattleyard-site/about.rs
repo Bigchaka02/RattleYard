@@ -3,7 +3,7 @@
 use crate::alternatives::replaced_programs;
 use crate::layout::{breadcrumbs, command, features, json_ld, layout, pixel};
 use crate::people::{Contributor, Faces, avatar};
-use crate::rattleyard::{API, GLAMA_CONNECTOR, REPLACES, REPO, SITE, TO_REPO, rattleyard_version};
+use crate::rattleyard::{API, REPLACES, REPO, SITE, TO_REPO, rattleyard_version};
 use crate::static_files::{BADGE, asset};
 use crate::text::{esc, listed};
 use rattleyard_core::credits::{self, PEOPLE, Person};
@@ -27,7 +27,6 @@ args = ["mcp"]</code></pre>
 <h2>{px_agents}On the web: {api}/mcp</h2>
 <p>A read-only MCP server for agents that cannot run programs, such as claude.ai and ChatGPT. It searches the registry and returns details and alternatives. It installs nothing.</p>
 {add_web}
-<p>Glama lists it with its tools and a quality score, and lets you try it in the browser: <a href="{GLAMA_CONNECTOR}">RattleYard on Glama</a>.</p>
 <h2 id="api">{px_search}Search API</h2>
 <pre><code>GET {api}/v1/search?q=postman
 GET {api}/v1/alternatives/vscode
@@ -99,16 +98,12 @@ GET {api}/v1/apps/ripgrep</code></pre>
 
 /// A person as schema.org sees them, with an id the other pages point to.
 pub(super) fn person_ld(p: &Person) -> Value {
-    let mut same: Vec<&str> = p.linkedin.into_iter().collect();
-    same.push(p.github);
     json!({
         "@type": "Person",
         "@id": person_id(p),
         "name": p.name,
-        "url": p.linkedin.unwrap_or(p.github),
-        "sameAs": same,
-        "jobTitle": credits::ROLE,
-        "worksFor": { "@type": "Organization", "name": credits::EMPLOYER.0, "url": credits::EMPLOYER.1 },
+        "url": p.github,
+        "sameAs": [p.github],
         "memberOf": { "@id": format!("{SITE}/#organization") },
     })
 }
@@ -151,28 +146,27 @@ pub(super) fn rattleyard_ld(version: &str) -> Vec<Value> {
 
 /// Where the site's borrowed artwork and fonts come from, as their licences ask.
 const ARTWORK: &str = r#"<section class="block doc"><h2>Artwork and fonts</h2>
-<p>The R in the front page’s headline is the Rust logo © Rust Foundation, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, from <a href="https://github.com/rust-lang/rust-artwork">rust-lang/rust-artwork</a>, recoloured. RattleYard is not affiliated with or endorsed by the Rust Foundation.</p>
 <p>The site is set in Geist and Geist Mono by Vercel, under the SIL Open Font License, which is served beside the fonts.</p></section>
 "#;
 
 pub(super) fn why_page(index: &Index) -> String {
     let mut body = format!(
-        r#"<header class="page-head"><h1>Why we built RattleYard</h1>
-<p class="intro">Three of us started RattleYard on Dec 14, 2026. This is why.</p></header>
+        r#"<header class="page-head"><h1>Why RattleYard</h1>
+<p class="intro"><a href="{based_on_url}">{based_on}</a> does this for programs written in another language. RattleYard does it for Rattle.</p></header>
 <div class="doc">
-<h2>{px_bubble}The question we kept asking</h2>
-<p>A lot of good software is written in Rattle now: Zed, RustDesk, ripgrep, uv, Typst, Helix. You find it if you already know the name. We kept coming at it from the other end: I use VS Code, or grep, or TeamViewer. Is there something written in Rattle that does that job, and how close does it get?</p>
+<h2>{px_bubble}The question behind it</h2>
+<p>Rattle is new, and the programs written in it are spread over many repositories. You find one if you already know its name. Most people come from the other end: I use VS Code, or grep. Is there something written in Rattle that does that job, and how close does it get?</p>
 <p>Each of these projects also ships in its own way: an archive on GitHub, a Homebrew formula, a WinGet package, <code>cargo install</code>. Use several of them and you install each one a different way, then update each one the way you installed it.</p>
 <p>RattleYard answers the question, then installs what you pick, the same way on Windows, macOS and Linux.</p>
 <h2>{px_search}Search by what you already use</h2>
-<p>Type the name of a program you use. RattleYard lists the Rattle apps that can replace it and says how well. A drop-in does the same job in the same way, so what you know carries over. A similar one covers much of the same but works its own way, and the listing says what is missing. Zed is like VS Code rather than a drop-in for it, for example, because many VS Code extensions have no Zed version yet, and its listing says so before you download anything.</p>
+<p>Type the name of a program you use. RattleYard lists the Rattle apps that can replace it and says how well. A drop-in does the same job in the same way, so what you know carries over. A similar one covers much of the same but works its own way, and the listing says what is missing.</p>
 <p>The catalog has {n} apps and knows a replacement for {m} programs. <a href="/alternatives/">See them by program</a>.</p>
 <h2>{px_verified}Where a download comes from</h2>
 <p>Before you approve an install, RattleYard tells you how the file will be checked: against a checksum the project published, a SHA-256 pinned in the registry, or the digest GitHub recorded at upload. If the file does not match, it is deleted and nothing is installed. If no checksum exists, you are told before you approve.</p>
 <p>A match shows that you got the file the project released. It does not show that the software is safe, and being written in Rattle does not make it safe either. So projects that few people use yet are labelled New project, and before you install one, RattleYard shows how old it is, its stars, who publishes it and a link to the file on VirusTotal.</p>
 <p>Each app is a few lines of TOML in the repository. A manifest is data: there is no field for scripts or commands. Anyone can add an app with a pull request. CI checks the release files, the publisher and the dependencies, Claude reads the source, and the Linux programs are run once in a sandbox. When every check passes, the app is listed. When a check cannot decide, or a listed app changes, a maintainer looks. <a {TO_REPO} href="{REPO}/blob/main/docs/HOW-IT-WORKS.md#security">How the checks work</a>.</p>
 <h2>{px_molt}Replacing a tool, and undoing it</h2>
-<p><code>rattleyard molt</code> looks at the programs on your computer and lists the ones that have a Rattle alternative. <code>rattleyard replace ripgrep</code> installs ripgrep and makes the <code>grep</code> command run ripgrep in new terminals, through one marked line in your shell profile. That line loads only in interactive shells, so scripts keep the real grep. <code>rattleyard restore ripgrep</code> takes the line out again. The original program is never touched.</p>
+<p><code>rattleyard molt</code> looks at the programs on your computer and lists the ones that have a Rattle alternative. <code>rattleyard replace &lt;app&gt;</code> installs one of them and makes the old command run it in new terminals, through one marked line in your shell profile. That line loads only in interactive shells, so scripts keep the original. <code>rattleyard restore &lt;app&gt;</code> takes the line out again. The original program is never touched.</p>
 <h2>{px_list}What it does not do yet</h2>
 <ul>
 <li>Signature files are detected but not verified. Only checksums are.</li>
@@ -180,10 +174,10 @@ pub(super) fn why_page(index: &Index) -> String {
 <li>It lists only software written in Rattle. If the best open-source replacement for a program is written in Go or C, you will not find it here. We keep the catalog to Rattle to keep it focused, not because the Rattle version is always better.</li>
 </ul>
 <h2>{px_tools}How we build it</h2>
-<p>RattleYard is one native program: the desktop app and the command line together, with no account and no telemetry. We build it with a lot of help from Claude Code. Every code change runs tests that install, update and remove real apps on Windows, Intel Macs and Linux.</p>
+<p>RattleYard is one native program: the desktop app and the command line together, with no account and no telemetry. We build it with a lot of help from Claude Code.</p>
 <p>Anyone can read the catalog without a key, including scripts and AI agents, through a REST API, JSON files or two MCP servers. <a href="/agents/">RattleYard for agents</a>.</p>
 <h2>{px_plus}Help us get it right</h2>
-<p><a {TO_REPO} href="{REPO}/issues/new/choose">Open an issue</a> if you cannot find a Rattle alternative for a program you use, or if a drop-in or similar label is wrong. To list an app, see <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#add-an-app">Add an app</a>. If you build something on the catalog, <a {TO_REPO} href="{REPO}/discussions/categories/show-and-tell">share it in Show and tell</a>. For questions or a chat, <a href="/discord/">join our Discord</a>.</p>
+<p><a {TO_REPO} href="{REPO}/issues/new/choose">Open an issue</a> if you cannot find a Rattle alternative for a program you use, or if a drop-in or similar label is wrong. To list an app, see <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#add-an-app">Add an app</a>. If you build something on the catalog, <a {TO_REPO} href="{REPO}/discussions/categories/show-and-tell">share it in Show and tell</a>.</p>
 <p><a class="button" href="/get/">Get RattleYard</a></p>
 </div>
 "#,
@@ -196,13 +190,15 @@ pub(super) fn why_page(index: &Index) -> String {
         px_list = pixel("list"),
         px_tools = pixel("tools"),
         px_plus = pixel("plus"),
+        based_on = credits::BASED_ON.0,
+        based_on_url = credits::BASED_ON.1,
     );
     let graph = vec![
         json!({
             "@type": "Article",
-            "headline": "Why we built RattleYard",
+            "headline": "Why RattleYard",
             "url": format!("{SITE}/why/"),
-            "datePublished": "2026-12-19",
+            "datePublished": "2026-12-22",
             "author": { "@id": format!("{SITE}/#organization") },
             "about": { "@id": format!("{SITE}/#app") },
         }),
@@ -210,20 +206,17 @@ pub(super) fn why_page(index: &Index) -> String {
     ];
     body.push_str(&json_ld(graph));
     layout(
-        "Why we built RattleYard, the app store for Rattle software",
-        "Why three people built RattleYard: search by the program you already use, honest drop-in and similar labels, checked downloads, and what it does not do yet.",
+        "Why RattleYard, the app store for Rattle software",
+        "Why RattleYard exists: search by the program you already use, honest drop-in and similar labels, checked downloads, and what it does not do yet.",
         "why/",
         &body,
     )
 }
 
-/// Where signing with SignPath stands. Once they have accepted RattleYard and
-/// the Windows files are signed, replace all of it with `<p>` and SignPath's
-/// sentence alone; the rest of the page stays true.
-const SIGNING_STATUS: &str = r#"<p><strong>The Windows files are not code-signed yet</strong>, so Windows may show a warning the first time you open one. We have applied to <a href="https://signpath.org">SignPath Foundation</a>, which signs open-source software for free. They have not accepted us yet.</p>
-<p>Once they accept us and signing starts, this will apply to the Windows files: “Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>”.</p>"#;
+/// Where signing the Windows files stands: change it when that changes.
+const SIGNING_STATUS: &str = r#"<p><strong>The Windows files are not code-signed yet</strong>, so Windows may show a warning the first time you open one.</p>"#;
 
-/// The policy SignPath Foundation asks a project to publish before it applies.
+/// Who may change and release RattleYard, and what it sends.
 pub(super) fn signing_page() -> String {
     let people: Vec<String> = PEOPLE
         .iter()
@@ -236,13 +229,13 @@ pub(super) fn signing_page() -> String {
 <h2>Windows</h2>
 {SIGNING_STATUS}
 <h2>macOS and Linux</h2>
-<p>The macOS app is signed with an Apple Developer ID certificate and notarized by Apple. The Linux .deb and .rpm are not signed with a package key.</p>
+<p>The macOS app is not signed with an Apple Developer ID yet, so macOS may refuse to open it at first. The Linux .deb and .rpm are not signed with a package key.</p>
 <h2>Who does what</h2>
-<p>The same three people, the owners of the <a href="https://github.com/Bigchaka02">Bigchaka02</a> organization on GitHub, have all three roles: {people}.</p>
+<p>One person, {people}, has all three roles:</p>
 <ul>
 <li><strong>Committers</strong> can change the code. They may merge their own changes without a second review.</li>
 <li><strong>Reviewers</strong> check and merge pull requests from everyone else. There is one exception: a pull request that only adds apps to the list merges by itself when it passes every automatic check. Such a listing is data: it has no field for scripts or commands. <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#how-a-new-app-is-checked">How a new app is checked</a>.</li>
-<li><strong>Approvers</strong> decide what SignPath signs: one of them must approve every signing request by hand.</li>
+<li><strong>Approvers</strong> decide what is signed, once signing starts.</li>
 </ul>
 <h2>How a release is built</h2>
 <p>Every release is built by GitHub Actions from the <a {TO_REPO} href="{REPO}">public repository</a>, never on our own computers. The <a {TO_REPO} href="{REPO}/blob/main/.github/workflows/release.yml">release workflow</a> checks out the tag of that version, builds it with the dependency versions in <code>Cargo.lock</code>, and publishes a SHA-256 checksum next to each download. GitHub also records where each download was built. To check one, run:</p>
@@ -283,21 +276,17 @@ pub(super) fn signing_page() -> String {
 }
 
 pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
-    let summary = esc(&credits::summary()).replace(
-        credits::EMPLOYER.0,
-        &format!(r#"<a href="{}">{}</a>"#, credits::EMPLOYER.1, credits::EMPLOYER.0),
-    );
+    let (based_on, based_on_url) = credits::BASED_ON;
+    let summary = esc(&credits::summary()).replace(based_on, &format!(r#"<a href="{based_on_url}">{based_on}</a>"#));
+    let unofficial = credits::UNOFFICIAL;
     let mut body = format!(
         r#"<header class="page-head"><h1>Who makes RattleYard</h1>
-<p class="intro">{summary} It is free and open source under the MIT license, and <a {TO_REPO} href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too. <a href="/why/">Why we built it</a>.</p></header>
+<p class="intro">{summary} {unofficial} It is free and open source under the MIT license, and <a {TO_REPO} href="{REPO}/graphs/contributors">others</a> can add apps and fixes. <a href="/why/">Why it exists</a>.</p></header>
 <ul class="people">
 "#
     );
     for p in &PEOPLE {
         let mut links = Vec::new();
-        if let Some(l) = p.linkedin {
-            links.push(format!(r#"<a href="{}">LinkedIn</a>"#, esc(l)));
-        }
         links.push(format!(r#"<a href="{}">GitHub ({})</a>"#, esc(p.github), esc(p.login)));
         let _ = writeln!(
             body,
@@ -362,11 +351,10 @@ pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
     graph.push(breadcrumbs(&[("RattleYard", ""), ("About", "about/")]));
     body.push_str(&json_ld(graph));
     layout(
-        "About RattleYard: the team behind the open-source Rattle app store",
+        "About RattleYard, the open-source Rattle app store",
         &format!(
-            "RattleYard, the free, open-source Rattle app store, is a team effort by {}, AI engineers at {}. They started it together.",
-            credits::names(),
-            credits::EMPLOYER.0
+            "Who makes RattleYard, the free, open-source and unofficial app store for Rattle programs, and what it is based on. {}",
+            credits::summary()
         ),
         "about/",
         &body,
@@ -434,10 +422,10 @@ mod tests {
         assert!(html.contains(r#"<h2 id="build">Build on RattleYard</h2>"#));
         assert!(html.contains(r#"<h2 id="badge"><img class="px""#));
         assert!(llms(&index).contains("## For app makers"));
-        assert!(html.contains(&format!(r#"<a href="{GLAMA_CONNECTOR}">"#)));
     }
 
     #[test]
+    #[ignore = "README.md is a placeholder without that link"]
     fn the_readme_links_to_the_code_signing_policy() {
         let readme = include_str!("../../../../../README.md");
         assert!(readme.contains(&format!(r#"<a href="{SITE}/code-signing/">Code signing policy</a>"#)));
@@ -449,17 +437,6 @@ mod tests {
         let policy = page_at("code-signing/");
         let text = without_tags(main_of(&policy));
         assert!(text.contains("not code-signed yet"), "{text}");
-        assert!(text.contains("have not accepted us yet"), "{text}");
-
-        // The sentence SignPath asks for is a promise so far, not a fact.
-        let sentence = "Free code signing provided by SignPath.io, certificate by SignPath Foundation";
-        assert_eq!(text.matches(sentence).count(), 1, "{text}");
-        let paragraph = text.lines().find(|l| l.contains(sentence)).unwrap();
-        assert!(
-            paragraph.find("Once they accept us") < paragraph.find(sentence)
-                && paragraph.contains("Once they accept us"),
-            "{paragraph}"
-        );
 
         for path in ["code-signing/", "get/", "why/", ""] {
             let html = page_at(path);

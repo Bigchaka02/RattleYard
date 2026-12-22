@@ -13,10 +13,9 @@ Details for working on RattleYard's code. Start with [CONTRIBUTING.md](../CONTRI
 | `crates/app-check` | The source review in the New app check: cargo-deny, and Claude reading a submitted app's source |
 | `crates/xtask` | Project tasks, below |
 | `worker` | The Cloudflare Worker around `crates/api` ([worker/README.md](../worker/README.md)) |
-| `link-worker` | The Cloudflare Worker that gives contributors their Discord role ([link-worker/README.md](../link-worker/README.md)) |
 | `registry` | App manifests, the programs they replace, and pulled releases |
 | `site` | rattleyard.example's stylesheet, pictures, fonts, the OpenAPI file and `theme.js`, which sets a picked theme before the page is drawn |
-| `packaging` | The AUR package and the `.deb` and `.rpm` builds ([packaging/README.md](../packaging/README.md)) |
+| `packaging` | The `.deb` and `.rpm` builds ([packaging/README.md](../packaging/README.md)) |
 
 `cargo xtask` tasks:
 

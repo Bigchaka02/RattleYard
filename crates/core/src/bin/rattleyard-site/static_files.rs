@@ -12,13 +12,6 @@ const STYLE: &str = include_str!("../../../../../site/style.css");
 pub(super) const BADGE: &str = "badge.svg";
 const LISTED_BADGE: &[u8] = include_bytes!("../../../../../site/badge.svg");
 
-/// Proves to Google Search Console that the site is ours. Removing it ends
-/// the verification.
-pub(super) const GOOGLE_VERIFICATION: (&str, &[u8]) = (
-    "google639c88a330f36e38.html",
-    b"google-site-verification: google639c88a330f36e38.html",
-);
-
 /// `irm https://rattleyard.example/install.ps1 | iex` installs RattleYard on Windows.
 const INSTALL_PS1: &[u8] = include_bytes!("../../../../../site/install.ps1");
 /// `curl -fsSL https://rattleyard.example/install.sh | sh` installs the command
@@ -36,7 +29,7 @@ macro_rules! PIXEL_ICON {
     };
 }
 
-pub(super) const FILES: [(&str, &[u8]); 35] = [
+pub(super) const FILES: [(&str, &[u8]); 30] = [
     ("theme.js", include_bytes!("../../../../../site/theme.js")),
     ("install.ps1", INSTALL_PS1),
     ("install.sh", INSTALL_SH),
@@ -75,22 +68,11 @@ pub(super) const FILES: [(&str, &[u8]); 35] = [
         "art/dissolve-green.svg",
         include_bytes!("../../../../../site/art/dissolve-green.svg"),
     ),
-    ("art/rust-r.svg", include_bytes!("../../../../../site/art/rust-r.svg")),
     ("art/crown.svg", include_bytes!("../../../../../site/art/crown.svg")),
     (
         "art/dissolve-mask.svg",
         include_bytes!("../../../../../site/art/dissolve-mask.svg"),
     ),
-    (
-        "art/discord-arrow.svg",
-        include_bytes!("../../../../../site/art/discord-arrow.svg"),
-    ),
-    (
-        "art/discord-note.svg",
-        include_bytes!("../../../../../site/art/discord-note.svg"),
-    ),
-    ("art/hero.gif", include_bytes!("../../../../../docs/assets/hero.gif")),
-    ("art/hero.avif", include_bytes!("../../../../../docs/assets/hero.avif")),
     ("art/hero.png", include_bytes!("../../../../../docs/assets/hero.png")),
     PIXEL_ICON!("agents"),
     PIXEL_ICON!("bubble"),

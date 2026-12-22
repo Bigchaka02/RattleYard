@@ -1,5 +1,7 @@
 # Packaging
 
+> Carried over from upstream and not set up for RattleYard yet: no channel below is live, and the Windows and install-test workflows are not in this repository.
+
 Where RattleYard is published, how each channel gets a new version, and what a maintainer sets up once. The Release workflow (`.github/workflows/release.yml`) builds and publishes every release.
 
 | Channel | Files | How a release gets there | One-time setup |
@@ -8,9 +10,7 @@ Where RattleYard is published, how each channel gets a new version, and what a m
 | `.deb` and `.rpm` | `packaging/nfpm.yaml`, `packaging/linux/` | `build` job, Linux legs: `cargo xtask packages` | none |
 | Homebrew cask | [Bigchaka02/homebrew-tap](https://github.com/Bigchaka02/homebrew-tap) | `publish` job starts the tap's `update-cask.yml` | `HOMEBREW_TAP_TOKEN` secret (done) |
 | Scoop bucket | [Bigchaka02/scoop-bucket](https://github.com/Bigchaka02/scoop-bucket) | the bucket's Excavator workflow checks for a new release every four hours and updates the manifest from the release's Windows zips and their `.sha256` files; its Install workflow then installs it on Windows and runs `rattleyard --version` | none |
-| AUR `rattleyard-bin` | `packaging/aur/PKGBUILD` | `aur` job | see [AUR](#aur) |
 | WinGet `RattleYard.RattleYard` | none in this repo; the manifests live in microsoft/winget-pkgs | `winget` job | see [WinGet](#winget) |
-| Nix flake | `flake.nix`, `flake.lock`, `nix/package.nix` | nothing: users build from the repo | none |
 | Windows install script | `site/install.ps1`, served at `https://rattleyard.example/install.ps1` | nothing: it downloads `releases/latest/download/rattleyard-<target>-setup.exe` and its `.sha256`, so it needs those names to stay as they are | none |
 
 The `aur` and `winget` jobs skip themselves until their secrets exist, and run after the release is public. When one fails, the release itself is already out; rerun the job.
@@ -68,13 +68,6 @@ CI builds the `.deb` on every pull request, installs it and checks that it runs.
 
 The desktop entry, `linux/io.github.bigchaka02.rattleyard.desktop`, is named after the window's application id (`APP_ID` in `crates/rattleyard/src/gui/chrome.rs`), which is how desktops match the window to its icon. Change both together. The `.deb`, `.rpm`, AUR and Nix packages all install it.
 
-## AUR
-
-1. Create an account at [aur.archlinux.org](https://aur.archlinux.org/register) and add an SSH public key to it. Use a key made for this only: `ssh-keygen -t ed25519 -f aur -C rattleyard-aur`.
-2. Add three secrets to this repository: `AUR_SSH_PRIVATE_KEY` (the private key), `AUR_USERNAME` and `AUR_EMAIL` (name and email for the AUR commits).
-
-The next release creates `rattleyard-bin` with its first push. The job sets `pkgver`, fills in the checksums with `updpkgsums`, builds the package to check it, and pushes `PKGBUILD` and `.SRCINFO`. To publish a fix without a new release (a new `pkgrel`), run the same steps by hand from an Arch machine.
-
 ## Scoop
 
 The bucket uses the portable zip, so the zip name, its top folder `rattleyard-<tag>-<target>` and the `.zip.sha256` file must stay as they are. Scoop makes its own Start menu entry, under Scoop Apps, and RattleYard does not offer another one. Scoop will not update a program that is running, so RattleYard tells a Scoop copy to close first and run `scoop update rattleyard`.
@@ -82,8 +75,6 @@ The bucket uses the portable zip, so the zip name, its top folder `rattleyard-<t
 ## WinGet
 
 WinGet takes a package once a moderator approves it, so the first version goes in by hand. After that, Komac in the `winget` job opens a pull request at microsoft/winget-pkgs for every release.
-
-The pull requests come from [mskre/winget-pkgs](https://github.com/mskre/winget-pkgs), Mikkel Skretteberg's fork, not from the organization: Komac submits from the fork of the account that owns the token, and GitHub offers "Allow edits by maintainers" only on forks a person owns, so the winget-pkgs maintainers can push fixes to these pull requests only when they come from a personal fork. The first one is [microsoft/winget-pkgs#509885](https://github.com/microsoft/winget-pkgs/pull/509885).
 
 1. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the account that will submit. Keep the name `winget-pkgs`.
 2. Open the first pull request, for the newest release: `manifests/r/RattleYard/RattleYard/<version>/` with the version, installer and `en-US` locale manifests (schema 1.28.0). [Komac](https://github.com/russellbanks/Komac)'s `komac new RattleYard.RattleYard` writes them; check them with `winget validate` and `winget install --manifest` on Windows. Sign the Microsoft CLA when the bot asks. New packages wait weeks for review.
@@ -93,12 +84,6 @@ What the manifests say about the program:
 
 - `InstallerType: zip`, `NestedInstallerType: portable`, `RelativeFilePath: rattleyard-<tag>-<target>\rattleyard.exe`, `PortableCommandAlias: rattleyard`, one installer each for x64 and arm64. Komac finds the new path in each release's zip, as long as the zip holds one `.exe`.
 - No dependencies: `.cargo/config.toml` links the C runtime into `rattleyard.exe`, so it needs no Visual C++ Redistributable.
-
-## Nix
-
-`nix/package.nix` builds the `rattleyard` package with `rustPlatform.buildRustPackage` from `Cargo.lock`, so a dependency update needs no hash. On Linux it adds the window libraries to the program's runpath, because nothing links them. `nix flake update` moves `flake.lock` to a newer nixpkgs; the Nix workflow builds the flake on Linux when the flake, `Cargo.lock` or `packaging/linux` change. Start it by hand (Actions, Nix, Run workflow) to also build it on Apple silicon.
-
-Not in nixpkgs yet. nixpkgs asks that a package be used by others first; when RattleYard is, submit `pkgs/by-name/ru/rattleyard/package.nix` with `fetchFromGitHub` and `cargoHash` in place of the local source and `cargoLock`.
 
 ## Not published, and why
 

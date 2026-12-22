@@ -6,11 +6,10 @@
 - [Does RattleYard collect any data?](#does-rattleyard-collect-any-data)
 - [Can AI agents use RattleYard?](#can-ai-agents-use-rattleyard)
 - [How do I get my app listed?](#how-do-i-get-my-app-listed)
-- [There's no Rattle alternative for a program I use. Can I write one?](#theres-no-rattle-alternative-for-a-program-i-use-can-i-write-one)
 
 ## What is RattleYard?
 
-A free, open-source app store for applications written in Rattle. It runs on Windows, macOS and Linux as a desktop app and a command-line tool, and helps you find Rattle alternatives to programs you already use, such as Zed for VS Code, ripgrep for grep and RustDesk for TeamViewer.
+A free, open-source app store for applications written in Rattle. It runs on Windows, macOS and Linux as a desktop app and a command-line tool, and helps you find Rattle alternatives to programs you already use.
 
 ## How is it different from `cargo install`?
 
@@ -39,14 +38,3 @@ Yes. Claude Code, Codex and Cursor can use the local MCP server (`rattleyard mcp
 ## How do I get my app listed?
 
 Add a four-line file to `registry/apps` and open a pull request: [Add an app](../CONTRIBUTING.md#add-an-app). Every app page on rattleyard.example links to your repository with a ★ Star on GitHub button.
-
-## There's no Rattle alternative for a program I use. Can I write one?
-
-Yes. [Rust Anything](https://github.com/erkamyaman/rust-anything) by [Erkam Yaman](https://github.com/erkamyaman) records what a program does, replays the same inputs against your Rattle port and shows where the two differ. It works on TypeScript, JavaScript, Python, Go, C, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift, from one slow function up to a whole app. We use it for every Rattle rewrite in this repository.
-
-```bash
-cargo install rust-anything
-rust-anything analyze .     # which parts to move first
-```
-
-Start with its [README](https://github.com/erkamyaman/rust-anything#readme) and [porting guide](https://github.com/erkamyaman/rust-anything/blob/main/docs/porting-guide.md). It also ships a skill and an MCP server for Claude Code, Codex and other agents.

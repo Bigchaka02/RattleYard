@@ -5,8 +5,8 @@
 use super::apps::{clip, description, grid, seed};
 use super::progress::sweep;
 use super::*;
+use iced::Color;
 use iced::widget::{center, column, progress_bar};
-use iced::{Color, Radians, Rotation};
 use pixels::{Fall, Ink};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,7 +108,7 @@ fn row_time(rows: usize) -> f32 {
     ROW_TIME.min(SCAN_TIME / rows.max(1) as f32)
 }
 const SCAN_ROWS: usize = 7;
-const BAND_HEIGHT: f32 = 117.0;
+const BAND_HEIGHT: f32 = 93.0;
 const CARD_HEIGHT: f32 = 172.0;
 
 fn ease(x: f32) -> f32 {
@@ -367,8 +367,8 @@ impl RattleYard {
         ];
         let sunk = match w.stage {
             Stage::Welcome => BAND_HEIGHT * (1.0 - rise(w.clock, 0.2, 1.0)),
-            Stage::Scan => 70.0 * rise(w.t, 0.0, 0.7),
-            _ => 70.0,
+            Stage::Scan => (BAND_HEIGHT - 47.0) * rise(w.t, 0.0, 0.7),
+            _ => BAND_HEIGHT - 47.0,
         };
         let band = container(pixels::yard(3.0).sunk(sunk))
             .width(FILL)
@@ -395,15 +395,14 @@ impl RattleYard {
     fn walk_welcome<'a>(&'a self, w: &'a Walk) -> Element<'a, Message> {
         let t = w.t;
         let spin = rise(t, 0.1, 1.2);
-        let gear = img::Image::new(RUST_LOGO.clone())
+        let mark = img::Image::new(LOGO.clone())
             .width(120)
             .height(120)
-            .rotation(Rotation::Floating(Radians((-200.0f32).to_radians() * (1.0 - spin))))
             .scale(0.4 + 0.6 * spin)
             .opacity(spin);
         let pulse = rise(t, 1.1, 0.8) * (0.75 + 0.25 * (t * 2.2).sin());
         let glow = container(Space::new()).width(150).height(150).style(style::glow(pulse));
-        let mark = container(stack![center(glow), center(gear)]).width(180).height(180);
+        let mark = container(stack![center(glow), center(mark)]).width(180).height(180);
 
         let theme = self.theme();
         let words = rise(t, 0.5, 0.7);

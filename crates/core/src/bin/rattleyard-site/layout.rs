@@ -59,10 +59,6 @@ pub(super) fn github_mark() -> &'static str {
     r#"<svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>"#
 }
 
-fn discord_mark() -> &'static str {
-    r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>"#
-}
-
 /// A star count with its icon, read out as "97.2k GitHub stars".
 pub(super) fn star_count(n: u64) -> String {
     format!(
@@ -112,7 +108,7 @@ pub(super) fn breadcrumbs(steps: &[(&str, &str)]) -> Value {
 /// footer.
 pub(super) fn project_links() -> String {
     format!(
-        r#"<a href="/agents/#mcp">MCP server</a><a href="/agents/#api">API</a><a {TO_REPO} href="{REPO}/tree/main/registry">Registry</a><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an app</a><a href="/discord/">Discord</a>"#
+        r#"<a href="/agents/#mcp">MCP server</a><a href="/agents/#api">API</a><a {TO_REPO} href="{REPO}/tree/main/registry">Registry</a><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an app</a>"#
     )
 }
 
@@ -129,6 +125,8 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
         .map(|n| format!(r#"<span class="st" aria-hidden="true">★</span> {} · "#, stars(n)))
         .unwrap_or_default();
     let authors = credits::names();
+    let (based_on, based_on_url) = credits::BASED_ON;
+    let unofficial = credits::UNOFFICIAL;
     let (theme, style) = (asset("theme.js"), asset("style.css"));
     let (regular, semibold) = (asset("fonts/Geist-Regular.woff2"), asset("fonts/Geist-SemiBold.woff2"));
     let wordmark = asset("art/wordmark.svg");
@@ -141,7 +139,7 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
     let (nav_apps, nav_alt, nav_agents, nav_about) =
         (here("apps"), here("alternatives"), here("agents"), here("about"));
     let home_class = if path.is_empty() { r#" class="home""# } else { "" };
-    let (gh, discord, links) = (github_mark(), discord_mark(), project_links());
+    let (gh, links) = (github_mark(), project_links());
     format!(
         r##"<!doctype html>
 <html lang="en">
@@ -176,15 +174,15 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
 <div class="top-in">
 <a class="brand" href="/"><img src="/favicon.png" width="36" height="36" alt=""><span>rattleyard</span></a>
 <nav aria-label="Main"><a href="/#apps"{nav_apps}>Apps</a><a href="/alternatives/"{nav_alt}>Alternatives</a><a href="/agents/"{nav_agents}>For agents</a><a href="/about/"{nav_about}>About</a></nav>
-<div class="actions"><button class="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>{THEME_ICONS}</button><a class="discord" href="/discord/" aria-label="RattleYard on Discord" title="Discord">{discord}</a><a class="star-split" {TO_REPO} href="{REPO}" aria-label="Star RattleYard on GitHub{count}"><span class="s">{gh}Star</span>{nav_count}</a><a class="button" href="/get/">Get<span class="long"> RattleYard</span></a></div>
+<div class="actions"><button class="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>{THEME_ICONS}</button><a class="star-split" {TO_REPO} href="{REPO}" aria-label="Star RattleYard on GitHub{count}"><span class="s">{gh}Star</span>{nav_count}</a><a class="button" href="/get/">Get<span class="long"> RattleYard</span></a></div>
 </div>
 </header>
 <main id="main">
 {body}</main>
 <footer class="bottom">
-<div class="yard"><img class="wordmark" src="{wordmark}" width="474" height="94" alt=""></div>
+<div class="yard"><img class="wordmark" src="{wordmark}" width="521" height="94" alt=""></div>
 <div class="bottom-in">
-<div class="row"><p>A team effort by <a href="/about/">{authors}</a>. Not affiliated with the Rust Foundation.</p><nav aria-label="Footer"><a href="/#apps">Apps</a><a href="/alternatives/">Alternatives</a>{links}<a href="/code-signing/">Code signing policy</a></nav></div>
+<div class="row"><p>Made by <a href="/about/">{authors}</a>, based on <a href="{based_on_url}">{based_on}</a>. {unofficial}</p><nav aria-label="Footer"><a href="/#apps">Apps</a><a href="/alternatives/">Alternatives</a>{links}<a href="/code-signing/">Code signing policy</a></nav></div>
 <div class="row"><p class="quiet">{PRIVACY}</p><div class="repo"><a class="pill" {TO_REPO} href="{REPO}">{footer_count}MIT licensed, open source</a><a class="gh-button" {TO_REPO} href="{REPO}" aria-label="RattleYard on GitHub">{gh}</a></div></div>
 </div>
 </footer>
@@ -328,6 +326,7 @@ mod tests {
     fn every_page_credits_the_people_who_make_rattleyard() {
         let index = Index::parse(sample().as_bytes()).unwrap();
         let names = credits::names();
+        let (based_on, based_on_url) = credits::BASED_ON;
         for (path, html) in pages(&index, &Faces::default()) {
             assert!(
                 html.contains(&format!(r#"<meta name="author" content="{names}">"#)),
@@ -335,7 +334,8 @@ mod tests {
             );
             assert!(
                 html.contains(&format!(
-                    r#"A team effort by <a href="/about/">{names}</a>. Not affiliated with the Rust Foundation."#
+                    r#"Made by <a href="/about/">{names}</a>, based on <a href="{based_on_url}">{based_on}</a>. {}"#,
+                    credits::UNOFFICIAL
                 )),
                 "{path}"
             );
@@ -344,19 +344,13 @@ mod tests {
         for p in &PEOPLE {
             assert!(about.contains(&format!("<h2>{}</h2>", p.name)), "{}", p.name);
             assert!(about.contains(&format!(r#"href="{}""#, p.github)), "{}", p.name);
-            if let Some(l) = p.linkedin {
-                assert!(about.contains(&format!(r#"href="{l}">LinkedIn</a>"#)), "{}", p.name);
-                // In the structured data too, so search engines link the profiles.
-                assert!(about.contains(&format!(r#""{l}""#)), "{}", p.name);
-            }
         }
         let home = home(&index);
         for p in &PEOPLE {
             assert!(home.contains(&format!(r#""name":"{}""#, p.name)), "{}", p.name);
         }
         assert!(llms(&index).contains(&credits::summary()));
-        assert!(!about.contains("most of"), "a team effort, not one author");
-        assert!(about.contains(r#"<a href="https://wybe.me">Wybe Robotics</a>"#));
+        assert!(about.contains(&format!(r#"based on <a href="{based_on_url}">{based_on}</a>"#)));
     }
 
     #[test]

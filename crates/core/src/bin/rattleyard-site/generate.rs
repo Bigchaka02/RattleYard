@@ -10,9 +10,9 @@ use crate::home::home;
 use crate::layout::{layout, with_script};
 use crate::people::{Faces, contributor_files, local_faces};
 use crate::pictures::{LOGO_NOTICES, local_icons, program_logos};
-use crate::rattleyard::{DISCORD_INVITE, SITE};
+use crate::rattleyard::SITE;
 use crate::star_chart::{own_star_times, star_chart_files, unix_now};
-use crate::static_files::{FILES, GOOGLE_VERIFICATION, stylesheet, versioned};
+use crate::static_files::{FILES, stylesheet, versioned};
 use rattleyard_core::registry::Index;
 use std::fmt::Write;
 use std::path::Path;
@@ -51,9 +51,7 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> rattleyard_
     let map = sitemap(&pages);
     let summary = llms(&index);
     let apps_badge = apps_badge(&index);
-    let discord = discord_redirect();
-    let files: [(&str, &[u8]); 14] = [
-        ("discord/index.html", discord.as_bytes()),
+    let files: [(&str, &[u8]); 12] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
         ("404.html", not_found.as_bytes()),
@@ -63,7 +61,6 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> rattleyard_
         ),
         ("style.css", stylesheet().as_bytes()),
         (APPS_BADGE, apps_badge.as_bytes()),
-        GOOGLE_VERIFICATION,
         ("logo.png", include_bytes!("../../../../rattleyard/assets/logo-256.png")),
         (
             "favicon.png",
@@ -92,25 +89,6 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> rattleyard_
         std::fs::write(out.join(name), svg)?;
     }
     Ok(pages.len())
-}
-
-/// GitHub Pages cannot answer with a redirect, so the page itself does it.
-fn discord_redirect() -> String {
-    format!(
-        r#"<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0; url={DISCORD_INVITE}">
-<meta name="robots" content="noindex">
-<meta name="referrer" content="no-referrer">
-<title>RattleYard on Discord</title>
-</head>
-<body><p><a href="{DISCORD_INVITE}">Join the RattleYard Discord</a></p></body>
-</html>
-"#
-    )
 }
 
 fn sitemap(pages: &[(String, String)]) -> String {
@@ -194,7 +172,6 @@ mod tests {
     use crate::cards::tile;
     use crate::layout::SCRIPT_SLOT;
     use crate::static_files::asset;
-    use crate::test_support::page_at;
     use rattleyard_core::registry::sample;
     use std::collections::BTreeSet;
 
@@ -251,14 +228,7 @@ mod tests {
             for link in html.split("href=\"/").skip(1) {
                 let link = link.split('"').next().unwrap().split(['#', '?']).next().unwrap();
                 let known = paths.contains(link)
-                    || [
-                        "style.css",
-                        "favicon.png",
-                        "apple-touch-icon.png",
-                        "discord/",
-                        LOGO_NOTICES.0,
-                    ]
-                    .contains(&link)
+                    || ["style.css", "favicon.png", "apple-touch-icon.png", LOGO_NOTICES.0].contains(&link)
                     || FILES.iter().any(|(name, _)| *name == link);
                 assert!(known, "{path} links to /{link}");
             }
@@ -316,22 +286,6 @@ mod tests {
                 assert!(served, "{path} shows /{name}");
             }
         }
-    }
-
-    #[test]
-    fn every_page_links_to_the_discord_redirect() {
-        for path in ["", "get/", "about/", "why/"] {
-            assert!(page_at(path).contains(r#"<a href="/discord/">Discord</a>"#), "/{path}");
-            assert!(
-                page_at(path).contains(r#"<a class="discord" href="/discord/""#),
-                "/{path}"
-            );
-        }
-        let redirect = discord_redirect();
-        assert!(
-            redirect.contains(&format!(r#"content="0; url={DISCORD_INVITE}""#)),
-            "{redirect}"
-        );
     }
 
     #[test]

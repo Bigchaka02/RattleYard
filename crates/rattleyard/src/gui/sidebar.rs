@@ -206,14 +206,6 @@ impl RattleYard {
             .padding([0, 9])
             .style(style::secondary)
             .on_press(Message::Url(REPO.to_string()));
-        let discord_label = row![pixels::glyph(pixels::DISCORD, 1.0), text("Discord").size(13)]
-            .spacing(5)
-            .align_y(Alignment::Center);
-        let discord = button(discord_label.height(FILL))
-            .height(32)
-            .padding([0, 9])
-            .style(style::secondary)
-            .on_press(Message::Url(DISCORD.to_string()));
 
         let items = column![
             container(brand).padding(iced::Padding {
@@ -237,7 +229,7 @@ impl RattleYard {
                 None
             ),
             container(soft_line()).padding([12, 10]),
-            row![switch, Space::new().width(FILL), row![discord, star].spacing(6)]
+            row![switch, Space::new().width(FILL), star]
                 .align_y(Alignment::Center)
                 .padding([0, 4]),
             container(faint(format!("{} apps · {}", self.index.apps.len(), self.sync_status)).size(12)).padding(

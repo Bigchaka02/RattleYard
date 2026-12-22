@@ -1,5 +1,5 @@
-/* Yard: warm ivory paper, ink buttons, hairlines, Mojave green for the logo,
-   the R and stars, green and amber for direct and partial. Pixel art from
+/* Yard: warm ivory paper, ink buttons, hairlines, Mojave green for the logo
+   and stars, green and amber for direct and partial. Pixel art from
    site/art draws the yard at the top of the front page and in the footer.
    The site generator rewrites each font and picture address to a versioned
    one, so write them as absolute paths in double quotes. */
@@ -124,23 +124,6 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; font-fe
 .top .theme-toggle { width: 36px; height: 36px; border: 0; border-radius: 999px; background: none; }
 .top .theme-toggle:hover { background: rgb(60 40 20 / 0.06); }
 :root[data-theme="dark"] .top .theme-toggle:hover { background: rgb(255 255 255 / 0.06); }
-.discord { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; color: var(--ink); }
-.discord:hover { background: rgb(60 40 20 / 0.06); }
-:root[data-theme="dark"] .discord:hover { background: rgb(255 255 255 / 0.06); }
-.discord svg { width: 17px; height: 17px; fill: currentColor; }
-/* "new, come join", in pixels, until the page scrolls */
-@media (min-width: 901px) {
-  .discord { position: relative; }
-  .top[data-at-top] .discord::before, .top[data-at-top] .discord::after { content: ""; position: absolute; opacity: 0.8; }
-  .top[data-at-top] .discord::before {
-    top: 33px; left: -36px; width: 66px; height: 46px; background: var(--green);
-    -webkit-mask: url("/art/discord-arrow.svg") 0 0 / 100% 100% no-repeat; mask: url("/art/discord-arrow.svg") 0 0 / 100% 100% no-repeat;
-  }
-  .top[data-at-top] .discord::after {
-    top: 62px; left: -164px; width: 122px; height: 20px; background: var(--ink);
-    -webkit-mask: url("/art/discord-note.svg") 0 0 / 100% 100% no-repeat; mask: url("/art/discord-note.svg") 0 0 / 100% 100% no-repeat;
-  }
-}
 .top .star-split { height: 36px; font-size: 14px; }
 .top .star-split .s { gap: 6px; padding: 0 4px 0 14px; }
 .top .star-split .n { padding: 0 14px 0 4px; border-left: 0; background: none; color: var(--muted); }
@@ -253,11 +236,8 @@ h2 { font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; margin: 40px 0 
   object-fit: cover; object-position: center bottom; image-rendering: pixelated; pointer-events: none;
 }
 
-/* "Rattle" in the headline: the Rust logo in green is its R, sized and
-   lowered so the R stands on the baseline as tall as "ust" beside it, with
-   negative margins so the line keeps its height. */
-.rust { color: var(--green); white-space: nowrap; }
-.rust .r { display: inline-block; width: 1.12em; height: 1.12em; vertical-align: -0.017em; margin: -0.3em 0.02em -0.3em -0.03em; }
+/* The language in the headline: the darker green, readable as text. */
+.hero h1 .name { color: var(--link); }
 
 .search {
   position: relative; display: flex; align-items: center; gap: 10px; max-width: 560px; height: 62px; padding: 0 10px 0 20px;
@@ -352,12 +332,11 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .stat .add { color: var(--link); font-weight: 600; }
 
 /* What RattleYard does, beside the animation */
-.see { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 32px 48px; align-items: center; padding-top: 88px; }
+.see { padding-top: 88px; }
 .see > div { display: flex; flex-direction: column; gap: 14px; }
 .see h2, .shelf-head h2, .catalog > h2 { margin: 0; font-size: 38px; line-height: 1.08; letter-spacing: -0.03em; }
 .see > div > p { margin: 0; font-size: 17px; color: var(--body); max-width: 46ch; }
 .see .install { margin-top: 6px; }
-.see img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 12px; }
 
 /* Shelves */
 .shelf { margin-top: 80px; }
@@ -440,7 +419,7 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .feats-button[aria-expanded="true"] { border-color: var(--link); }
 .feats-button .n {
   min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center;
-  background: var(--green); color: #fff; font-variant-numeric: tabular-nums;
+  background: var(--green); color: #1d2115; font-variant-numeric: tabular-nums;
 }
 .feats-panel {
   position: absolute; z-index: 6; top: calc(100% + 6px); left: 0; width: 320px; max-width: calc(100vw - 32px); padding: 8px;
@@ -778,7 +757,7 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
   position: relative; height: max(520px, 35vw); overflow: hidden;
   background: url("/art/footer.svg") center bottom / cover no-repeat; image-rendering: pixelated;
 }
-.bottom .wordmark { position: absolute; left: 50%; bottom: 248px; width: min(86%, 1120px); height: auto; transform: translateX(-50%); }
+.bottom .wordmark { position: absolute; left: 50%; bottom: 300px; width: min(60%, 560px); height: auto; transform: translateX(-50%); }
 .bottom-in { position: relative; display: flex; flex-direction: column; gap: 14px; margin-top: -36px; padding: 0 40px 36px; line-height: 1.5; }
 .bottom .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 24px; }
 .bottom p { margin: 0; }
@@ -811,13 +790,11 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
 :root[data-theme="dark"] .stars-history .button .n { background: rgb(0 0 0 / 0.08); }
 @media (max-width: 1080px) {
   .hero-in { grid-template-columns: 1fr; }
-  .see { grid-template-columns: 1fr; }
   .top nav a { padding: 9px 10px; }
   .detail { grid-template-columns: 1fr; }
   .side { position: static; }
 }
 @media (min-width: 821px) and (max-width: 900px) {
-  .discord { display: none; }
   .actions .long { display: none; }
 }
 @media (max-width: 820px) {
@@ -833,7 +810,6 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
   .wrap, .top-in, main { padding-left: 16px; padding-right: 16px; }
   .home main { padding-left: 0; padding-right: 0; }
   .brand span { font-size: 23px; }
-  .discord { display: none; }
   .star-split .s { padding: 0 10px; }
   .actions .button { padding: 0 12px; }
   .hero { padding-bottom: 180px; }
@@ -865,9 +841,6 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
   .star-split:has(.n) .s { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .top[data-at-top] .discord::after { animation: pixels-in 500ms steps(14) both; }
-  .top[data-at-top] .discord::before { animation: pixels-in 600ms steps(16) 450ms both; }
-  @keyframes pixels-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   .card { transition: border-color 140ms ease-out, transform 200ms ease-out; }
   .card:hover { transform: translateY(-2px); }
   .button, .star-split, .chips button, .tiles button, .feats-button, .picked button, .feats-list label, .ranked a, .swap, .programs a, .stat, .seg label { transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out; }

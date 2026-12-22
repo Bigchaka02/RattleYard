@@ -851,7 +851,7 @@ pub fn check(on: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let f = forge(theme);
         container::Style {
-            text_color: Some(Color::WHITE),
+            text_color: Some(color!(0x1d2115)),
             background: on.then(|| GREEN.into()),
             border: Border {
                 color: if on { GREEN } else { f.edge_hover },

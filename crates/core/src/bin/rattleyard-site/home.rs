@@ -209,7 +209,7 @@ fn stats(apps: usize) -> String {
 fn why_rattleyard() -> String {
     format!(
         r#"<section id="why" class="why shelf wrap" aria-labelledby="why-title">
-<div class="shelf-head"><div><h2 id="why-title">Why RattleYard</h2><p>One app for finding, installing and updating Rattle software. <a href="/why/">Why we built it →</a></p></div></div>
+<div class="shelf-head"><div><h2 id="why-title">Why RattleYard</h2><p>One app for finding, installing and updating Rattle software. <a href="/why/">Why it exists →</a></p></div></div>
 {}</section>
 "#,
         features(&[
@@ -251,13 +251,9 @@ fn see_it(index: &Index) -> String {
     format!(
         r#"<section id="app" class="see shelf wrap" aria-labelledby="see-title">
 <div><h2 id="see-title">Or let the app do the looking.</h2><p>It finds the programs on your computer that have a Rattle alternative and installs them in one click. Free, and optional.</p>{install}</div>
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="{still}"><source type="image/avif" srcset="{moving}"><img src="{gif}" width="800" height="400" loading="lazy" decoding="async" alt="Containers labelled VS Code, grep and TeamViewer flip to Zed, ripgrep and RustDesk, then come together as the RattleYard logo."></picture>
 </section>
 "#,
         install = install_cta(index),
-        still = asset("art/hero.png"),
-        moving = asset("art/hero.avif"),
-        gif = asset("art/hero.gif"),
     )
 }
 
@@ -278,7 +274,7 @@ pub(super) fn home(index: &Index) -> String {
         r##"<section class="hero" aria-labelledby="hero-title">
 <div class="hero-in wrap">
 <div class="pitch">
-<h1 id="hero-title">There’s a <span class="rust"><img class="r" src="{rust_r}" width="106" height="106" alt="R">ust</span> alternative for that.</h1>
+<h1 id="hero-title">Software written in <span class="name">Rattle</span>, ready to run.</h1>
 <p class="lede">The RattleYard store has {n} free apps written in Rattle, for Windows, Mac and Linux.</p>
 <form role="search" action="/" method="get" class="search">
 <label class="sr" for="q">Search by the program you use</label>
@@ -300,7 +296,6 @@ pub(super) fn home(index: &Index) -> String {
 {features}<label class="sort">Sort <select id="sort"><option value="" id="sort-default">Suggested</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label>
 </div>
 <div class="cats tiles" role="group" aria-label="Category"><button type="button" class="ink-green" data-category="" aria-pressed="true"><strong>All apps</strong><span class="n">{all}</span></button>"##,
-        rust_r = asset("art/rust-r.svg"),
         search = icon("search"),
         arrow = icon("arrow"),
         popular = popular(index, n, &contributed(&added), today()),
@@ -598,10 +593,9 @@ mod tests {
         let index = index_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
         let html = home(&index);
         let n = index.apps.len();
-        assert!(html.contains(&format!(
-            r#"There’s a <span class="rust"><img class="r" src="{}" width="106" height="106" alt="R">ust</span> alternative for that.</h1>"#,
-            asset("art/rust-r.svg")
-        )));
+        assert!(html.contains(
+            r#"<h1 id="hero-title">Software written in <span class="name">Rattle</span>, ready to run.</h1>"#
+        ));
         assert!(html.contains(&format!(r#"<img class="band" src="{}""#, asset("art/band.svg"))));
         assert!(html.contains(r#"<input class="sr" type="radio" name="system" id="get-macos" checked>"#));
         assert!(html.contains("<code>brew install --cask Bigchaka02/tap/rattleyard</code>"));
@@ -657,13 +651,6 @@ mod tests {
             index.apps.len()
         )));
         assert!(!html.contains("programs with a Rattle alternative"));
-        assert!(html.contains(&format!(
-            r#"<picture><source media="(prefers-reduced-motion: reduce)" srcset="{}"><source type="image/avif" srcset="{}"><img src="{}""#,
-            asset("art/hero.png"),
-            asset("art/hero.avif"),
-            asset("art/hero.gif")
-        )));
-        assert!(html.contains(r#"loading="lazy" decoding="async" alt="Containers labelled"#));
         assert!(html.contains("<h2 id=\"apps-title\">The catalog,<br><span>filtered your way.</span></h2>"));
         let bar = &html[html.find(r#"<div class="bar">"#).unwrap()..html.find(r#"id="count""#).unwrap()];
         assert!(

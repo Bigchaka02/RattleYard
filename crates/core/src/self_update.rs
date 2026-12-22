@@ -131,7 +131,12 @@ fn is_own(asset: &Asset) -> bool {
     let plain = |s: &str| {
         !s.is_empty() && !s.contains("..") && s.chars().all(|c| c.is_ascii_alphanumeric() || "._+-".contains(c))
     };
-    let tag = asset.url.strip_prefix(DOWNLOADS).and_then(|rest| rest.split_once('/'));
+    // GitHub takes an owner and a repository in any letter case.
+    let rest = match asset.url.split_at_checked(DOWNLOADS.len()) {
+        Some((ours, rest)) if ours.eq_ignore_ascii_case(DOWNLOADS) => rest,
+        _ => return false,
+    };
+    let tag = rest.split_once('/');
     tag.is_some_and(|(tag, name)| plain(tag) && plain(name) && name == asset.name)
 }
 
@@ -722,6 +727,8 @@ mod tests {
             own
         };
         assert!(offered(name, format!("{DOWNLOADS}v9.0.0/{name}")));
+        let lower = DOWNLOADS.to_lowercase();
+        assert!(offered(name, format!("{lower}v9.0.0/{name}")), "any letter case");
         for up in ["..", "%2e%2e", ".%2E"] {
             let out = [up; 4].join("/");
             assert!(!offered(

@@ -112,7 +112,7 @@ pub(super) fn get_page(index: &Index) -> String {
 {install_sh}
 <p>It puts <code>rattleyard</code> in <code>~/.local/bin</code>, checks the download against its published checksum, and adds the folder to your PATH. <a href="/install.sh">Read the script</a> before you run it, or <a {TO_REPO} href="{REPO}#install">install it with Homebrew</a>. The app above includes the same command.</p>
 </section>
-<p class="hint center">The Windows files are not code-signed yet. We have applied to <a href="https://signpath.org">SignPath Foundation</a> for free code signing: <a href="/code-signing/">Code signing policy</a>.</p>
+<p class="hint center">The Windows files are not code-signed yet: <a href="/code-signing/">Code signing policy</a>.</p>
 <p class="hint center"><a {TO_REPO} href="{}">All files and checksums</a></p>
 <p class="hint center safe">{SAFETY}</p>
 "#,
@@ -276,10 +276,10 @@ mod tests {
     }
 
     #[test]
-    fn the_get_page_says_who_we_asked_to_sign_the_windows_files() {
+    fn the_get_page_says_the_windows_files_are_not_signed() {
         let get = page_at("get/");
         let main = main_of(&get);
         assert!(main.contains(SIGNING_LINK), "{main}");
-        assert!(without_tags(main).contains("SignPath Foundation"), "{main}");
+        assert!(without_tags(main).contains("not code-signed yet"), "{main}");
     }
 }

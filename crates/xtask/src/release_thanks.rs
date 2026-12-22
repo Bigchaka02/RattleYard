@@ -127,8 +127,7 @@ mod tests {
             pull(208, "Squirreljetpack", "User"),
             pull(229, "Squirreljetpack", "User"),
             pull(12, "erkamyaman", "User"),
-            pull(30, "mskre", "User"),
-            pull(31, "Oscar-West", "User"),
+            pull(30, "bigchaka02", "User"),
             pull(40, "dependabot[bot]", "Bot"),
             pull(41, "semantic-release-bot", "User"),
         ];
@@ -141,7 +140,7 @@ mod tests {
     #[test]
     fn says_nothing_when_only_the_team_and_bots_contributed() {
         assert_eq!(
-            thanks(&[pull(1, "byggmesterPRO", "User"), pull(2, "dependabot[bot]", "Bot")]),
+            thanks(&[pull(1, "Bigchaka02", "User"), pull(2, "dependabot[bot]", "Bot")]),
             ""
         );
     }

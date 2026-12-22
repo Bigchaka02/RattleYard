@@ -115,7 +115,7 @@ enum Page {
     /// What RattleYard installed, with the updates waiting on top.
     Apps,
     Settings,
-    /// How to port your own tool to Rattle and list it here.
+    /// How to list your own program here.
     Port,
 }
 
@@ -856,40 +856,17 @@ fn decode(png: &[u8]) -> img::Handle {
     img::Handle::from_rgba(w, h, rgba.into_raw())
 }
 
-/// The RattleYard mark (pixel gear over a container), decoded once.
+/// The RattleYard mark (a rattle), decoded once.
 static LOGO: std::sync::LazyLock<img::Handle> =
     std::sync::LazyLock::new(|| decode(include_bytes!("../../assets/logo-256.png")));
-
-/// The Rust logo from rust-lang/rust-artwork (CC-BY 4.0), filled with the
-/// accent colour: its shape and alpha are kept, every pixel takes the tint.
-fn rust_logo(tint: iced::Color) -> img::Handle {
-    let mut rgba = image::load_from_memory(include_bytes!("../../assets/rust-logo.png"))
-        .map(|i| i.to_rgba8())
-        .unwrap_or_default();
-    let [r, g, b, _] = tint.into_rgba8();
-    for px in rgba.pixels_mut() {
-        px.0 = [r, g, b, px.0[3]];
-    }
-    let (w, h) = rgba.dimensions();
-    img::Handle::from_rgba(w, h, rgba.into_raw())
-}
-
-/// In the logo green in both themes: it is a mark, not text, and the
-/// darker text shade turns it brown on white. The asset is rendered at
-/// 128 px from the official SVG, about its 3x size on screen, so it stays
-/// sharp instead of being shrunk from a large image.
-static RUST_LOGO: std::sync::LazyLock<img::Handle> = std::sync::LazyLock::new(|| rust_logo(style::GREEN));
 
 fn logo<'a, M>(size: f32) -> Element<'a, M> {
     img::Image::new(LOGO.clone()).width(size).height(size).into()
 }
 
-const RUST_ANYTHING: &str = "https://github.com/erkamyaman/rust-anything";
 const CONTRIBUTING: &str = "https://github.com/Bigchaka02/RattleYard/blob/main/CONTRIBUTING.md";
 /// RattleYard's own repository, where people star it.
 const REPO: &str = "https://github.com/Bigchaka02/RattleYard";
-/// Forwards to the current invite, so the app never holds one that expired.
-const DISCORD: &str = "https://rattleyard.example/discord/";
 
 /// Opens a repository on GitHub, where the visitor stars it. RattleYard has no
 /// GitHub sign-in, so the click on Star happens on GitHub.
@@ -1001,6 +978,8 @@ impl RattleYard {
         std::thread::spawn(move || {
             managers.managers();
         });
+        #[cfg(test)]
+        registry::cache_sample(&paths);
         let index = Arc::new(registry::load(&paths, &config.registry_url));
         let receipts = receipts::load_all(&paths);
         let pending = install::updates(&index, &receipts);
