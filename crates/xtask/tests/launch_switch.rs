@@ -1,9 +1,11 @@
 //! Until the repository variable RATTLEYARD_LIVE is "true", nothing that is
-//! scheduled, publishes or deploys starts by itself.
+//! scheduled, publishes or deploys starts by itself. The website also waits
+//! for RATTLEYARD_SITE, as it needs a domain.
 
 use std::path::Path;
 
 const SWITCH: &str = "vars.RATTLEYARD_LIVE == 'true'";
+const SITE: &str = "vars.RATTLEYARD_LIVE == 'true' && vars.RATTLEYARD_SITE == 'true' &&";
 /// These check every change from the start, and can do no more than that.
 const AWAKE: [&str; 2] = ["ci.yml", "workflows.yml"];
 
@@ -55,7 +57,8 @@ fn nothing_starts_by_itself_before_the_launch() {
         for job in jobs(&text) {
             let condition = value(&job, "if");
             if value(&job, "needs").is_empty() {
-                assert!(condition.contains(SWITCH), "{name} starts without the switch:\n{job}");
+                let switch = if name == "site.yml" { SITE } else { SWITCH };
+                assert!(condition.contains(switch), "{name} starts without the switch:\n{job}");
             } else if condition.contains("always()") || condition.contains("cancelled()") {
                 assert!(
                     condition.contains("needs."),

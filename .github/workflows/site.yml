@@ -1,8 +1,10 @@
 name: Site
 
 # Builds rattleyard.example from the published index and puts it on GitHub
-# Pages. Asleep until the repository variable RATTLEYARD_LIVE is "true". Before
-# that it runs by hand only, once the Registry workflow published an index.
+# Pages. Its links start at the root, so it needs a domain of its own. Asleep
+# until the repository variables RATTLEYARD_LIVE and RATTLEYARD_SITE are both
+# "true". Before that it runs by hand only, once the Registry workflow
+# published an index.
 on:
   workflow_run:
     workflows: [Registry]
@@ -20,7 +22,7 @@ permissions:
 
 # A run that is asleep has a group of its own, so it never replaces one by hand.
 concurrency:
-  group: site-${{ (vars.RATTLEYARD_LIVE == 'true' || github.event_name == 'workflow_dispatch') && 'publish' || github.run_id }}
+  group: site-${{ (vars.RATTLEYARD_LIVE == 'true' && vars.RATTLEYARD_SITE == 'true' || github.event_name == 'workflow_dispatch') && 'publish' || github.run_id }}
 
 # Build and deploy are separate jobs. In one job, deploy-pages sometimes looked
 # for the artifact a fraction of a second after the upload and found none
@@ -36,7 +38,7 @@ jobs:
   stars:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (vars.RATTLEYARD_LIVE == 'true' &&
+      (vars.RATTLEYARD_LIVE == 'true' && vars.RATTLEYARD_SITE == 'true' &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     permissions:
