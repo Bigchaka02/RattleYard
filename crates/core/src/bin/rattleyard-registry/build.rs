@@ -13,6 +13,7 @@ use rattleyard_core::manifest::Manifest;
 use rattleyard_core::policy::{Policy, established, large, now_secs, rfc3339};
 use rattleyard_core::registry::{App, Index, SCHEMA};
 use rattleyard_core::{assets, compat, github, proof, self_update};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -100,12 +101,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         None => None,
     };
     let (previous, written) = match previous {
-        Some(p) => {
-            let at = |e: String| vec![format!("{}: {e}", p.display())];
-            let bytes = std::fs::read(p).map_err(|e| at(e.to_string()))?;
-            let index = Index::parse(&bytes).map_err(|e| at(e.to_string()))?;
-            (index.apps, index.generated_at)
-        }
+        Some(p) => read_previous(p, publish)?,
         None => (Vec::new(), String::new()),
     };
     let before: BTreeMap<String, App> = previous.iter().map(|a| (a.manifest.id.clone(), a.clone())).collect();
@@ -131,6 +127,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     });
     let marked = compiled::mark(resolved, &before, &policy, &mut compiled::get, scans);
     let mut resolved = marked.resolved;
+    let mut waiting = marked.waiting;
     apps.extend(marked.kept);
     failed.extend(marked.failed);
     apps.extend(keep_failed(failed, &before, &policy, &mut alerts)?);
@@ -145,7 +142,15 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     });
     hold_weaker_releases(&mut apps, &before, &policy, &mut alerts);
     if let Some(vt) = &mut vt {
-        leave_out_unscanned_listings(&mut apps, &before, &policy, &mut alerts, vt, &mut scan_budget);
+        leave_out_unscanned_listings(
+            &mut apps,
+            &before,
+            &policy,
+            &mut alerts,
+            vt,
+            &mut scan_budget,
+            &mut waiting,
+        );
     }
     let rattleyard = github::latest_release(self_update::OWNER, self_update::REPO)
         .map_err(|e| vec![format!("RattleYard's own release: {e}")])?
@@ -170,18 +175,21 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         features,
     };
     index.validate().map_err(|e| vec![e.to_string()])?;
-    let json = serde_json::to_string(&index).map_err(|e| vec![e.to_string()])?;
+    let marked = Published {
+        index: &index,
+        scanned: publish,
+    };
+    let json = serde_json::to_string(&marked).map_err(|e| vec![e.to_string()])?;
     std::fs::write(out, json + "\n").map_err(|e| vec![format!("{}: {e}", out.display())])?;
     println!("wrote {} applications to {}", index.apps.len(), out.display());
     // For a maintainer to look at when there is time: no issue is opened.
-    let stale_file = out.with_file_name("stale-claims.md");
     let stale = stale_claims(&index.apps);
-    if stale.is_empty() {
-        let _ = std::fs::remove_file(&stale_file);
-    } else {
+    if !stale.is_empty() {
         print!("Claims about the proofs of an older release:\n{stale}");
-        std::fs::write(&stale_file, stale).map_err(|e| vec![format!("{}: {e}", stale_file.display())])?;
     }
+    write_beside(out, "stale-claims.md", &stale)?;
+    let waiting: String = waiting.iter().map(|w| format!("- {w}\n")).collect();
+    write_beside(out, "waiting.md", &waiting)?;
     let alerts_file = out.with_file_name("alerts.md");
     if alerts.0.is_empty() {
         let _ = std::fs::remove_file(&alerts_file);
@@ -194,6 +202,51 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         );
     }
     Ok(())
+}
+
+/// Writes `text` to `name` next to `out`, for the workflow's summary. With
+/// nothing to say, a file of an earlier build goes.
+fn write_beside(out: &Path, name: &str, text: &str) -> Result<(), Vec<String>> {
+    let file = out.with_file_name(name);
+    if text.is_empty() {
+        let _ = std::fs::remove_file(&file);
+        return Ok(());
+    }
+    std::fs::write(&file, text).map_err(|e| vec![format!("{}: {e}", file.display())])
+}
+
+/// The index, and whether it was built with `--publish`: every release in it
+/// was then scanned, or accepted in security.toml.
+#[derive(Serialize)]
+struct Published<'a> {
+    #[serde(flatten)]
+    index: &'a Index,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    scanned: bool,
+}
+
+#[derive(Deserialize)]
+struct Mark {
+    #[serde(default)]
+    scanned: bool,
+}
+
+/// The apps of the index to build on, and when it was made. What it lists is
+/// not scanned again, so an index for publishing builds only on one that was
+/// published, never on the one in this repository, which was made by hand.
+fn read_previous(file: &Path, publish: bool) -> Result<(Vec<App>, String), Vec<String>> {
+    let at = |e: String| vec![format!("{}: {e}", file.display())];
+    let bytes = std::fs::read(file).map_err(|e| at(e.to_string()))?;
+    let index = Index::parse(&bytes).map_err(|e| at(e.to_string()))?;
+    let mark: Mark = serde_json::from_slice(&bytes).map_err(|e| at(e.to_string()))?;
+    if publish && !mark.scanned {
+        return Err(at(
+            "nobody knows whether its releases were scanned, so an index for publishing cannot build on it. \
+             Take the one on the `registry` release, or none"
+                .into(),
+        ));
+    }
+    Ok((index.apps, index.generated_at))
 }
 
 /// An index that will be published holds no release that VirusTotal did not
@@ -242,6 +295,21 @@ mod tests {
         let refused = scanner(true, None).err().unwrap();
         assert!(refused[0].contains("VIRUSTOTAL_API_KEY is not set"), "{refused:?}");
         assert!(scanner(false, None).unwrap().is_none(), "any other build goes on");
+    }
+
+    #[test]
+    fn an_index_for_publishing_builds_only_on_a_published_one() {
+        let file = std::env::temp_dir().join(format!("rattleyard-registry-previous-{}.json", std::process::id()));
+        let mut index = Index::parse(sample().as_bytes()).unwrap();
+        index.apps.truncate(2);
+        for scanned in [false, true] {
+            let made = Published { index: &index, scanned };
+            std::fs::write(&file, serde_json::to_string(&made).unwrap()).unwrap();
+            assert_eq!(read_previous(&file, false).unwrap().0, index.apps);
+            let publish = read_previous(&file, true);
+            assert_eq!(publish.is_ok(), scanned, "{:?}", publish.err());
+        }
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]

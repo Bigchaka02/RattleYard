@@ -8,6 +8,9 @@ name: Registry
 # The website generator lives in crates/core but builds nothing here, and
 # every run makes several GitHub API calls per app; leave it to the Site
 # workflow so site changes do not use up the hourly API limit.
+#
+# Asleep until the repository variable RATTLEYARD_LIVE is "true": before that
+# only pull requests and runs by hand do anything.
 on:
   pull_request:
     paths: ["registry/**", "crates/core/**", "!crates/core/src/bin/rattleyard-site.rs", "!crates/core/src/bin/rattleyard-site/**"]
@@ -16,12 +19,13 @@ on:
     paths: ["registry/**", "crates/core/**", "!crates/core/src/bin/rattleyard-site.rs", "!crates/core/src/bin/rattleyard-site/**"]
   schedule:
     - cron: "17 4 * * *"
-    # Looks up only applications with a new release. GitHub skips many
-    # scheduled runs, so expect a few of these a day, not 24.
+    # Looks up only applications with a new release or one that waited for
+    # VirusTotal. GitHub skips many scheduled runs, so expect a few of these a
+    # day, not 24.
     - cron: "47 * * * *"
-  # release.yml starts this after publishing: the index is what tells installed
-  # copies about a new RattleYard. compat.yml starts it after publishing new
-  # compatibility tests.
+  # compat.yml starts this after publishing new compatibility tests. The index
+  # is also what tells installed copies about a new RattleYard, so run it after
+  # publishing a release, or wait for the next scheduled run.
   workflow_dispatch:
     inputs:
       full:
@@ -38,14 +42,18 @@ permissions:
 
 # Runs that publish go one at a time, so two merges a minute apart cannot
 # upload to the `registry` release at once; a newer waiting run replaces an
-# older waiting one, so the last merge's index is the one published.
+# older waiting one, so the last merge's index is the one published. A run
+# that is asleep has a group of its own, so it never replaces one by hand.
 concurrency:
-  group: registry-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'publish' }}
+  group: registry-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (vars.RATTLEYARD_LIVE == 'true' || github.event_name == 'workflow_dispatch') && 'publish' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    if: vars.RATTLEYARD_LIVE == 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.summary.outputs.apps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,8 +73,11 @@ jobs:
         run: |
           mapfile -t ids < <(git diff --name-only --diff-filter=AMR HEAD^1 HEAD | sed -n 's#^registry/apps/\([^/]*\)\.toml$#\1#p')
           base="$RUNNER_TEMP/base"
-          mkdir -p "$base"
-          git archive HEAD^1 registry | tar -x -C "$base"
+          mkdir -p "$base/registry"
+          # The pull request that brings the registry has none to compare with.
+          if git cat-file -e HEAD^1:registry 2>/dev/null; then
+            git archive HEAD^1 registry | tar -x -C "$base"
+          fi
           cargo run -q -p rattleyard-core --bin rattleyard-registry -- partials "$base/registry" registry "${ids[@]}"
       - name: Resolve changed manifests
         if: github.event_name == 'pull_request'
@@ -77,10 +88,11 @@ jobs:
           # Looking up every application costs at least three requests each,
           # so a few pushes could use up the token's hourly limit. A change
           # to the lookup code is tried on a sample of real applications
-          # instead; the rest come from the published index.
-          if grep '^crates/core/' <<<"$changed" | grep -qvE '^crates/core/src/bin/rattleyard-site(\.rs$|/)'; then
+          # instead; the rest come from the previous index.
+          core=$(grep '^crates/core/' <<<"$changed" | grep -vE '^crates/core/src/bin/rattleyard-site(\.rs$|/)' || true)
+          if [ -n "$core" ]; then
             echo "crates/core changed: looking up 40 applications and the changed manifests."
-            bash .github/registry-file.sh index.json previous.json
+            bash .github/previous-index.sh previous.json
             cargo run -q -p rattleyard-core --bin rattleyard-registry -- build registry index.json \
               previous.json --sample 40
             exit
@@ -97,8 +109,9 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A new release is offered once VirusTotal has scanned it. With
-          # --publish the build fails without the key.
+          # Every release is offered once VirusTotal has scanned it, a first
+          # listing too. With --publish the build fails without the key, and
+          # builds only on an index that was itself published.
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           FULL: ${{ github.event.schedule == '17 4 * * *' || inputs.full == true }}
           FIRST_RUN: ${{ inputs.first_run == true }}
@@ -115,12 +128,23 @@ jobs:
             from+=(--releases)
           fi
           cargo run -q -p rattleyard-core --bin rattleyard-registry -- build registry index.json "${from[@]}"
-          if [ -f alerts.md ]; then
-            { echo "## Applications a maintainer must check"; echo; cat alerts.md; } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f stale-claims.md ]; then
-            { echo "## Proof claims about an older release"; echo; cat stale-claims.md; } >> "$GITHUB_STEP_SUMMARY"
-          fi
+      - name: Write the summary
+        id: summary
+        if: github.event_name != 'pull_request'
+        run: |
+          apps=$(jq '.apps | length' index.json)
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          {
+            echo "The new index lists $apps applications."
+            if [ "$apps" = 0 ]; then echo "It is not published."; fi
+            if [ -f waiting.md ]; then
+              printf '\n## Waiting for VirusTotal\n\n'
+              cat waiting.md
+              printf '\nVirusTotal needs some minutes for a file it has never seen. Run this workflow again then, with the same boxes ticked.\n'
+            fi
+            if [ -f alerts.md ]; then printf '\n## Applications a maintainer must check\n\n'; cat alerts.md; fi
+            if [ -f stale-claims.md ]; then printf '\n## Proof claims about an older release\n\n'; cat stale-claims.md; fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
@@ -131,7 +155,8 @@ jobs:
             alerts.md
 
   publish:
-    if: github.event_name != 'pull_request'
+    # An index without applications would empty the catalogue of everyone who fetches it.
+    if: github.event_name != 'pull_request' && needs.build.outputs.apps != '0'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -151,7 +176,9 @@ jobs:
       # -n leaves out the name and time: the same index gives the same bytes.
       - name: Compress the index
         run: gzip -9 -n -k index.json
+      # GitHub gives a private repository no attestations.
       - name: Attest provenance of the index
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |

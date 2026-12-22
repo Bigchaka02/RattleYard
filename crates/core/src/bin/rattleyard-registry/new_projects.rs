@@ -100,6 +100,7 @@ pub(super) fn leave_out_unscanned_listings(
     alerts: &mut Alerts,
     vt: &mut dyn review::Scanner,
     budget: &mut u32,
+    waiting: &mut Vec<String>,
 ) {
     apps.retain(|app| {
         let version = app.meta.latest_version.as_deref().unwrap_or_default();
@@ -107,7 +108,7 @@ pub(super) fn leave_out_unscanned_listings(
             || !app.new_project()
             || app.meta.verified_build == Some(true)
             || policy.accepts_version(app.id(), version)
-            || scanned_for_listing(app, vt, alerts, budget)
+            || scanned_for_listing(app, vt, alerts, budget, waiting)
     });
 }
 
@@ -116,7 +117,13 @@ fn same_offer(prev: &App, fresh: &App) -> bool {
         && (!same_manifest(prev, &fresh.manifest) || verified::same_files(prev, fresh))
 }
 
-fn scanned_for_listing(app: &App, vt: &mut dyn review::Scanner, alerts: &mut Alerts, budget: &mut u32) -> bool {
+fn scanned_for_listing(
+    app: &App,
+    vt: &mut dyn review::Scanner,
+    alerts: &mut Alerts,
+    budget: &mut u32,
+    waiting: &mut Vec<String>,
+) -> bool {
     let id = app.id();
     let version = app.meta.latest_version.as_deref().unwrap_or_default();
     let scans = scan_offered(app, vt, budget);
@@ -133,10 +140,12 @@ fn scanned_for_listing(app: &App, vt: &mut dyn review::Scanner, alerts: &mut Ale
         return false;
     }
     if !scans.unscanned.is_empty() {
-        println!(
+        let why = format!(
             "{id}: left out until VirusTotal has scanned {version}'s {}",
             scans.unscanned.join(", ")
         );
+        println!("{why}");
+        waiting.push(why);
         return false;
     }
     true
@@ -379,6 +388,7 @@ mod tests {
         fresh.meta.latest_version = Some("v2".into());
         let mut apps = vec![fresh];
         let mut alerts = Alerts::default();
+        let mut waiting = Vec::new();
         leave_out_unscanned_listings(
             &mut apps,
             before,
@@ -386,6 +396,13 @@ mod tests {
             &mut alerts,
             &mut Vt(answer),
             &mut SCAN_BUDGET.clone(),
+            &mut waiting,
+        );
+        let ends = [!apps.is_empty(), !alerts.0.is_empty(), !waiting.is_empty()];
+        assert_eq!(
+            ends.iter().filter(|e| **e).count(),
+            1,
+            "listed, refused or waiting: {ends:?}"
         );
         (!apps.is_empty(), alerts)
     }
@@ -453,6 +470,7 @@ mod tests {
             &mut alerts,
             &mut NoScans,
             &mut SCAN_BUDGET.clone(),
+            &mut Vec::new(),
         );
         assert_eq!(apps, [fresh]);
         assert!(alerts.0.is_empty(), "{:?}", alerts.0);
@@ -470,6 +488,7 @@ mod tests {
             &mut Alerts::default(),
             &mut Vt(virustotal::Lookup::Unknown),
             &mut SCAN_BUDGET.clone(),
+            &mut Vec::new(),
         );
         assert_eq!(apps.len(), 1);
     }

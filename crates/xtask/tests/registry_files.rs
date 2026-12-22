@@ -20,7 +20,7 @@ case "$1 $2" in
       step || exit 1
       cp "$f" "$STORE/$f"
     done ;;
-  "release view") ;;
+  "release view") [ ! -e "$STORE.none" ] ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 "#;
@@ -80,8 +80,10 @@ impl Release {
                 std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
             }
         }
-        let script = std::fs::read_to_string(root().join(".github/registry-file.sh")).unwrap();
-        std::fs::write(dir.join("work/.github/registry-file.sh"), script.replace("\r\n", "\n")).unwrap();
+        for name in ["registry-file.sh", "previous-index.sh"] {
+            let script = std::fs::read_to_string(root().join(".github").join(name)).unwrap();
+            std::fs::write(dir.join("work/.github").join(name), script.replace("\r\n", "\n")).unwrap();
+        }
         let release = Release(dir);
         for name in files {
             let old = release.0.join("store").join(name);
@@ -115,6 +117,8 @@ impl Release {
             .env("FAIL_FROM", fail.0.to_string())
             .env("FAIL_TO", fail.1.to_string())
             .env("GITHUB_STEP_SUMMARY", self.0.join("summary"))
+            .env("GITHUB_OUTPUT", self.0.join("output"))
+            .env("RUNNER_TEMP", self.0.join("temp"))
             .envs(env.iter().copied())
             .output()
             .expect("bash");
@@ -197,4 +201,67 @@ fn an_interrupted_upload_leaves_a_copy_of_the_index() {
         let left = ["index.json", "index.json.gz"].map(|n| release.0.join("store").join(n).exists());
         assert!(left.contains(&true), "step {step}");
     }
+}
+
+/// It is the one that brings the registry: its base has no `registry` folder,
+/// and no index was ever published.
+#[test]
+#[cfg_attr(windows, ignore = "slow with Git Bash; the workflow runs on Linux")]
+fn the_first_pull_request_compares_with_the_committed_index() {
+    let release = Release::new("first-pull-request", &[]);
+    let work = release.0.join("work");
+    std::fs::write(release.0.join("store.none"), "").unwrap();
+    let commit = |files: &[(&str, &str)]| {
+        for (name, text) in files {
+            std::fs::create_dir_all(work.join(name).parent().unwrap()).unwrap();
+            std::fs::write(work.join(name), text).unwrap();
+        }
+        let made = bash()
+            .args([
+                "-c",
+                "git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm x",
+            ])
+            .current_dir(&work)
+            .status();
+        assert!(made.unwrap().success());
+    };
+    commit(&[("README.md", "x\n")]);
+    commit(&[
+        ("registry/apps/gz.toml", "x\n"),
+        ("registry/index.json", "committed\n"),
+        ("crates/core/src/lib.rs", "x\n"),
+    ]);
+
+    let args = |step: &str| {
+        assert!(release.run(&shell_of("registry.yml", step), ALWAYS, &[]), "{step}");
+        release.read("store.cargo").unwrap()
+    };
+    let partials = args("Check partial alternatives against the template");
+    assert!(partials.ends_with("/temp/base/registry registry gz\n"), "{partials}");
+    let build = args("Resolve changed manifests");
+    assert!(
+        build.ends_with("build registry index.json previous.json --sample 40\n"),
+        "{build}"
+    );
+    assert_eq!(release.read("work/previous.json").as_deref(), Some("committed\n"));
+    assert_eq!(
+        release.read("store.steps").as_deref(),
+        Some("0"),
+        "no time lost on retries"
+    );
+}
+
+#[test]
+#[cfg_attr(windows, ignore = "slow with Git Bash; the workflow runs on Linux")]
+fn a_first_build_says_what_waits_and_publishes_no_empty_index() {
+    let release = Release::new("summary", &[]);
+    std::fs::write(release.0.join("work/index.json"), r#"{"apps":[]}"#).unwrap();
+    std::fs::write(release.0.join("work/waiting.md"), "- gz: v1 waits\n").unwrap();
+    assert!(release.run(&shell_of("registry.yml", "Write the summary"), NEVER, &[]));
+    assert_eq!(release.read("output").as_deref(), Some("apps=0\n"));
+    let summary = release.read("summary").unwrap();
+    assert!(
+        summary.contains("It is not published.") && summary.contains("- gz: v1 waits\n"),
+        "{summary}"
+    );
 }

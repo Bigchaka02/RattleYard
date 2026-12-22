@@ -70,8 +70,11 @@ pub struct Marked {
     /// Those without an answer: their id and why.
     pub failed: Vec<(String, String)>,
     /// The previous entries of those whose new file VirusTotal is not done
-    /// with. Nothing is wrong with them, so nobody is told. A new app waits.
+    /// with. Nothing is wrong with them, so no issue is opened. A new app
+    /// has none.
     pub kept: Vec<App>,
+    /// What each of those waits for, for the workflow's summary.
+    pub waiting: Vec<String>,
 }
 
 /// Sets `rattle` on each looked-up app whose file is good. An app whose
@@ -115,6 +118,7 @@ pub fn mark(
             Err(Why::Refused(why) | Why::Unknown(why)) => out.failed.push((id.clone(), format!("{id}: {why}"))),
             Err(Why::Waiting(why)) => {
                 println!("{id}: {why}");
+                out.waiting.push(format!("{id}: {why}"));
                 out.kept
                     .extend(prev.filter(|prev| !release_blocked(prev, policy)).cloned());
             }
@@ -560,12 +564,17 @@ mod tests {
             assert_eq!(did, asked, "{answer:?} with {budget}");
             assert!(m.resolved.is_empty() && m.failed.is_empty(), "nobody is alarmed");
             assert_eq!(m.kept, [before["tool"].clone()]);
+            assert_eq!(
+                m.waiting,
+                ["tool: v2 waits until VirusTotal has scanned tool-x86_64-linux"]
+            );
 
             let (m, _) = scanned("v1", &Before::new(), &none, Ok(answer), budget);
             assert!(
                 m.resolved.is_empty() && m.failed.is_empty() && m.kept.is_empty(),
                 "a new app waits"
             );
+            assert_eq!(m.waiting.len(), 1);
         }
         let pulled =
             Policy::parse("[[block]]\napp = \"tool\"\nversions = [\"v1\"]\nreason = \"x\"\ndate = \"2026-12-17\"\n");

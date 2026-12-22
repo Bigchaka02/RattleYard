@@ -31,9 +31,11 @@
 //!
 //!       VirusTotal is asked about each new release, which is offered once it
 //!       is scanned and clean; until then the previous one is (see
-//!       `compiled`). That needs VIRUSTOTAL_API_KEY. Without it nothing is
-//!       scanned, and with `--publish`, for an index that people will
-//!       download, the build then fails.
+//!       `compiled`). What waits is listed in `waiting.md` next to `out.json`.
+//!       That needs VIRUSTOTAL_API_KEY. Without it nothing is scanned, and
+//!       with `--publish`, for an index that people will download, the build
+//!       then fails. Such a build also refuses a `previous.json` that was
+//!       not made with `--publish`: nobody knows whether it was scanned.
 //!
 //!       With `--compat compat.json`, the compatibility tests there that
 //!       describe each offered release go into the index (see `compat`);
