@@ -1,9 +1,0 @@
-name = "Lanternwold"
-repository = "https://github.com/mikamika06/lanternwold"
-description = "A small 3D block world you walk, dig and build in, drawn inside a terminal."
-category = "games"
-alternatives_to = [
-  { name = "Minecraft", relation = "partial", notes = "A small sandbox to explore and build in, inside a 24-bit colour terminal.", compared_on = "linux", checked = "2026-12-22" },
-]
-binaries = ["lanternwold"]
-keywords = ["voxel", "sandbox", "terminal game"]

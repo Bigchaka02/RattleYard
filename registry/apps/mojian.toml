@@ -1,6 +1,6 @@
 name = "Mojian"
 repository = "https://github.com/wwq0327/mojian"
-description = "A small window that shows and prints Markdown files the way GitHub does."
+description = "A small window that shows and prints Markdown files the way GitHub does. Needs GTK 3 and WebKitGTK 4.1."
 category = "productivity"
 alternatives_to = [
   { name = "Typora", relation = "partial", notes = "Shows and prints Markdown but cannot edit it. Its menus are in Chinese.", compared_on = "linux", checked = "2026-12-22" },

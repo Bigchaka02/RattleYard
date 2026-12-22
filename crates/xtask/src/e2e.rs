@@ -66,6 +66,7 @@ pub fn run(rattleyard: &Path) -> Result {
 
     if in_ci() {
         step("replace and restore");
+        // gz, though it only covers a part of gzip: every Linux has gzip, not every one has jq.
         touch(&home()?.join(".bashrc"))?;
         let bash = find_in_path("bash").ok_or("bash is not on PATH")?;
         status(ry(&["replace", "gz", "--yes"]).env("SHELL", &bash))?;

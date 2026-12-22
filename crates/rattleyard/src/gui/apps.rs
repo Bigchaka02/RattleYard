@@ -664,7 +664,7 @@ impl RattleYard {
     pub(super) fn featured_apps(&self) -> Vec<(&App, &'static str)> {
         [
             ("rjq", "JSON, the jq way."),
-            ("gz", "gzip, on every core."),
+            ("gz", "Smaller files, on every core."),
             ("plotlet", "From a table to a finished chart."),
         ]
         .into_iter()

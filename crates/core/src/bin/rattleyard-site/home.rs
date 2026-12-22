@@ -230,7 +230,7 @@ fn why_rattleyard() -> String {
             (
                 "molt",
                 "Molt your computer",
-                "Finds programs you already have that a Rattle app can replace, and can make <code>gzip</code> open gz."
+                "Finds programs you already have that a Rattle app can replace, and can make <code>jq</code> open rjq."
             ),
             (
                 "native",

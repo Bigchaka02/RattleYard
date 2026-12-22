@@ -123,7 +123,7 @@ pub enum Command {
         yes: bool,
     },
     /// Install an application and let it take over the old program's name in
-    /// your terminals ("rattleyard replace gz" makes `gzip` open gz).
+    /// your terminals ("rattleyard replace rjq" makes `jq` open rjq).
     Replace {
         app: String,
         /// Make the old name stop working instead of opening the new app.

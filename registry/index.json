@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-22T21:07:54Z",
+  "generated_at": "2026-12-22T22:24:56Z",
   "apps": [
     {
       "manifest": {
@@ -67,7 +67,8 @@
           "programs": [
             {
               "name": "bob",
-              "build": "native"
+              "build": "native",
+              "size": 1163344
             }
           ]
         },
@@ -78,7 +79,7 @@
             "feature": "proofs-checked",
             "state": "no",
             "source": "extracted",
-            "evidence": "https://github.com/Bndrwe/bob/blob/712bc8f18643416dd6cfafd778940c0ccc965704/BUILD.bazel",
+            "evidence": "https://github.com/Bndrwe/bob/blob/fa751c580499ac53bb37fe0824a94208cdcaca1f/BUILD.bazel",
             "quote": "is the release build, with proofs skipped",
             "version": "v1.1.1"
           }
@@ -90,11 +91,23 @@
         "name": "gz",
         "id": "gz",
         "repository": "https://github.com/babang1da/rattle-gz",
-        "description": "Compresses and unpacks .gz files with GNU gzip's flags, using every core.",
+        "description": "Compresses .gz files on every core and unpacks them, with GNU gzip's flags.",
         "category": "terminal",
         "alternatives_to": [
-          "gzip",
-          "pigz"
+          {
+            "name": "gzip",
+            "relation": "partial",
+            "notes": "Holds the whole file in memory; larger files still need gzip.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          },
+          {
+            "name": "pigz",
+            "relation": "partial",
+            "notes": "Holds the whole file in memory; larger files still need pigz.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
         ],
         "binaries": [
           "gz"
@@ -145,7 +158,8 @@
           "programs": [
             {
               "name": "gz",
-              "build": "native"
+              "build": "native",
+              "size": 579632
             }
           ]
         },
@@ -159,80 +173,6 @@
             "evidence": "https://github.com/babang1da/rattle-gz/blob/4b127cf4c39483db863986807f01e09c52ed793c/README.md",
             "quote": "Release binaries are built by CI with every proof checked and ship with gz-linux-x86_64.build-log.",
             "version": "v0.3.0"
-          }
-        ]
-      }
-    },
-    {
-      "manifest": {
-        "name": "Lanternwold",
-        "id": "lanternwold",
-        "repository": "https://github.com/mikamika06/lanternwold",
-        "description": "A small 3D block world you walk, dig and build in, drawn inside a terminal.",
-        "category": "games",
-        "alternatives_to": [
-          {
-            "name": "Minecraft",
-            "relation": "partial",
-            "notes": "A small sandbox to explore and build in, inside a 24-bit colour terminal.",
-            "compared_on": "linux",
-            "checked": "2026-12-22"
-          }
-        ],
-        "binaries": [
-          "lanternwold"
-        ]
-      },
-      "meta": {
-        "description": "",
-        "stars": 0,
-        "license": "Apache-2.0",
-        "homepage": null,
-        "archived": false,
-        "pushed_at": "2026-12-20T06:43:15Z",
-        "latest_version": "v0.1.1",
-        "released_at": "2026-12-18T23:06:41Z",
-        "assets": [
-          {
-            "name": "lanternwold-x86_64-linux",
-            "url": "https://github.com/mikamika06/lanternwold/releases/download/v0.1.1/lanternwold-x86_64-linux",
-            "size": 492376,
-            "digest": "sha256:1a99628a524f3c1fde2c39b174f7a9786e2fbefcb1c57befb88ce04a5aad7ea4"
-          },
-          {
-            "name": "SHA256SUMS",
-            "url": "https://github.com/mikamika06/lanternwold/releases/download/v0.1.1/SHA256SUMS",
-            "size": 165
-          }
-        ],
-        "platforms": [
-          "linux"
-        ],
-        "keywords": [
-          "voxel",
-          "sandbox",
-          "terminal game"
-        ],
-        "rattle": {
-          "file": "lanternwold-x86_64-linux",
-          "programs": [
-            {
-              "name": "lanternwold",
-              "build": "native"
-            }
-          ]
-        },
-        "created_at": "2026-12-18T20:45:59Z",
-        "new_project": true,
-        "features": [
-          {
-            "feature": "proofs-checked",
-            "state": "yes",
-            "source": "extracted",
-            "evidence": "https://github.com/mikamika06/lanternwold/blob/a75fd42c4a4dcd35b7b52dfd4421645942d38efc/README.md",
-            "quote": "Rattle's compiler checks the native executable and ends with result: PROVED: no out-of-bounds access, no use after free, no data race.",
-            "note": "Covers memory errors and data races, not whether the game is right.",
-            "version": "v0.1.1"
           }
         ]
       }
@@ -299,7 +239,8 @@
           "programs": [
             {
               "name": "lastcopy",
-              "build": "native"
+              "build": "native",
+              "size": 474632
             }
           ]
         },
@@ -323,7 +264,7 @@
         "name": "Mojian",
         "id": "mojian",
         "repository": "https://github.com/wwq0327/mojian",
-        "description": "A small window that shows and prints Markdown files the way GitHub does.",
+        "description": "A small window that shows and prints Markdown files the way GitHub does. Needs GTK 3 and WebKitGTK 4.1.",
         "category": "productivity",
         "alternatives_to": [
           {
@@ -375,7 +316,8 @@
           "programs": [
             {
               "name": "mojian",
-              "build": "mixed"
+              "build": "mixed",
+              "size": 4563776
             }
           ]
         },
@@ -388,7 +330,7 @@
             "source": "extracted",
             "evidence": "https://github.com/wwq0327/mojian/blob/60d0288e29a2d020eeb414f73f86fb26b17c80a4/README.md",
             "quote": "FFI 外壳 //src:mojian 使用 proved = False，不在证明范围内",
-            "note": "The Markdown core is proved. The window, written in C, and the finished program are not.",
+            "note": "Covers the Markdown core, but not its doc and state modules, which open files and keep the window's size. The window, written in C, and the finished program are not proved.",
             "version": "v0.1.1"
           }
         ]
@@ -450,7 +392,8 @@
           "programs": [
             {
               "name": "pcapinfo",
-              "build": "native"
+              "build": "native",
+              "size": 174624
             }
           ]
         },
@@ -533,7 +476,8 @@
           "programs": [
             {
               "name": "plotlet",
-              "build": "native"
+              "build": "native",
+              "size": 752696
             }
           ]
         },
@@ -618,7 +562,8 @@
           "programs": [
             {
               "name": "rablog",
-              "build": "native"
+              "build": "native",
+              "size": 1127392
             }
           ]
         },
@@ -689,7 +634,8 @@
           "programs": [
             {
               "name": "ratshade",
-              "build": "native"
+              "build": "native",
+              "size": 1772496
             }
           ]
         },
@@ -758,7 +704,8 @@
           "programs": [
             {
               "name": "rattle-mermaid",
-              "build": "native"
+              "build": "native",
+              "size": 2371440
             }
           ]
         },
@@ -833,7 +780,8 @@
           "programs": [
             {
               "name": "plot",
-              "build": "native"
+              "build": "native",
+              "size": 1073720
             }
           ]
         },
@@ -901,7 +849,8 @@
           "programs": [
             {
               "name": "rattletape",
-              "build": "native"
+              "build": "native",
+              "size": 306728
             }
           ]
         },
@@ -958,7 +907,8 @@
           "programs": [
             {
               "name": "rjq",
-              "build": "native"
+              "build": "native",
+              "size": 2856960
             }
           ]
         },
@@ -1036,7 +986,8 @@
           "programs": [
             {
               "name": "spex",
-              "build": "native"
+              "build": "native",
+              "size": 479336
             }
           ]
         },
@@ -1049,6 +1000,7 @@
             "source": "extracted",
             "evidence": "https://github.com/quantumkets385/spex/blob/49bfd6dcdca46bf61ff810021443353272128c3a/README.md",
             "quote": "Compiled end-to-end through Rattle's verified whole-program -O3 backend (Checking the theorem of //spex:spex and Checking the verdict of //spex:spex both passed).",
+            "note": "The released file is the proved program after strip took out its symbols.",
             "version": "v0.1.0"
           }
         ]
@@ -1109,7 +1061,8 @@
           "programs": [
             {
               "name": "strictpatch",
-              "build": "native"
+              "build": "native",
+              "size": 285200
             }
           ]
         },
