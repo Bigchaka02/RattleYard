@@ -725,7 +725,11 @@ pub(crate) enum Place {
 /// How the app was built and what is known of its proofs, each with what it
 /// means on hover. A card shows Verified build and no other label for the
 /// build: the app's page explains those.
-fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2] {
+fn trust_marks<'a>(
+    app: &App,
+    place: Place,
+    proof: Option<(String, proof::Proof)>,
+) -> [Option<Element<'a, Message>>; 2] {
     let unproven = || {
         app.unverified_build_note()
             .map(|note| ("Unverified build", Tone::Warn, note))
@@ -736,10 +740,8 @@ fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2]
         (None, Place::Page) => unproven(),
         (None, Place::Card) => None,
     };
-    let proof = (app.manifest.kind == Kind::Application).then(|| {
-        let proof = proof::of(app);
-        (proof.label, proof_tone(proof.status), proof.note)
-    });
+    let build = build.map(|(label, tone, note)| (label.to_string(), tone, note));
+    let proof = proof.map(|(label, proof)| (label, proof_tone(proof.status), proof.note));
     [build, proof].map(|mark| mark.map(|(label, tone, note)| hint(pill(label, tone), note, tooltip::Position::Bottom)))
 }
 
@@ -1214,6 +1216,11 @@ impl RattleYard {
     /// How wide the content column is in this window.
     fn page_width(&self) -> f32 {
         page_width(self.width)
+    }
+
+    /// What to say here of the app's proofs, if anything: see [`proof::shown`].
+    fn proof(&self, app: &App) -> Option<(String, proof::Proof)> {
+        proof::shown(app, self.host.platform, self.receipt(app.id()))
     }
 
     fn receipt(&self, id: &str) -> Option<&Receipt> {

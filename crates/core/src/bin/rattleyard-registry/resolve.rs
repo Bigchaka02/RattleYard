@@ -4,7 +4,7 @@
 use super::compiled;
 use super::icon;
 use super::release_files::{Files, files};
-use super::validate::{features, select, validate, without_blocked};
+use super::validate::{Claims, features, select, validate, without_blocked};
 use rattleyard_core::manifest::{Kind, Manifest, is_valid_icon};
 use rattleyard_core::policy::{Policy, established, large, now_secs};
 use rattleyard_core::registry::{App, Meta};
@@ -213,18 +213,23 @@ fn pick_release(
     }
 }
 
-pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
+/// The manifests named by `ids`, how many there are in all, the claims of
+/// every app and the policy, all of them valid.
+fn chosen(dir: &Path, ids: &[&str]) -> Result<(Vec<Manifest>, usize, Claims, Policy), Vec<String>> {
     let (manifests, incumbents, policy) = validate(dir)?;
+    // Against every manifest: the apps not named have claims too.
+    let (_, claims) = features(dir, &manifests, &incumbents)?;
     let total = manifests.len();
-    let chosen = without_blocked(select(manifests, ids)?, &policy);
+    let named = without_blocked(select(manifests, ids)?, &policy);
+    Ok((named, total, claims, policy))
+}
+
+pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
+    let (chosen, total, mut claims, policy) = chosen(dir, ids)?;
     if chosen.is_empty() {
-        println!(
-            "{total} manifests and {} incumbents are valid; none to resolve.",
-            incumbents.len()
-        );
+        println!("{total} manifests are valid; none to resolve.");
         return Ok(());
     }
-    let (_, mut claims) = features(dir, &chosen, &incumbents)?;
     let (resolved, refused) = compiled::mark(resolve(chosen, &policy)?, &BTreeMap::new(), &mut compiled::get);
     for mut r in resolved.iter().map(|r| r.app.clone()) {
         r.meta.features = claims.remove(r.id()).unwrap_or_default();
@@ -374,6 +379,25 @@ mod tests {
         let result = check(&dir, &[]);
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(result, Ok(()));
+    }
+
+    #[test]
+    fn an_app_is_checked_beside_other_apps_with_claims() {
+        let dir = registry("claims", &[("one", "a/one"), ("two", "a/two")]);
+        std::fs::create_dir(dir.join("claims")).unwrap();
+        std::fs::write(
+            dir.join("features.toml"),
+            "[[feature]]\nid = \"proofs-checked\"\nname = \"Proofs checked\"\ndescription = \"x\"\n",
+        )
+        .unwrap();
+        let claim = "[proofs-checked]\nversion = \"v1\"\nstate = \"yes\"\nsource = \"extracted\"\n\
+                     evidence = \"https://github.com/a/two/blob/main/README.md\"\nquote = \"proved\"\n";
+        std::fs::write(dir.join("claims/two.toml"), claim).unwrap();
+        let found = chosen(&dir, &["one"]);
+        std::fs::remove_dir_all(dir).unwrap();
+        let (named, total, claims, _) = found.unwrap();
+        assert_eq!((crate::test_support::ids(&named), total), (vec!["one"], 2));
+        assert_eq!(claims["two"].len(), 1);
     }
 
     #[test]

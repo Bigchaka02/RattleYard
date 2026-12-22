@@ -62,10 +62,10 @@ enum Why {
     NotKept,
 }
 
-/// A manager this version does not know means a direct download, not that the
-/// other settings are lost.
+/// A manager this version does not know, or no longer offers (Cargo), means a
+/// direct download, not that the other settings are lost.
 fn known_manager<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<Manager>, D::Error> {
-    Ok(Manager::from_key(&String::deserialize(d)?))
+    Ok(Manager::from_key(&String::deserialize(d)?).filter(|m| !m.builds_with_rustc()))
 }
 
 /// Saving any setting wrote the default URL too, so a saved old default is
@@ -226,6 +226,10 @@ mod tests {
         // A manager from a newer version must not reset the rest.
         let c: Config = toml::from_str("theme = \"dark\"\ninstall_with = \"someday\"\n").unwrap();
         assert_eq!((c.install_with, c.theme), (None, ThemeChoice::Dark));
+        for gone in ["cargo", "cargo-binstall"] {
+            let c: Config = toml::from_str(&format!("install_with = \"{gone}\"\n")).unwrap();
+            assert_eq!(c.install_with, None);
+        }
     }
 
     #[test]

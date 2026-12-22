@@ -7,10 +7,11 @@ use super::audit::{Check, Outcome, plain};
 use super::release_files::linux_download;
 use super::resolve::Resolved;
 use super::verified::same_files;
+use rattleyard_core::api::clean;
 use rattleyard_core::archive;
 use rattleyard_core::assets::Format;
 use rattleyard_core::install::programs_in;
-use rattleyard_core::manifest::Kind;
+use rattleyard_core::manifest::{Kind, is_valid_binary};
 use rattleyard_core::rattle::{self, Build, Download, Program};
 use rattleyard_core::registry::App;
 use rattleyard_core::{net, virustotal};
@@ -54,7 +55,7 @@ pub fn mark(
             }
             let known = before
                 .get(r.app.id())
-                .filter(|prev| same_files(prev, &r.app))
+                .filter(|prev| same_files(prev, &r.app) && same_look(prev, &r.app))
                 .and_then(|prev| prev.meta.rattle.clone());
             let found = known.map_or_else(|| look(&r.app, get), Ok);
             match found {
@@ -71,6 +72,25 @@ pub fn mark(
         })
         .collect();
     (kept, failed)
+}
+
+/// Whether [`look`] would read the same programs of the same file.
+fn same_look(a: &App, b: &App) -> bool {
+    let file = |a: &App| linux_download(&a.manifest, &a.meta.assets).map(|f| (f.name, f.url, f.sha256));
+    a.manifest.binaries == b.manifest.binaries && file(a).is_some_and(|(_, _, sha)| sha.is_some()) && file(a) == file(b)
+}
+
+/// The most an archive may unpack to here, and the most of one program that
+/// is read. Rattle's programs are about 1 MB.
+const MAX_UNPACKED: u64 = 1024 * 1024 * 1024;
+const MAX_PROGRAM: u64 = 256 * 1024 * 1024;
+
+fn read_program(path: &Path) -> Result<Vec<u8>, String> {
+    let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
+    if size > MAX_PROGRAM {
+        return Err(format!("a program in it is larger than {} MB", MAX_PROGRAM >> 20));
+    }
+    fs::read(path).map_err(|e| e.to_string())
 }
 
 /// Downloads the file `app` installs on Linux x86-64 and reads its programs.
@@ -101,15 +121,30 @@ pub fn look(app: &App, get: Get<'_>) -> Result<Download, Why> {
     let path = work.0.join("download");
     fs::write(&path, bytes).map_err(|e| unknown(e.to_string()))?;
     // An archive that does not open now will not open for people either.
-    let opened = programs_in(app, &path, file.format, &work.0.join("content"))
-        .map_err(|e| Why::Refused(format!("{} could not be opened: {e}", file.name)))?;
+    let opened = programs_in(app, &path, file.format, &work.0.join("content"), MAX_UNPACKED).map_err(|e| {
+        match e.is_too_big() {
+            true => unknown(e.to_string()),
+            // Its message can name a file in the archive.
+            false => Why::Refused(format!(
+                "{} could not be opened: {}",
+                file.name,
+                clean(&e.to_string(), 200)
+            )),
+        }
+    })?;
     if opened.is_empty() {
         return Err(Why::Refused(format!("no program was found in {}", file.name)));
     }
     let mut programs = Vec::new();
     for (name, path) in opened {
-        let bytes = fs::read(&path).map_err(|e| unknown(e.to_string()))?;
-        let build = rattle::detect(&bytes);
+        if !is_valid_binary(&name) {
+            return Err(Why::Refused(format!(
+                "a program in {} has a name RattleYard does not accept: {}",
+                file.name,
+                clean(&name, 64)
+            )));
+        }
+        let build = rattle::detect(&read_program(&path).map_err(unknown)?);
         programs.push(Program { name, build });
     }
     let found = Download {
@@ -212,18 +247,21 @@ fn programs_of(file: &Path) -> Result<Vec<Program>, String> {
     };
     let work = Work::new()?;
     let content = work.0.join("content");
-    let mut files = archive::extract(file, format, &content).map_err(|e| e.to_string())?;
+    let mut files = archive::extract_up_to(MAX_UNPACKED, file, format, &content).map_err(|e| e.to_string())?;
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let mut found = Vec::new();
     for f in files {
-        found.extend(program(f.path.display().to_string(), &content.join(&f.path))?);
+        found.extend(program(
+            clean(&f.path.display().to_string(), 200),
+            &content.join(&f.path),
+        )?);
     }
     Ok(found)
 }
 
 /// `path` when it is an ELF program. Libraries and object files are not.
 fn program(name: String, path: &Path) -> Result<Option<Program>, String> {
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    let bytes = read_program(path)?;
     let library = name.ends_with(".so") || name.contains(".so.") || name.ends_with(".o");
     Ok((bytes.starts_with(b"\x7fELF") && !library).then(|| Program {
         name,
@@ -288,7 +326,10 @@ mod tests {
         let (again, _) = mark(vec![resolved("v1", &rattles)], &before, &mut get);
         assert_eq!(again[0].app.meta.rattle, first[0].app.meta.rattle);
         mark(vec![resolved("v2", &rattles)], &before, &mut get);
-        assert_eq!(downloads, 2, "the first release and the new one");
+        let mut other_program = resolved("v1", &rattles);
+        other_program.app.manifest.binaries = vec!["helper".into()];
+        mark(vec![other_program], &before, &mut get);
+        assert_eq!(downloads, 3, "the first release, the new one and the changed manifest");
     }
 
     #[test]
@@ -313,6 +354,28 @@ mod tests {
 
         let changed = look(&resolved("v1", &other).app, &mut |_| Ok(elf("rjq")));
         assert_eq!(check(&changed).outcome, Outcome::Human, "{changed:?}");
+    }
+
+    #[test]
+    fn a_program_with_a_name_to_deceive_is_refused() {
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        let bytes = elf("rjq");
+        let mut header = tar::Header::new_gnu();
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o755);
+        tar.append_data(&mut header, "tool\n\u{202e}checked", bytes.as_slice())
+            .unwrap();
+        let archive = tar.into_inner().unwrap().finish().unwrap();
+        let mut app = resolved("v1", &archive).app;
+        app.meta.assets[0].name.push_str(".tar.gz");
+        app.manifest.binaries.clear();
+        match look(&app, &mut |_| Ok(archive.clone())) {
+            Err(Why::Refused(why)) => assert!(
+                why.contains("does not accept") && !why.contains(['\n', '\u{202e}']),
+                "{why}"
+            ),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]

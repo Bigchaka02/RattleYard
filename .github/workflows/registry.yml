@@ -110,6 +110,9 @@ jobs:
           if [ -f alerts.md ]; then
             { echo "## Applications a maintainer must check"; echo; cat alerts.md; } >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -f stale-claims.md ]; then
+            { echo "## Proof claims about an older release"; echo; cat stale-claims.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:

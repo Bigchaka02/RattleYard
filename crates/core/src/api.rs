@@ -5,7 +5,7 @@
 //! Fields are only added within a schema version, never renamed or removed.
 
 use crate::compat::Outcome;
-use crate::features::{Claim, Feature, Source, State, claims, state_of};
+use crate::features::{self, Claim, Feature, Source, State, claims, state_of};
 use crate::install::{self, Plan};
 use crate::manifest::{Kind, Relation};
 use crate::platform::{Arch, Os};
@@ -422,7 +422,7 @@ pub fn features_for(index: &Index, category: Option<&str>) -> Vec<FeatureRecord>
             apps: index
                 .apps
                 .iter()
-                .filter(|a| claims(a).any(|(c, state)| c.feature == f.id && state.has()))
+                .filter(|a| claims(a).any(|(c, state)| c.feature == f.id && features::meets(&f.id, state)))
                 .count(),
         })
         .collect()
@@ -462,7 +462,9 @@ fn offered_among(index: &Index, category: Option<&str>, apps: &[&App], os: Optio
         .map(|mut f| {
             f.apps = apps
                 .iter()
-                .filter(|a| claims(a).any(|(c, state)| c.feature == f.id && state.has() && c.holds_on(os)))
+                .filter(|a| {
+                    claims(a).any(|(c, state)| c.feature == f.id && features::meets(&f.id, state) && c.holds_on(os))
+                })
                 .count();
             f
         })

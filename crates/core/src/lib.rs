@@ -47,6 +47,7 @@ pub struct Error(pub String, ErrorKind);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ErrorKind {
     Network,
+    TooBig,
     Other,
 }
 
@@ -57,6 +58,15 @@ impl Error {
 
     pub fn network(msg: impl Into<String>) -> Self {
         Error(msg.into(), ErrorKind::Network)
+    }
+
+    pub fn too_big(msg: impl Into<String>) -> Self {
+        Error(msg.into(), ErrorKind::TooBig)
+    }
+
+    /// Whether an archive holds more than it was allowed to unpack.
+    pub fn is_too_big(&self) -> bool {
+        self.1 == ErrorKind::TooBig
     }
 
     /// Whether there was no complete answer: no secure connection, a timeout, or a

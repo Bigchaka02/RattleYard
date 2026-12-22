@@ -13,7 +13,7 @@ use super::{compiled, review, verified};
 use rattleyard_core::manifest::Manifest;
 use rattleyard_core::policy::{Policy, established, large, now_secs, rfc3339};
 use rattleyard_core::registry::{App, Index, SCHEMA};
-use rattleyard_core::{assets, compat, github, self_update};
+use rattleyard_core::{assets, compat, github, proof, self_update};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -172,6 +172,15 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     let json = serde_json::to_string(&index).map_err(|e| vec![e.to_string()])?;
     std::fs::write(out, json + "\n").map_err(|e| vec![format!("{}: {e}", out.display())])?;
     println!("wrote {} applications to {}", index.apps.len(), out.display());
+    // For a maintainer to look at when there is time: no issue is opened.
+    let stale_file = out.with_file_name("stale-claims.md");
+    let stale = stale_claims(&index.apps);
+    if stale.is_empty() {
+        let _ = std::fs::remove_file(&stale_file);
+    } else {
+        print!("Claims about the proofs of an older release:\n{stale}");
+        std::fs::write(&stale_file, stale).map_err(|e| vec![format!("{}: {e}", stale_file.display())])?;
+    }
     let alerts_file = out.with_file_name("alerts.md");
     if alerts.0.is_empty() {
         let _ = std::fs::remove_file(&alerts_file);
@@ -184,6 +193,18 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         );
     }
     Ok(())
+}
+
+/// One line for each app whose claim about its proofs is about another
+/// release than the one offered.
+fn stale_claims(apps: &[App]) -> String {
+    apps.iter()
+        .filter_map(|a| Some((a, proof::stale_claim(a)?)))
+        .map(|(a, then)| {
+            let now = a.meta.latest_version.as_deref().unwrap_or("no release");
+            format!("- {}: looked at for {then}, and {now} is offered\n", a.id())
+        })
+        .collect()
 }
 
 /// The compatibility tests that describe what `app` offers: from `compat`
@@ -201,6 +222,25 @@ mod tests {
     use crate::test_support::{SHA, TAR, app, new_project};
     use rattleyard_core::platform::{Os, Platform};
     use rattleyard_core::registry::sample;
+
+    #[test]
+    fn stale_proof_claims_are_listed() {
+        use rattleyard_core::features::{Claim, Source, State};
+        let mut a = app("v2", None, None, &[]);
+        assert_eq!(stale_claims(&[a.clone()]), "");
+        a.meta.features.push(Claim {
+            feature: proof::FEATURE.into(),
+            state: State::Yes,
+            source: Source::Extracted,
+            evidence: "https://github.com/a/tool".into(),
+            quote: Some("proved".into()),
+            checked: None,
+            note: None,
+            os: Vec::new(),
+            version: Some("v1".into()),
+        });
+        assert_eq!(stale_claims(&[a]), "- tool: looked at for v1, and v2 is offered\n");
+    }
 
     #[test]
     fn only_changed_manifests_are_looked_up() {

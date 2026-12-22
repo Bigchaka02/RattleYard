@@ -4,9 +4,12 @@
 //! project says, as a claim on the feature [`FEATURE`]. RattleYard does not
 //! run proofs itself, and the wording here never says that it did.
 
+use crate::assets::{self, Filter, Resolution};
 use crate::features::{Claim, State};
-use crate::platform::Os;
+use crate::manifest::{self, Source};
+use crate::platform::{Arch, Os, Platform};
 use crate::rattle::Kind;
+use crate::receipts::Receipt;
 use crate::registry::App;
 use crate::version;
 use serde::Serialize;
@@ -59,6 +62,10 @@ pub struct Proof {
     pub note: String,
     /// The project's page that says so.
     pub evidence: Option<String>,
+    /// The status is the project's own answer, not one that looking at the
+    /// file, or a newer release, changed.
+    #[serde(skip)]
+    pub by_project: bool,
 }
 
 impl Proof {
@@ -118,17 +125,81 @@ pub fn of(app: &App) -> Proof {
         (State::Plugin | State::Planned, _) => Status::Unknown,
     };
     // Its files for other systems came out of another compiler.
-    let elsewhere = app.meta.platforms.iter().any(|os| *os != Os::Linux) && kind.is_some();
+    let elsewhere = kind.is_some() && runs_elsewhere(app);
     let note = [
         Some(status.note()),
         c.note.as_deref(),
         elsewhere.then_some("This is about its Linux x86-64 download only: Rattle compiles for no other system."),
     ];
-    proof(
-        status,
-        note.into_iter().flatten().collect::<Vec<_>>().join(" "),
-        Some(c),
-    )
+    Proof {
+        by_project: matches!(
+            (c.state, status),
+            (State::Yes, Status::Checked) | (State::Partial, Status::Partly) | (State::No, Status::Skipped)
+        ),
+        ..proof(
+            status,
+            note.into_iter().flatten().collect::<Vec<_>>().join(" "),
+            Some(c),
+        )
+    }
+}
+
+/// Whether the app has a file or package for anything but Linux x86-64.
+fn runs_elsewhere(app: &App) -> bool {
+    let arm = Platform {
+        os: Os::Linux,
+        arch: Arch::Aarch64,
+    };
+    let filter = match app.manifest.install.get(&Os::Linux).map(|o| (o, o.source())) {
+        Some((_, Ok(Source::Url(_) | Source::Package(_)))) => None,
+        Some((o, Ok(Source::Release(format)))) => Some(Filter {
+            pattern: o.asset_pattern.as_deref(),
+            arches: &o.arches,
+            format,
+            allow_deb: true,
+            allow_rpm: true,
+        }),
+        _ => Some(Filter {
+            allow_deb: true,
+            allow_rpm: true,
+            ..Filter::default()
+        }),
+    };
+    app.meta.platforms.iter().any(|os| *os != Os::Linux)
+        || filter.is_some_and(|f| !matches!(assets::resolve(&app.meta.assets, arm, f), Resolution::NoMatch(_)))
+}
+
+/// The proofs as someone on `platform` sees them on the app, with their
+/// label. `None` on any system but Linux x86-64, whose file they are about.
+/// For another file than the one `installed` came from, the label names the
+/// release: "Proofs checked in 0.3.0".
+pub fn shown(app: &App, platform: Platform, installed: Option<&Receipt>) -> Option<(String, Proof)> {
+    if app.manifest.kind != manifest::Kind::Application || !platform.runs_what_rattle_makes() {
+        return None;
+    }
+    let proof = of(app);
+    let label = match (installed, app.meta.latest_version.as_deref()) {
+        (Some(r), Some(v)) if !came_from_it(app, r) => format!("{} in {}", proof.label, version::display(v)),
+        _ => proof.label.to_string(),
+    };
+    Some((label, proof))
+}
+
+/// Whether `r` was installed from the very file the registry looked at.
+fn came_from_it(app: &App, r: &Receipt) -> bool {
+    let offered = app.meta.latest_version.as_deref().unwrap_or_default();
+    let Some(file) = app.meta.rattle.as_ref().map(|d| d.file.as_str()) else {
+        return false;
+    };
+    let released = app.meta.assets.iter().find(|a| a.name == file);
+    let pinned = app.manifest.install.get(&Os::Linux).and_then(|o| o.sha256.as_deref());
+    let looked_at = released
+        .and_then(|a| a.digest.as_deref()?.strip_prefix("sha256:"))
+        .or(pinned);
+    version::display(&r.version) == version::display(offered)
+        && looked_at
+            .zip(r.sha256.as_deref())
+            .is_some_and(|(a, b)| a.eq_ignore_ascii_case(b))
 }
 
 fn proof(status: Status, note: String, claim: Option<&Claim>) -> Proof {
@@ -137,6 +208,7 @@ fn proof(status: Status, note: String, claim: Option<&Claim>) -> Proof {
         label: status.label(),
         note,
         evidence: claim.map(|c| c.evidence.clone()),
+        by_project: false,
     }
 }
 
@@ -205,6 +277,84 @@ mod tests {
         assert!(of(&app).note.contains("RattleYard has not repeated the check."));
         app.meta.platforms.push(Os::Macos);
         assert!(of(&app).note.ends_with("Rattle compiles for no other system."));
+    }
+
+    const LINUX: Platform = Platform {
+        os: Os::Linux,
+        arch: Arch::X86_64,
+    };
+
+    #[test]
+    fn proofs_say_nothing_about_another_system() {
+        let mut app = app(Some(State::Yes), Some(Kind::Native));
+        app.meta.assets.clear();
+        assert_eq!(state_of(&app, FEATURE, Some(Os::Linux)), Some(State::Yes));
+        assert_eq!(state_of(&app, FEATURE, Some(Os::Macos)), None);
+        let arm = Platform {
+            arch: Arch::Aarch64,
+            ..LINUX
+        };
+        assert!(shown(&app, LINUX, None).is_some() && shown(&app, arm, None).is_none());
+        assert!(!of(&app).note.contains("only"), "{}", of(&app).note);
+        app.manifest.install.clear();
+        app.meta.assets.push(crate::assets::Asset {
+            name: "tool-aarch64-linux.tar.gz".into(),
+            url: "https://github.com/a/b/releases/download/v0.3.0/tool-aarch64-linux.tar.gz".into(),
+            size: 1,
+            digest: None,
+        });
+        assert!(
+            of(&app).note.contains("Linux x86-64 download only"),
+            "ARM64 Linux counts too"
+        );
+    }
+
+    #[test]
+    fn an_installed_app_has_the_status_of_its_own_file() {
+        let mut app = app(Some(State::Yes), Some(Kind::Native));
+        let file = app.meta.rattle.as_ref().unwrap().file.clone();
+        app.meta.assets = vec![crate::assets::Asset {
+            url: format!("https://github.com/a/b/releases/download/v0.3.0/{file}"),
+            name: file,
+            size: 1,
+            digest: Some(format!("sha256:{}", "a".repeat(64))),
+        }];
+        let receipt = |version: &str, sha: &str| Receipt {
+            id: app.id().into(),
+            name: "Tool".into(),
+            version: version.into(),
+            method: crate::receipts::Method::Managed {
+                format: crate::assets::Format::TarGz,
+            },
+            source: String::new(),
+            verification: crate::receipts::Verification::GithubDigest,
+            installed_at: 1,
+            files: Vec::new(),
+            executables: Vec::new(),
+            launch: None,
+            gui: false,
+            replaces: Vec::new(),
+            copies: Default::default(),
+            sha256: Some(sha.repeat(64)),
+        };
+        let label = |r: Receipt| shown(&app, LINUX, Some(&r)).unwrap().0;
+        assert_eq!(label(receipt("0.3.0", "a")), "Proofs checked");
+        assert_eq!(label(receipt("0.2.0", "a")), "Proofs checked in 0.3.0");
+        assert_eq!(label(receipt("0.3.0", "b")), "Proofs checked in 0.3.0");
+    }
+
+    #[test]
+    fn only_the_projects_own_answer_is_put_in_its_mouth() {
+        let by_project = |state, kind| of(&app(Some(state), Some(kind))).by_project;
+        assert!(by_project(State::Yes, Kind::Native) && by_project(State::Partial, Kind::Mixed));
+        assert!(!by_project(State::Yes, Kind::Mixed), "lowered by what the file showed");
+    }
+
+    #[test]
+    fn a_partly_proved_app_is_not_found_by_who_needs_checked_proofs() {
+        assert!(crate::features::meets(FEATURE, State::Yes));
+        assert!(!crate::features::meets(FEATURE, State::Partial));
+        assert!(crate::features::meets("splits", State::Partial));
     }
 
     #[test]

@@ -822,10 +822,11 @@ pub fn run(cmd: Command) -> Result<()> {
                 if a.partial_rattle() {
                     tags.push("partly Rattle".into());
                 }
-                if a.manifest.kind == rattleyard_core::manifest::Kind::Application {
-                    tags.push(proof::of(a).label.to_lowercase());
+                let receipt = installed.iter().find(|r| r.id == a.id());
+                if let Some((label, _)) = proof::shown(a, ctx.host.platform, receipt) {
+                    tags.push(label.to_lowercase());
                 }
-                if installed.iter().any(|r| r.id == a.id()) {
+                if receipt.is_some() {
                     tags.push("installed".into());
                 }
                 say!(
@@ -908,10 +909,12 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(kind) = a.rattle() {
                 say!("  Compiled by Rattle: {}", kind.label());
             }
-            let proof = proof::of(a);
-            say!("  {}", proof.line());
-            if let Some(page) = &proof.evidence {
-                say!("    {}", api::clean(page, rattleyard_core::features::URL_MAX));
+            let receipt = receipts::load(&ctx.paths, a.id());
+            if let Some((label, proof)) = proof::shown(a, ctx.host.platform, receipt.as_ref()) {
+                say!("  {label}: {}", proof.note);
+                if let Some(page) = &proof.evidence {
+                    say!("    {}", api::clean(page, rattleyard_core::features::URL_MAX));
+                }
             }
             let p: Vec<_> = a.meta.platforms.iter().map(|o| o.label()).collect();
             say!("  Platforms:  {}", if p.is_empty() { "–".into() } else { p.join(", ") });
@@ -944,7 +947,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 Ok(p) => {
                     say!("  {step}    {} ({})", p.summary(), p.verification.label());
                     // Said above already.
-                    for n in p.notes.iter().filter(|n| **n != proof.line()) {
+                    for n in p.notes.iter().filter(|n| **n != proof::of(a).line()) {
                         say!("              {n}");
                     }
                 }

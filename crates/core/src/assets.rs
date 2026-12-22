@@ -176,6 +176,26 @@ fn tokens(n: &str) -> impl Iterator<Item = &str> {
     n.split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty())
 }
 
+/// `linux-rattle` as the end of the platform: nothing after it, or a version,
+/// an architecture or an extension. `linux-rattle-fmt` is an app's name.
+fn built_by_rattle(tokens: &[&str]) -> bool {
+    let ends = |next: Option<&&str>| {
+        next.is_none_or(|t| {
+            let digits = t.strip_prefix('v').unwrap_or(t);
+            let number = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+            number
+                || [
+                    "x86", "x64", "amd64", "tar", "tgz", "txz", "zip", "gz", "xz", "deb", "rpm", "appimage",
+                ]
+                .contains(t)
+        })
+    };
+    tokens
+        .windows(2)
+        .enumerate()
+        .any(|(i, t)| t[0].starts_with("linux") && t[1] == "rattle" && ends(tokens.get(i + 2)))
+}
+
 /// `aarch64-linux-android` names Linux, but needs Android's libc. Only the
 /// triple counts: a program about Android is still a Linux build.
 fn is_android(lowercase_name: &str) -> bool {
@@ -278,7 +298,7 @@ pub fn classify(name: &str) -> Traits {
         None
     };
 
-    let libc = if toks.windows(2).any(|t| t[0].starts_with("linux") && t[1] == "rattle") {
+    let libc = if built_by_rattle(&toks) {
         Some(Libc::Rattle)
     } else if n.contains("musl") {
         Some(Libc::Musl)
@@ -760,8 +780,15 @@ mod tests {
         assert_eq!(pick(&rjq, Os::Linux, Arch::X86_64).unwrap(), rjq[3]);
         let bare = ["tool-x86_64-linux-musl.tar.gz", "tool-x86_64-linux-rattle"];
         assert_eq!(pick(&bare, Os::Linux, Arch::X86_64).unwrap(), bare[1]);
+        for name in ["tool-linux-rattle-x86_64.zip", "tool-linux-rattle-v1.2.0"] {
+            assert_eq!(classify(name).libc, Some(Libc::Rattle), "{name}");
+        }
         // Anywhere else it is only part of the app's name.
-        for name in ["rattle-mermaid-v0.7.1-x86_64-linux", "rattle-tool-linux-gnu-x86_64"] {
+        for name in [
+            "rattle-mermaid-v0.7.1-x86_64-linux",
+            "rattle-tool-linux-gnu-x86_64",
+            "linux-rattle-fmt-x86_64.tar.gz",
+        ] {
             assert_ne!(classify(name).libc, Some(Libc::Rattle), "{name}");
         }
     }

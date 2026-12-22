@@ -280,13 +280,14 @@ fn fetch_with(
 /// The programs [`complete`] would put on PATH on Linux from `file`, a
 /// download of this `format`: each name and where it is after unpacking into
 /// `content`. Runs and installs nothing.
-pub fn programs_in(app: &App, file: &Path, format: Format, content: &Path) -> Result<Vec<(String, PathBuf)>> {
+/// Unpacks at most `max` bytes.
+pub fn programs_in(app: &App, file: &Path, format: Format, content: &Path, max: u64) -> Result<Vec<(String, PathBuf)>> {
     if !format.is_archive() {
         let name = app.manifest.binaries.first().map_or(app.id(), String::as_str);
         return Ok(vec![(name.to_string(), file.to_path_buf())]);
     }
-    let files = archive::extract(file, format, content)?;
-    let (content, files) = open_nested(content.to_path_buf(), files, content.join(".inner"))?;
+    let files = archive::extract_up_to(max, file, format, content)?;
+    let (content, files) = open_nested(content.to_path_buf(), files, content.join(".inner"), max)?;
     let found = find_executables(app, &files, &content, Os::Linux);
     Ok(found.into_iter().map(|p| (p.name, content.join(p.path))).collect())
 }
@@ -406,7 +407,7 @@ pub fn complete(
                 f if f.is_archive() => {
                     progress(Progress::Extract);
                     let files = archive::extract(&dl, *f, &content)?;
-                    let (content, files) = open_nested(content, files, stage.join("inner"))?;
+                    let (content, files) = open_nested(content, files, stage.join("inner"), archive::MAX_TOTAL)?;
                     progress(Progress::Install);
                     _turn = take_turn(paths);
                     place(

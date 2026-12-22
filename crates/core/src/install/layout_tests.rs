@@ -297,7 +297,7 @@ fn an_archive_that_only_holds_another_is_opened_too() {
         let (file, content) = (dir.join("dl"), dir.join(to));
         fs::write(&file, outer).unwrap();
         let files = archive::extract(&file, Format::TarGz, &content).unwrap();
-        open_nested(content, files, dir.join(to).join("inner")).unwrap()
+        open_nested(content, files, dir.join(to).join("inner"), 1 << 30).unwrap()
     };
     let program = tar_gz(&[("tool", ELF, 0o755)]);
     let (content, files) = open(&tar_gz(&[("x86_64-linux-tool.tar.gz", &program, 0o644)]), "nested");

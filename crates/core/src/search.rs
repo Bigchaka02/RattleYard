@@ -935,7 +935,8 @@ pub fn find<'a>(index: &'a Index, q: &Query) -> Found<'a> {
             continue;
         }
         let states: Vec<Option<State>> = q.need.iter().map(|f| state_of(hit.app, f, q.os)).collect();
-        if states.iter().flatten().any(|s| !s.has()) {
+        let short = |(f, s): (&String, &Option<State>)| s.is_some_and(|s| !features::meets(f, s));
+        if q.need.iter().zip(&states).any(short) {
             continue;
         }
         let unknown = states.iter().any(Option::is_none);

@@ -265,6 +265,7 @@ fn for_rows<'a>(old: &str, rel: Relation, line: f32) -> Element<'a, Message> {
 /// What a card `width` wide says: its `logo` and the marks on the app with
 /// the `notes` on the features asked for, each as shown and whole, the name,
 /// what it is for, the description and the `meta` row.
+#[expect(clippy::too_many_arguments)]
 fn card_body<'a>(
     app: &'a App,
     old: &str,
@@ -272,6 +273,7 @@ fn card_body<'a>(
     width: f32,
     logo: Element<'a, Message>,
     meta: Row<'a, Message>,
+    proof: Option<(String, proof::Proof)>,
     notes: Vec<(String, String)>,
 ) -> Element<'a, Message> {
     let line = width - 44.0;
@@ -288,7 +290,7 @@ fn card_body<'a>(
     if app.new_project() {
         marks = marks.push(pill("New project", Tone::Warn));
     }
-    for mark in trust_marks(app, Place::Card) {
+    for mark in trust_marks(app, Place::Card, proof) {
         marks = marks.push(mark);
     }
     for (shown, whole) in notes {
@@ -471,7 +473,7 @@ impl RattleYard {
         meta = meta.push(Space::new().width(FILL)).push(self.action(app));
         let logo = self.framed(app.id(), &app.manifest.name, 46.0);
         let notes = self.coverage_parts(app, ((width - 44.0) / 9.0) as usize);
-        let body = card_body(app, &old, rel, width, logo, meta, notes);
+        let body = card_body(app, &old, rel, width, logo, meta, self.proof(app), notes);
         button(container(stack![body, card_art(app)]).clip(true))
             .width(FILL)
             .height(CARD_HEIGHT)
@@ -629,7 +631,7 @@ impl RattleYard {
         if app.partial_rattle() {
             name = name.push(partly_rattle(app));
         }
-        let [_, proof] = trust_marks(app, Place::Card);
+        let [_, proof] = trust_marks(app, Place::Card, self.proof(app));
         name = name.push(proof);
         let mut about = column![name].spacing(3);
         if let Some(note) = self.coverage_note(app) {
@@ -1592,7 +1594,7 @@ impl RattleYard {
         if app.new_project() {
             chips = chips.push(pill("New project", Tone::Warn));
         }
-        for mark in trust_marks(app, Place::Page) {
+        for mark in trust_marks(app, Place::Page, self.proof(app)) {
             chips = chips.push(mark);
         }
         let test_here = app.tested_on(self.host.platform);
@@ -1631,8 +1633,7 @@ impl RattleYard {
         if let Some(note) = app.partial_rattle_note() {
             notices.push(notice(notice_text(note), Tone::Rattle));
         }
-        if app.manifest.kind == Kind::Application {
-            let proof = proof::of(app);
+        if let Some((label, proof)) = self.proof(app) {
             let more = proof.evidence.clone().map(|page| {
                 button(text("What it says").size(13))
                     .padding([6, 14])
@@ -1642,7 +1643,7 @@ impl RattleYard {
             notices.push(notice(
                 row![
                     rich_text![
-                        span::<(), _>(format!("{}.", proof.label)).font(style::SEMIBOLD),
+                        span::<(), _>(format!("{label}.")).font(style::SEMIBOLD),
                         span(" "),
                         span(proof.note)
                     ]
@@ -1935,7 +1936,6 @@ impl RattleYard {
             .and_then(dates::day)
             .map(|d| format!("Released {d}"))
             .unwrap_or_default();
-        let proof = proof::of(app);
         let mut strip = row![].spacing(18).padding([14, 4]).align_y(Alignment::Center);
         if let Some(n) = app.star_count() {
             strip = strip
@@ -1946,41 +1946,35 @@ impl RattleYard {
                 ))
                 .push(line());
         }
-        let strip = strip.extend([
-            cell("Version", words(version.to_string()), released),
-            line().into(),
-            cell(
-                "Proofs",
-                words(
-                    match proof.status {
-                        proof::Status::Checked => "Checked",
-                        proof::Status::Partly => "Partly",
-                        proof::Status::Skipped => "None",
-                        proof::Status::Unknown => "Unknown",
-                    }
-                    .into(),
-                ),
-                if proof.status == proof::Status::Unknown {
-                    "for this release".into()
-                } else {
-                    "says the project".into()
-                },
-            ),
-            line().into(),
-            cell(
-                "Works on",
-                words(if app.supports(self.host.platform.os) {
-                    "This computer".into()
-                } else {
-                    format!("Not {}", self.host.platform.os.label())
-                }),
-                if systems.is_empty() {
-                    "–".into()
-                } else {
-                    systems.join(" · ")
-                },
-            ),
-        ]);
+        strip = strip.extend([cell("Version", words(version.to_string()), released), line().into()]);
+        if let Some((label, proof)) = self.proof(app) {
+            let answer = match proof.status {
+                proof::Status::Checked => "Checked",
+                proof::Status::Partly => "Partly",
+                proof::Status::Skipped => "None",
+                proof::Status::Unknown => "Unknown",
+            };
+            let about = match label.strip_prefix(proof.label) {
+                // " in 0.3.0", when another file is installed.
+                Some(release) if !release.is_empty() => release.trim().to_string(),
+                _ if proof.by_project => "says the project".into(),
+                _ => "for this release".into(),
+            };
+            strip = strip.push(cell("Proofs", words(answer.into()), about)).push(line());
+        }
+        strip = strip.push(cell(
+            "Works on",
+            words(if app.supports(self.host.platform.os) {
+                "This computer".into()
+            } else {
+                format!("Not {}", self.host.platform.os.label())
+            }),
+            if systems.is_empty() {
+                "–".into()
+            } else {
+                systems.join(" · ")
+            },
+        ));
         column![hairline(), strip, hairline()].into()
     }
 
@@ -2650,6 +2644,7 @@ mod tests {
             width,
             logo,
             meta,
+            Some((proof::of(app).label.into(), proof::of(app))),
             Vec::new(),
         )
     }

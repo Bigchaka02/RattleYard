@@ -87,6 +87,11 @@ impl Arch {
 }
 
 impl Platform {
+    /// Linux x86-64, the only system Rattle compiles for.
+    pub fn runs_what_rattle_makes(self) -> bool {
+        self.os == Os::Linux && self.arch == Arch::X86_64
+    }
+
     /// The platform this binary was built for. RattleYard ships native builds
     /// for each supported target, so this is also the platform it runs on.
     pub fn current() -> Option<Platform> {

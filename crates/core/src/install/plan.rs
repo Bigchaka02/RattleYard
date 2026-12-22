@@ -1,5 +1,4 @@
 use super::*;
-use crate::platform::Arch;
 use crate::proof;
 use std::sync::{Arc, OnceLock};
 
@@ -416,13 +415,20 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
 /// any other file gets none of it.
 fn proof_note(app: &App, host: &Host, p: &Plan) -> Option<String> {
     match &p.action {
-        Action::Download { .. } if !runs_rattles_target(host) => app.rattle().map(|_| {
+        Action::Download { .. } if !host.platform.runs_what_rattle_makes() => app.rattle().map(|_| {
             format!(
                 "Rattle compiles only for Linux x86-64, so another compiler built this file for {}. Whatever Rattle proves \
                  about the app does not cover it.",
                 host.platform
             )
         }),
+        // A .deb on Debian, say, where the registry looked at the .tar.gz.
+        Action::Download { file_name, .. } if app.meta.rattle.as_ref().is_some_and(|d| d.file != *file_name) => {
+            Some(format!(
+                "Proofs unknown: RattleYard has not looked at {file_name}, only at {}.",
+                app.meta.rattle.as_ref().map_or("", |d| d.file.as_str())
+            ))
+        }
         Action::Download { .. } => {
             let proof = proof::of(app);
             (proof.status != proof::Status::Checked).then(|| proof.line())
@@ -434,10 +440,6 @@ fn proof_note(app: &App, host: &Host, p: &Plan) -> Option<String> {
             )
         }),
     }
-}
-
-fn runs_rattles_target(host: &Host) -> bool {
-    host.platform.os == Os::Linux && host.platform.arch == Arch::X86_64
 }
 
 /// Installing what the manager already has would fail, or upgrade something
@@ -500,8 +502,11 @@ pub fn plan_for(
                 manager.label()
             );
         }
+        refuse_old_processor(app, host)?;
+        let mut p = package(app, *manager, pkg, true, Vec::new());
+        p.notes.extend(proof_note(app, host, &p));
         // A pulled application is not updated through its package manager either.
-        return refuse_pulled(app, package(app, *manager, pkg, true, Vec::new()), blocked);
+        return refuse_pulled(app, p, blocked);
     }
     let direct = Config {
         install_with: None,
@@ -522,7 +527,7 @@ pub fn plan_for(
 /// A Rattle program on a processor without x86-64-v3 dies with "Illegal
 /// instruction", at the start or in the middle of its work.
 fn refuse_old_processor(app: &App, host: &Host) -> Result<()> {
-    if runs_rattles_target(host) && !host.runs_rattle && app.rattle().is_some() {
+    if host.platform.runs_what_rattle_makes() && !host.runs_rattle && app.rattle().is_some() {
         bail!(
             "{} cannot run on this computer: every Rattle program needs a processor with AVX2 and the rest of x86-64-v3, \
              which Intel has had since Haswell (2013) and AMD since Excavator (2015) and in every Ryzen.",

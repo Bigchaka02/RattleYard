@@ -2,11 +2,14 @@
 //! whether VirusTotal has scanned them, before they replace the previous ones.
 
 use super::build::same_manifest;
+use super::compiled::{self, Why};
 use super::reconcile::{Alerts, compare, release_blocked, with_repo_facts};
 use super::release_files::{files, offered_files};
 use super::resolve::by_actions;
 use super::{review, verified};
+use rattleyard_core::manifest::Kind;
 use rattleyard_core::policy::Policy;
+use rattleyard_core::rattle::Download;
 use rattleyard_core::registry::App;
 use rattleyard_core::{github, version, virustotal};
 use std::collections::{BTreeMap, BTreeSet};
@@ -158,7 +161,7 @@ pub(super) fn hold_unscanned_releases(
             continue;
         }
         let waiting = format!("until VirusTotal has scanned {fresh}'s {}", unscanned.join(", "));
-        match newest_release_scanned_clean(prev, app, &releases, policy, vt, budget) {
+        match newest_release_scanned_clean(prev, app, &releases, policy, vt, budget, gh) {
             Some(scanned) => {
                 println!(
                     "{}: offering {} {waiting}",
@@ -252,6 +255,7 @@ fn newest_release_scanned_clean(
     policy: &Policy,
     vt: &mut dyn review::Scanner,
     budget: &mut u32,
+    gh: &mut dyn Releases,
 ) -> Option<App> {
     let (Some(old), Some(new)) = (
         prev.meta.latest_version.as_deref(),
@@ -279,7 +283,20 @@ fn newest_release_scanned_clean(
                     _ => true,
                 }
         })
-        .find(|a| already_scanned_clean(a, vt, budget))
+        .filter(|a| already_scanned_clean(a, vt, budget))
+        .find_map(|mut a| {
+            // Another release can come out of another compiler.
+            if a.manifest.kind == Kind::Application {
+                match gh.compiled(&a) {
+                    Ok(found) => a.meta.rattle = Some(found),
+                    Err(Why::Refused(e) | Why::Unknown(e)) => {
+                        println!("{}: {e}", a.id());
+                        return None;
+                    }
+                }
+            }
+            Some(a)
+        })
 }
 
 fn entry_for(fresh: &App, release: &github::Release) -> Option<App> {
@@ -294,6 +311,7 @@ fn entry_for(fresh: &App, release: &github::Release) -> Option<App> {
     app.meta.uploaded_by_actions = by_actions(release);
     app.meta.attested = Vec::new();
     app.meta.verified_build = None;
+    app.meta.rattle = None;
     Some(app)
 }
 
@@ -352,6 +370,8 @@ fn kept_with_served_files(
 pub(super) trait Releases {
     fn recent(&mut self, owner: &str, repo: &str) -> Result<Vec<github::Release>, String>;
     fn tagged(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Option<github::Release>, String>;
+    /// How Rattle built what the app would install.
+    fn compiled(&mut self, app: &App) -> Result<Download, Why>;
 }
 
 pub(super) struct GitHubReleases;
@@ -362,6 +382,9 @@ impl Releases for GitHubReleases {
     }
     fn tagged(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Option<github::Release>, String> {
         github::release_by_tag(owner, repo, tag).map_err(|e| e.to_string())
+    }
+    fn compiled(&mut self, app: &App) -> Result<Download, Why> {
+        compiled::look(app, &mut compiled::get)
     }
 }
 
@@ -566,6 +589,13 @@ mod tests {
         fn tagged(&mut self, _: &str, _: &str, tag: &str) -> Result<Option<github::Release>, String> {
             Ok(self.0.iter().find(|r| r.tag_name == tag).cloned())
         }
+        fn compiled(&mut self, app: &App) -> Result<Download, Why> {
+            // Version 2.9 was written in Rust.
+            match app.meta.latest_version.as_deref() {
+                Some("v2.9") => Err(Why::Refused("not Rattle's".into())),
+                _ => Ok(Download::example(rattleyard_core::rattle::Kind::Mixed)),
+            }
+        }
     }
 
     struct VtBySha(BTreeMap<String, virustotal::Lookup>);
@@ -766,6 +796,27 @@ mod tests {
             vt.0.insert(sha_of(run), clean(&sha_of(run)));
             offered = app;
         }
+    }
+
+    #[test]
+    fn an_older_release_is_offered_only_with_its_own_rattle_answer() {
+        use rattleyard_core::rattle::Kind::{Mixed, Native};
+        let mut offered = new_project(&[TAR]);
+        offered.meta.rattle = Some(Download::example(Native));
+        let tags = ["v4", "v2.9", "v2", "v1"];
+        let releases: Vec<_> = tags
+            .iter()
+            .zip([4, 3, 2, 1])
+            .map(|(t, n)| published(t, &sha_of(n)))
+            .collect();
+        offered.meta.assets = files(&offered.manifest, releases.last()).unwrap().assets;
+        let mut fresh = offered.clone();
+        fresh.meta.latest_version = Some("v4".into());
+        fresh.meta.assets = files(&fresh.manifest, releases.first()).unwrap().assets;
+        let mut vt = VtBySha((1..4).map(|n| (sha_of(n), clean(&sha_of(n)))).collect());
+        let (app, _) = hold_with(&offered, fresh, &mut vt, &mut Gh(releases), &Policy::default());
+        assert_eq!(app.meta.latest_version.as_deref(), Some("v2"), "v2.9 is not Rattle's");
+        assert_eq!(app.rattle(), Some(Mixed), "looked at, not taken over from v4");
     }
 
     #[test]

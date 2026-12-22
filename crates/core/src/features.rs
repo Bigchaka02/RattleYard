@@ -164,9 +164,11 @@ impl Claim {
 
 impl Claim {
     /// Whether the claim speaks for `os`. With no system given, every claim
-    /// does.
+    /// does. Proofs are about Linux only: Rattle compiles for nothing else.
     pub fn holds_on(&self, os: Option<Os>) -> bool {
-        os.is_none_or(|os| self.os.is_empty() || self.os.contains(&os))
+        os.is_none_or(|os| {
+            (self.os.is_empty() || self.os.contains(&os)) && (self.feature != proof::FEATURE || os == Os::Linux)
+        })
     }
 }
 
@@ -176,6 +178,15 @@ impl Feature {
         [self.id.as_str(), self.name.as_str()]
             .into_iter()
             .chain(self.aliases.iter().map(String::as_str))
+    }
+}
+
+/// Whether `state` is enough for someone who needs `feature`. In part is, but
+/// not for the proofs: a partly proved app is not one whose proofs were checked.
+pub fn meets(feature: &str, state: State) -> bool {
+    match feature == proof::FEATURE {
+        true => state == State::Yes,
+        false => state.has(),
     }
 }
 
@@ -301,6 +312,15 @@ where
         .into_iter()
         .filter_map(|v| serde_json::from_value(v).ok())
         .collect())
+}
+
+/// [`lenient`] for one value: what this version does not understand is not known.
+pub(crate) fn lenient_one<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).ok())
 }
 
 const FEATURE_FIELDS: [&str; 6] = ["id", "name", "aliases", "applies_to", "description", "renamed_from"];
@@ -508,7 +528,7 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
             None if entry.state == State::No => {
                 errors.push(at("a `no` needs a `quote` where the project says so".into()))
             }
-            None if entry.source != Source::Maintainer => {
+            None if entry.source != Source::Maintainer || key == proof::FEATURE => {
                 errors.push(at("needs a `quote` from the evidence, word for word".into()))
             }
             _ => {}
@@ -763,6 +783,18 @@ os = ["linux"]
         );
         let no = "[splits]\nstate = \"no\"\nsource = \"maintainer\"\nevidence = \"https://github.com/wezterm/wezterm\"";
         assert!(errors(no).contains("a `no` needs a `quote`"));
+    }
+
+    #[test]
+    fn a_maintainers_word_is_not_enough_about_proofs() {
+        let text = format!(
+            "{FEATURES}\n[[feature]]\nid = \"proofs-checked\"\nname = \"Proofs checked\"\ndescription = \"x\"\n"
+        );
+        let features = parse_features(&text, &incumbents()).unwrap();
+        let claim = "[proofs-checked]\nversion = \"v1\"\nstate = \"yes\"\nsource = \"maintainer\"\n\
+                     evidence = \"https://github.com/wezterm/wezterm\"\n";
+        assert!(parse_claims(claim, &app(), &features).unwrap_err()[0].contains("needs a `quote`"));
+        assert!(parse_claims(&format!("{claim}quote = \"proved\"\n"), &app(), &features).is_ok());
     }
 
     #[test]

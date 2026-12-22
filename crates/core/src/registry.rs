@@ -169,7 +169,11 @@ pub struct Meta {
     pub owner_id: Option<u64>,
     /// How Rattle built the programs in the offered Linux x86-64 file, read
     /// from the file by the registry builder. `None`: not looked up yet.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::features::lenient_one"
+    )]
     pub rattle: Option<rattle::Download>,
     /// When GitHub created the repository (RFC 3339).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -997,6 +1001,15 @@ mod tests {
         app.meta.new_project = false;
         assert!(app.new_project_note().is_none());
         assert!(app.new_project_warning(Some(&"ab".repeat(32)), NOW).is_empty());
+    }
+
+    #[test]
+    fn a_rattle_answer_from_the_future_reads_as_unknown() {
+        let mut v: serde_json::Value = serde_json::from_str(&sample()).unwrap();
+        v["apps"][0]["meta"]["rattle"] =
+            serde_json::json!({ "file": "a", "programs": [{ "name": "a", "build": "new" }] });
+        let index = Index::parse(v.to_string().as_bytes()).unwrap();
+        assert_eq!(index.apps[0].meta.rattle, None);
     }
 
     #[test]

@@ -728,6 +728,7 @@ fn a_plan_says_what_is_known_of_the_proofs_of_its_own_file() {
     use crate::rattle::{Download, Kind};
     let mut a = packaged(&[]);
     a.meta.rattle = Some(Download::example(Kind::Native));
+    a.meta.rattle.as_mut().unwrap().file = "tool-x86_64-unknown-linux-musl.tar.gz".into();
     a.meta.features = vec![Claim {
         feature: crate::proof::FEATURE.into(),
         state: State::Yes,
@@ -753,6 +754,29 @@ fn a_plan_says_what_is_known_of_the_proofs_of_its_own_file() {
     });
     let mac = notes(&a, &host(Os::Macos, &[]));
     assert!(mac[0].starts_with("Rattle compiles only for Linux x86-64"), "{mac:?}");
+    // Another file than the one the registry looked at.
+    a.meta.features[0].state = State::Yes;
+    a.meta.rattle.as_mut().unwrap().file = "tool_amd64.deb".into();
+    let other = notes(&a, &linux);
+    assert!(
+        other[0].starts_with("Proofs unknown: RattleYard has not looked at "),
+        "{other:?}"
+    );
+    // An update through a package manager.
+    let apt = receipt(Method::Package {
+        manager: Manager::Apt,
+        package: "tool".into(),
+    });
+    let mut h = host(Os::Linux, &[Manager::Apt]);
+    let p = plan_for(&a, &h, &Config::default(), Some(&apt), &[]).unwrap();
+    assert!(
+        p.notes.iter().any(|n| n.contains("how the package in APT was built")),
+        "{:?}",
+        p.notes
+    );
+    h.runs_rattle = false;
+    let e = plan_for(&a, &h, &Config::default(), Some(&apt), &[]).unwrap_err();
+    assert!(e.0.contains("AVX2"), "{e}");
 }
 
 #[test]

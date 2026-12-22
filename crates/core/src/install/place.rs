@@ -241,7 +241,7 @@ pub(super) fn program_stem(p: &Path) -> String {
 }
 
 fn is_platform_word(word: &str) -> bool {
-    const WORDS: [&str; 30] = [
+    const WORDS: [&str; 31] = [
         "x86",
         "x64",
         "amd64",
@@ -271,6 +271,7 @@ fn is_platform_word(word: &str) -> bool {
         "msvc",
         "gnu",
         "musl",
+        "rattle",
         "static",
     ];
     WORDS.contains(&word) || word.trim_start_matches('v').bytes().all(|b| b.is_ascii_digit())
@@ -363,6 +364,7 @@ pub(super) fn open_nested(
     content: PathBuf,
     files: Vec<Extracted>,
     inner: PathBuf,
+    max: u64,
 ) -> Result<(PathBuf, Vec<Extracted>)> {
     let [only] = files.as_slice() else {
         return Ok((content, files));
@@ -371,7 +373,7 @@ pub(super) fn open_nested(
     let Some(format) = Format::detect(&name).filter(|f| f.is_archive()) else {
         return Ok((content, files));
     };
-    let files = archive::extract(&content.join(&only.path), format, &inner)?;
+    let files = archive::extract_up_to(max, &content.join(&only.path), format, &inner)?;
     Ok((inner, files))
 }
 

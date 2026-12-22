@@ -179,11 +179,12 @@ impl Download {
 
     /// The programs `keep` picks, by name: "a, b and c".
     pub fn names(&self, keep: impl Fn(Option<Build>) -> bool) -> String {
-        let names: Vec<&str> = self
+        // From the app's archive, by way of an index.
+        let names: Vec<String> = self
             .programs
             .iter()
             .filter(|p| keep(p.build))
-            .map(|p| p.name.as_str())
+            .map(|p| crate::api::clean(&p.name, 64))
             .collect();
         match names.split_last() {
             Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),

@@ -14,7 +14,7 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
 
-const MAX_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
+pub(crate) const MAX_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 200_000;
 /// An xz header names the dictionary the decoder must allocate, up to 4 GiB,
 /// before a single byte is written. `xz -9` needs 64 MiB.
@@ -64,8 +64,9 @@ fn symlink_target_ok(link: &Path, target: &Path) -> bool {
     true
 }
 
-#[derive(Default)]
 struct Budget {
+    /// The most bytes to unpack.
+    max: u64,
     total: u64,
     entries: usize,
     /// Symlinks created so far, checked again when everything is in place.
@@ -73,6 +74,15 @@ struct Budget {
 }
 
 impl Budget {
+    fn new(max: u64) -> Budget {
+        Budget {
+            max,
+            total: 0,
+            entries: 0,
+            links: Vec::new(),
+        }
+    }
+
     /// Nothing may be written at or through a symlink, which would let a
     /// chain of in-bounds links escape the root. The disk is asked, because
     /// `Link` and `link` are the same file on most Macs.
@@ -116,10 +126,13 @@ fn write_file(reader: &mut dyn Read, dest: &Path, mode: Option<u32>, budget: &mu
         fs::create_dir_all(parent).map_err(io_at("create", parent))?;
     }
     let mut out = File::create(dest).map_err(io_at("create", dest))?;
-    let limit = MAX_TOTAL - budget.total;
+    let limit = budget.max - budget.total;
     let n = io::copy(&mut reader.take(limit + 1), &mut out).map_err(io_at("extract", dest))?;
     if n > limit {
-        bail!("archive expands to more than {} GiB", MAX_TOTAL >> 30);
+        return Err(Error::too_big(format!(
+            "archive expands to more than {} MiB",
+            budget.max >> 20
+        )));
     }
     budget.total += n;
     set_mode(dest, mode)?;
@@ -157,26 +170,34 @@ fn make_symlink(_: &Path, _: &Path) -> Result<bool> {
 }
 
 pub fn extract(archive: &Path, format: Format, dest: &Path) -> Result<Vec<Extracted>> {
+    extract_up_to(MAX_TOTAL, archive, format, dest)
+}
+
+/// [`extract`] that stops after `max` bytes, for a machine that looks into
+/// many people's archives. The error is then [`Error::is_too_big`].
+pub fn extract_up_to(max: u64, archive: &Path, format: Format, dest: &Path) -> Result<Vec<Extracted>> {
     fs::create_dir_all(dest)?;
     match format {
-        Format::Zip => extract_zip(archive, dest),
+        Format::Zip => extract_zip(archive, dest, max),
         // Some tools write a .tar.gz as several gzip members one after another.
         Format::TarGz => extract_tar(
             flate2::read::MultiGzDecoder::new(BufReader::new(File::open(archive)?)),
             dest,
+            max,
         ),
         Format::TarXz => extract_tar(
             lzma_rust2::XzReader::new_mem_limit(BufReader::new(File::open(archive)?), true, XZ_MEMORY_KIB),
             dest,
+            max,
         ),
         other => bail!("{} is not an archive", other.label()),
     }
 }
 
-fn extract_tar(reader: impl Read, dest: &Path) -> Result<Vec<Extracted>> {
+fn extract_tar(reader: impl Read, dest: &Path, max: u64) -> Result<Vec<Extracted>> {
     let mut ar = tar::Archive::new(reader);
     let mut out = Vec::new();
-    let mut budget = Budget::default();
+    let mut budget = Budget::new(max);
     for entry in ar.entries().map_err(|e| Error::new(format!("invalid archive: {e}")))? {
         let mut entry = entry.map_err(|e| Error::new(format!("invalid archive: {e}")))?;
         let raw = entry
@@ -225,11 +246,11 @@ fn extract_tar(reader: impl Read, dest: &Path) -> Result<Vec<Extracted>> {
     Ok(out)
 }
 
-fn extract_zip(archive: &Path, dest: &Path) -> Result<Vec<Extracted>> {
+fn extract_zip(archive: &Path, dest: &Path, max: u64) -> Result<Vec<Extracted>> {
     let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?))
         .map_err(|e| Error::new(format!("invalid ZIP archive: {e}")))?;
     let mut out = Vec::new();
-    let mut budget = Budget::default();
+    let mut budget = Budget::new(max);
     for i in 0..zip.len() {
         let mut file = zip
             .by_index(i)
@@ -330,6 +351,17 @@ pub(crate) mod tests {
             b.append(&h, *data).unwrap();
         }
         b.into_inner().unwrap().finish().unwrap()
+    }
+
+    #[test]
+    fn unpacking_stops_at_the_limit() {
+        let dir = temp_dir("limit");
+        let ar = dir.join("a.tar.gz");
+        fs::write(&ar, tar_gz(&[("a", b"12345", 0o644), ("b", b"67890", 0o644)])).unwrap();
+        assert!(extract_up_to(10, &ar, Format::TarGz, &dir.join("x")).is_ok());
+        let e = extract_up_to(9, &ar, Format::TarGz, &dir.join("y")).unwrap_err();
+        assert!(e.is_too_big(), "{e}");
+        fs::remove_dir_all(dir).ok();
     }
 
     #[test]
