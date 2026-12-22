@@ -4,7 +4,7 @@
 //! A query of several words ("gpu terminal ligatures") ranks apps by how many
 //! of its words they match.
 
-use crate::features::{Feature, Named, State, Vocabulary, state_of};
+use crate::features::{self, Feature, Named, State, Vocabulary, state_of};
 use crate::manifest::{Kind, Relation};
 use crate::platform::Os;
 use crate::registry::{App, Incumbent, Index, normal_form, normalize, normalizes_to, normalizes_to_start};
@@ -404,12 +404,9 @@ impl<'a> AppWords<'a> {
                 .collect(),
             unofficial: app.unofficial().is_some(),
             partial_rattle: app.partial_rattle(),
-            claims: app
-                .meta
-                .features
-                .iter()
-                .filter(|c| c.holds_on(os))
-                .map(|c| (c.feature.as_str(), c.state))
+            claims: features::claims(app)
+                .filter(|(c, _)| c.holds_on(os))
+                .map(|(c, state)| (c.feature.as_str(), state))
                 .collect(),
         }
     }
@@ -1206,13 +1203,8 @@ mod tests {
         assert!(search(&index, "partly", None).is_empty());
         // The most starred app, which leads an equal-scored list.
         let first = search(&index, "", None)[0].app.id().to_string();
-        index
-            .apps
-            .iter_mut()
-            .find(|a| a.id() == first)
-            .unwrap()
-            .meta
-            .partial_rattle = true;
+        index.apps.iter_mut().find(|a| a.id() == first).unwrap().meta.rattle =
+            Some(crate::rattle::Download::example(crate::rattle::Kind::Partly));
         let hits: Vec<&str> = search(&index, "partial", None).iter().map(|h| h.app.id()).collect();
         assert_eq!(hits, [first.as_str()]);
         assert_eq!(search(&index, "", None).last().unwrap().app.id(), first);
@@ -1653,6 +1645,7 @@ aliases = ["ai"]
             checked: None,
             note: None,
             os: Vec::new(),
+            version: None,
         }
     }
 

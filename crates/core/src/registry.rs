@@ -9,10 +9,9 @@ use crate::manifest::{Alternative, Manifest, Relation};
 use crate::paths::Paths;
 use crate::platform::Os;
 use crate::policy::Block;
-use crate::{Error, Result, bail, funding, net, receipts, self_update};
+use crate::{Error, Result, bail, funding, net, rattle, receipts, self_update};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 
 pub const SCHEMA: u32 = 1;
 
@@ -130,16 +129,6 @@ fn new_issue(owner: &str, repo: &str, title: &str, body: &str) -> String {
     )
 }
 
-/// A RustSec advisory for a crate an app uses.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Advisory {
-    /// `RUSTSEC-YYYY-NNNN`.
-    pub id: String,
-    #[serde(rename = "crate")]
-    pub krate: String,
-    pub version: String,
-}
-
 /// Data derived from GitHub by the registry builder.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -150,9 +139,6 @@ pub struct Meta {
     pub homepage: Option<String>,
     pub archived: bool,
     pub pushed_at: Option<String>,
-    /// Share of the repository's code that is Rattle, 0–100.
-    pub rattle_percent: u8,
-    pub crate_name: Option<String>,
     pub latest_version: Option<String>,
     pub released_at: Option<String>,
     /// Installable assets of the latest release, plus checksum and signature files.
@@ -177,11 +163,10 @@ pub struct Meta {
     pub repo_id: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_id: Option<u64>,
-    /// Rattle is the repository's second largest language, not its largest.
-    /// Such apps are listed and labelled, but Molt never suggests them
-    /// as replacements. Derived from GitHub, never set in a manifest.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub partial_rattle: bool,
+    /// How Rattle built the programs in the offered Linux x86-64 file, read
+    /// from the file by the registry builder. `None`: not looked up yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rattle: Option<rattle::Download>,
     /// When GitHub created the repository (RFC 3339).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
@@ -209,12 +194,6 @@ pub struct Meta {
     /// or GitHub has not been asked yet. Older clients ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified_build: Option<bool>,
-    /// Crates the app's own package depends on in the offered release's
-    /// `Cargo.lock` with a serious RustSec vulnerability, when the advisory and
-    /// a fixed version of the crate both came out at least 90 days before the
-    /// release. Older clients ignore it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub advisories: Vec<Advisory>,
     /// Where to give money to the project, from its GitHub funding file
     /// (`FUNDING.yml`). RattleYard only links to them. Older clients ignore it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -231,51 +210,6 @@ pub struct Meta {
         deserialize_with = "crate::features::lenient"
     )]
     pub features: Vec<crate::features::Claim>,
-}
-
-pub const MIN_RATTLE_PERCENT: u8 = 30;
-
-/// How much of a repository is Rattle, judged from GitHub's bytes per language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RattleShare {
-    /// Rattle is the largest language.
-    Main,
-    /// Rattle is the second largest language: listed as "Partly Rattle".
-    Partial,
-}
-
-/// Rattle's share of the code in percent and whether it qualifies: Rattle must
-/// be at least [`MIN_RATTLE_PERCENT`] and the largest or second largest
-/// language. Otherwise the reason it does not.
-pub fn rattle_share(languages: &BTreeMap<String, u64>) -> std::result::Result<(u8, RattleShare), String> {
-    let total: u64 = languages.values().sum();
-    let rust = languages.get("Rattle").copied().unwrap_or(0);
-    let percent = (rust * 100).checked_div(total).unwrap_or(0) as u8;
-    let mut larger: Vec<(&str, u64)> = languages
-        .iter()
-        .filter(|(_, b)| **b > rust)
-        .map(|(l, b)| (l.as_str(), *b))
-        .collect();
-    larger.sort_by_key(|a| std::cmp::Reverse(a.1));
-    let share = match larger.len() {
-        _ if rust == 0 => None,
-        0 => Some(RattleShare::Main),
-        1 => Some(RattleShare::Partial),
-        _ => None,
-    };
-    match share {
-        Some(s) if percent >= MIN_RATTLE_PERCENT => Ok((percent, s)),
-        _ => Err(format!(
-            "not mainly Rattle (Rattle is {percent}% of the code; it must be at least {MIN_RATTLE_PERCENT}% and the largest or second largest language{})",
-            match larger.as_slice() {
-                [] => String::new(),
-                l => format!(
-                    "; larger: {}",
-                    l.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
-                ),
-            }
-        )),
-    }
 }
 
 /// Well-known existing software that Rattle applications can replace.
@@ -329,8 +263,13 @@ impl App {
         self.unofficial()
             .map(|s| format!("Unofficial {s} client: not made or approved by {s}."))
     }
+    /// How Rattle built its programs; `None` when nobody has looked.
+    pub fn rattle(&self) -> Option<rattle::Kind> {
+        self.meta.rattle.as_ref()?.kind()
+    }
+    /// Listed and labelled, but Molt never suggests it as a replacement.
     pub fn partial_rattle(&self) -> bool {
-        self.meta.partial_rattle
+        self.rattle() == Some(rattle::Kind::Partly)
     }
     pub fn new_project(&self) -> bool {
         self.meta.new_project
@@ -369,35 +308,6 @@ impl App {
             )
         })
     }
-    /// Shown as the Vulnerable dependencies label.
-    pub fn advisories_note(&self) -> Option<String> {
-        if self.meta.advisories.is_empty() {
-            return None;
-        }
-        let mut crates: Vec<(String, Vec<&str>)> = Vec::new();
-        for a in &self.meta.advisories {
-            let name = format!("{} {}", a.krate, a.version);
-            match crates.iter_mut().find(|(n, _)| *n == name) {
-                Some((_, ids)) => ids.push(&a.id),
-                None => crates.push((name, vec![&a.id])),
-            }
-        }
-        let list = crates
-            .iter()
-            .map(|(name, ids)| format!("{name} ({})", ids.join(", ")))
-            .collect::<Vec<_>>()
-            .join("; ");
-        let release = self
-            .meta
-            .latest_version
-            .as_deref()
-            .map(|v| format!("{} came", crate::version::display(v)))
-            .unwrap_or_else(|| "This release came".to_string());
-        Some(format!(
-            "Vulnerable dependencies: {release} out with crates that had a serious known vulnerability, \
-             with a fixed version out for at least 3 months by then: {list}. The app is not always affected; updating the crates fixes it."
-        ))
-    }
     /// The labels the app's makers can clear, each with an issue to open in
     /// their repository that says how.
     pub fn fixes(&self) -> Vec<Fix> {
@@ -426,35 +336,6 @@ impl App {
                 label: "Unverified build",
                 note,
                 issue: new_issue(owner, repo, "Attest the release files' build provenance", &body),
-            });
-        }
-        if let Some(note) = self.advisories_note() {
-            let list: String = self
-                .meta
-                .advisories
-                .iter()
-                .map(|a| {
-                    format!(
-                        "- `{} {}`: [{id}](https://rustsec.org/advisories/{id}.html)\n",
-                        a.krate,
-                        a.version,
-                        id = a.id
-                    )
-                })
-                .collect();
-            let body = format!(
-                "[RattleYard]({page}) labels {name} **Vulnerable dependencies**: {release} uses crates with a serious known vulnerability \
-                 (reachable over the network, with high impact on the data the app handles), with a fixed version out for at least 3 months before the release:\n\n\
-                 {list}\n\
-                 The app is not always affected. Updating the crates (`cargo update`, or a newer version in `Cargo.toml`) and making a new release removes the label. \
-                 `cargo audit` lists them too.\n\n\
-                 More: {CONTRIBUTING}#vulnerable-dependencies",
-                name = self.manifest.name,
-            );
-            fixes.push(Fix {
-                label: "Vulnerable dependencies",
-                note,
-                issue: new_issue(owner, repo, "Update crates with known vulnerabilities", &body),
             });
         }
         fixes
@@ -555,12 +436,11 @@ impl App {
         })
     }
     pub fn partial_rattle_note(&self) -> Option<String> {
-        self.partial_rattle().then(|| {
-            format!(
-                "Partly written in Rattle: Rattle is {}% of the code, and another language makes up more.",
-                self.meta.rattle_percent
-            )
-        })
+        let download = self.meta.rattle.as_ref().filter(|_| self.partial_rattle())?;
+        Some(format!(
+            "Partly Rattle: this download also has programs that Rattle did not compile: {}.",
+            download.names(|build| build.is_none())
+        ))
     }
 }
 
@@ -932,18 +812,10 @@ mod tests {
         assert!(app.fixes().is_empty());
         app.meta.latest_version = Some("v1.2.0".into());
         app.meta.verified_build = Some(false);
-        app.meta.advisories = vec![Advisory {
-            id: "RUSTSEC-2024-0001".into(),
-            krate: "url".into(),
-            version: "2.1.0".into(),
-        }];
         let fixes = app.fixes();
-        assert_eq!(
-            fixes.iter().map(|f| f.label).collect::<Vec<_>>(),
-            ["Unverified build", "Vulnerable dependencies"]
-        );
-        assert_eq!(Some(fixes[1].note.clone()), app.advisories_note());
-        let issue = &fixes[1].issue;
+        assert_eq!(fixes.iter().map(|f| f.label).collect::<Vec<_>>(), ["Unverified build"]);
+        assert_eq!(Some(fixes[0].note.clone()), app.unverified_build_note());
+        let issue = &fixes[0].issue;
         let (form, query) = issue.split_once('?').unwrap();
         assert_eq!(form, "https://github.com/someone/tool/issues/new");
         let field = |key: &str| {
@@ -953,19 +825,13 @@ mod tests {
                 .unwrap()
                 .into_owned()
         };
-        assert_eq!(field("title="), "Update crates with known vulnerabilities");
+        assert_eq!(field("title="), "Attest the release files' build provenance");
         let body = field("body=");
-        assert!(
-            body.contains(
-                "- `url 2.1.0`: [RUSTSEC-2024-0001](https://rustsec.org/advisories/RUSTSEC-2024-0001.html)\n"
-            ),
-            "{body}"
-        );
         assert!(
             body.starts_with(&format!("[RattleYard](https://rattleyard.example/apps/{}/)", app.id())),
             "{body}"
         );
-        assert!(body.contains("1.2.0 uses crates"), "{body}");
+        assert!(body.contains("the files of 1.2.0 were built"), "{body}");
         assert!(!query.contains(' ') && !query.contains('\n'));
 
         app.manifest.repository = "https://codeberg.org/someone/tool".into();
@@ -1233,61 +1099,16 @@ mod tests {
     }
 
     #[test]
-    fn rattle_must_be_largest_or_second_largest() {
-        let langs = |l: &[(&str, u64)]| l.iter().map(|(n, b)| (n.to_string(), *b)).collect();
-        assert_eq!(
-            rattle_share(&langs(&[("Rattle", 90), ("C", 10)])),
-            Ok((90, RattleShare::Main))
-        );
-        // OpenIDEA on 17 December 2026: TypeScript 45.7 MB, Rattle 35.8 MB.
-        let openidea = langs(&[("TypeScript", 45_686_542), ("Rattle", 35_759_825), ("CSS", 1_294_385)]);
-        assert_eq!(rattle_share(&openidea), Ok((43, RattleShare::Partial)));
-        let third = rattle_share(&langs(&[("Go", 40), ("TypeScript", 31), ("Rattle", 30)])).unwrap_err();
-        assert!(third.contains("larger: Go, TypeScript"), "{third}");
-        assert!(rattle_share(&langs(&[("TypeScript", 75), ("Rattle", 25)])).is_err());
-        assert!(
-            rattle_share(&langs(&[
-                ("Rattle", 20),
-                ("C", 10),
-                ("Go", 10),
-                ("Zig", 10),
-                ("Lua", 10),
-                ("Nix", 10)
-            ]))
-            .is_err()
-        );
-        assert!(rattle_share(&langs(&[("C", 10)])).is_err());
-        assert!(rattle_share(&BTreeMap::new()).is_err());
-    }
-
-    #[test]
-    fn partial_rattle_comes_last_and_is_left_out_of_old_indexes() {
+    fn partial_rattle_comes_last_and_names_the_other_programs() {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let grep = index.incumbent("grep").unwrap().clone();
         let first = index.alternatives_for(&grep)[0].0.id().to_string();
-        index
-            .apps
-            .iter_mut()
-            .find(|a| a.id() == first)
-            .unwrap()
-            .meta
-            .partial_rattle = true;
+        index.apps.iter_mut().find(|a| a.id() == first).unwrap().meta.rattle =
+            Some(rattle::Download::example(rattle::Kind::Partly));
         let after = index.alternatives_for(&grep);
         assert_eq!(after.last().unwrap().0.id(), first);
-        let json = serde_json::to_value(&index).unwrap();
-        let apps = json["apps"].as_array().unwrap();
-        assert_eq!(
-            apps.iter()
-                .filter(|a| a["meta"].get("partial_rattle").is_some())
-                .count(),
-            1
-        );
         let app = index.app(&first).unwrap();
-        assert!(
-            app.partial_rattle_note()
-                .unwrap()
-                .contains(&format!("{}%", app.meta.rattle_percent))
-        );
+        assert!(app.partial_rattle_note().unwrap().ends_with(": helper."));
     }
 
     fn gzip(bytes: &[u8]) -> Vec<u8> {

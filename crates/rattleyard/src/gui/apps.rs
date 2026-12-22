@@ -445,8 +445,7 @@ impl RattleYard {
 
     /// An app as a card of the website's catalog: the pixel dissolve of its
     /// category along the top, the logo, the name, what it is for and how
-    /// closely it replaces that, then its stars, its share of Rattle and its
-    /// one action.
+    /// closely it replaces that, then its stars and its one action.
     pub(super) fn card<'a>(
         &'a self,
         app: &'a App,
@@ -468,9 +467,6 @@ impl RattleYard {
         ]
         .spacing(16)
         .align_y(Alignment::Center);
-        if app.meta.rattle_percent > 0 {
-            meta = meta.push(muted(format!("{}% Rattle", app.meta.rattle_percent)).size(13.5));
-        }
         meta = meta.push(Space::new().width(FILL)).push(self.action(app));
         let logo = self.framed(app.id(), &app.manifest.name, 46.0);
         let notes = self.coverage_parts(app, ((width - 44.0) / 9.0) as usize);
@@ -628,6 +624,8 @@ impl RattleYard {
         if app.partial_rattle() {
             name = name.push(partly_rattle(app));
         }
+        let [_, proof] = trust_marks(app, Place::Card);
+        name = name.push(proof);
         let mut about = column![name].spacing(3);
         if let Some(note) = self.coverage_note(app) {
             about = about.push(muted(note).size(13));
@@ -841,7 +839,7 @@ impl RattleYard {
         let swap_all = self.replace_all(&rows);
         let head = row![
             column![
-                group_title("Faster versions of what you use"),
+                group_title("Rattle versions of what you use"),
                 faint(format!(
                     "Found on this {}",
                     match self.host.platform.os {
@@ -1626,6 +1624,31 @@ impl RattleYard {
         if let Some(note) = app.partial_rattle_note() {
             notices.push(notice(notice_text(note), Tone::Rattle));
         }
+        if app.manifest.kind == Kind::Application {
+            let proof = proof::of(app);
+            let more = proof.evidence.clone().map(|page| {
+                button(text("What it says").size(13))
+                    .padding([6, 14])
+                    .style(style::secondary)
+                    .on_press(Message::Url(page))
+            });
+            notices.push(notice(
+                row![
+                    rich_text![
+                        span::<(), _>(format!("{}.", proof.label)).font(style::SEMIBOLD),
+                        span(" "),
+                        span(proof.note)
+                    ]
+                    .size(NOTICE_SIZE)
+                    .line_height(NOTICE_LINE)
+                    .width(FILL),
+                    more,
+                ]
+                .spacing(12)
+                .align_y(Alignment::Center),
+                proof_tone(proof.status),
+            ));
+        }
         if let Some(detail) = app.new_project_detail() {
             notices.push(notice(
                 rich_text![
@@ -1905,6 +1928,7 @@ impl RattleYard {
             .and_then(dates::day)
             .map(|d| format!("Released {d}"))
             .unwrap_or_default();
+        let proof = proof::of(app);
         let strip = row![
             cell(
                 "Stars",
@@ -1915,9 +1939,21 @@ impl RattleYard {
             cell("Version", words(version.to_string()), released),
             line(),
             cell(
-                "Rattle",
-                words(format!("{}%", app.meta.rattle_percent)),
-                "of the code".into()
+                "Proofs",
+                words(
+                    match proof.status {
+                        proof::Status::Checked => "Checked",
+                        proof::Status::Partly => "Partly",
+                        proof::Status::Skipped => "None",
+                        proof::Status::Unknown => "Unknown",
+                    }
+                    .into()
+                ),
+                if proof.status == proof::Status::Unknown {
+                    "for this release".into()
+                } else {
+                    "says the project".into()
+                }
             ),
             line(),
             cell(
@@ -1988,7 +2024,10 @@ impl RattleYard {
                 )
             ),
             fact("GitHub stars", value(thousands(app.meta.stars))),
-            fact("Rattle", value(format!("{}% of the code", app.meta.rattle_percent))),
+            fact(
+                "Compiled by Rattle",
+                value(app.rattle().map_or("Not looked at yet", |k| k.label()).into())
+            ),
             fact("License", value(app.meta.license.clone().unwrap_or_else(|| "–".into()))),
             fact(
                 "Last activity",
@@ -2074,16 +2113,13 @@ impl RattleYard {
                 }
             }
         }
-        if self.show_tech {
-            if let Some(cr) = &app.meta.crate_name {
-                c = c.push(mono(format!("crate:        {cr}")));
-            }
-            if let Some(r) = receipt {
-                c = c.push(mono(format!("installed as: {}", r.method.label())));
-                c = c.push(mono(format!("verified:     {}", r.verification.label())));
-                for f in r.files.iter().chain(&r.executables) {
-                    c = c.push(mono(format!("owns:         {}", f.display())));
-                }
+        if self.show_tech
+            && let Some(r) = receipt
+        {
+            c = c.push(mono(format!("installed as: {}", r.method.label())));
+            c = c.push(mono(format!("verified:     {}", r.verification.label())));
+            for f in r.files.iter().chain(&r.executables) {
+                c = c.push(mono(format!("owns:         {}", f.display())));
             }
         }
         container(c).padding([14, 18]).width(FILL).style(style::code).into()
@@ -2094,10 +2130,11 @@ impl RattleYard {
 /// a link to the page that says so. `None` when nothing is known: a feature
 /// with no claim is unknown, so it is left out, never shown as missing.
 fn features<'a>(index: &'a Index, app: &'a App) -> Option<Element<'a, Message>> {
-    if app.meta.features.is_empty() {
+    let claims = app.meta.features.iter().filter(|c| c.feature != proof::FEATURE);
+    let rows: Vec<_> = claims.map(|c| feature_row(index, c)).collect();
+    if rows.is_empty() {
         return None;
     }
-    let rows = app.meta.features.iter().map(|c| feature_row(index, c)).collect();
     Some(column![group_title("Features"), list(rows, [12, 8])].spacing(12).into())
 }
 
@@ -2897,26 +2934,18 @@ mod tests {
     }
 
     #[test]
-    fn vulnerable_dependencies_show_on_the_apps_page_and_not_on_its_card() {
+    fn proofs_unknown_to_us_say_so_on_the_card_and_the_page() {
         let renderer = software_renderer();
-        let mut app = opened("advisories");
-        let index = Arc::make_mut(&mut app.index);
-        let ripgrep = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
-        ripgrep.meta.advisories = vec![registry::Advisory {
-            id: "RUSTSEC-2023-0071".into(),
-            krate: "rsa".into(),
-            version: "0.9.10".into(),
-        }];
-        let mark = |texts: &[(String, Rectangle)]| texts.iter().any(|(t, _)| t == "Vulnerable dependencies");
+        let app = opened("proofs");
+        let mark = |texts: &[(String, Rectangle)]| texts.iter().any(|(t, _)| t == "Proofs unknown");
         assert!(mark(&page_of(&app, "ripgrep", &renderer)));
         let ripgrep = app.index.app("ripgrep").unwrap();
         let (_, card) = lay_out(app.card(ripgrep, None, 315.0), Size::new(315.0, 1000.0), &renderer);
-        assert!(card.iter().any(|(t, _)| t == "ripgrep"), "{card:?}");
-        assert!(!mark(&card), "{card:?}");
+        assert!(mark(&card), "{card:?}");
     }
 
     #[test]
-    fn a_card_shows_its_category_and_never_its_share_of_rattle() {
+    fn a_cards_edge_shows_its_category() {
         let mut app = Index::parse(registry::sample().as_bytes()).unwrap().apps[0].clone();
         for (category, ink) in [
             (Some("data"), Ink::Moss),
@@ -2925,10 +2954,7 @@ mod tests {
             (None, Ink::Green),
         ] {
             app.manifest.category = category.map(Into::into);
-            for percent in [3, 100] {
-                app.meta.rattle_percent = percent;
-                assert_eq!(card_art(&app).look(), (ink, CARD_ART), "{category:?} at {percent}%");
-            }
+            assert_eq!(card_art(&app).look(), (ink, CARD_ART), "{category:?}");
         }
     }
 
@@ -2948,6 +2974,7 @@ mod tests {
             checked: None,
             note: None,
             os: Vec::new(),
+            version: None,
         }
     }
 

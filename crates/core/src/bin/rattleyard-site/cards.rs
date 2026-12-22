@@ -3,8 +3,9 @@
 use crate::home::ink;
 use crate::layout::star_count;
 use crate::text::{esc, updated_at};
-use rattleyard_core::manifest::Relation;
+use rattleyard_core::manifest::{Kind, Relation};
 use rattleyard_core::platform::Os;
+use rattleyard_core::proof;
 use rattleyard_core::registry::{App, Index};
 use rattleyard_core::version;
 use std::fmt::Write;
@@ -47,8 +48,7 @@ pub(super) enum Place {
 }
 
 /// The labels on an app. The store window leaves out how the app was built
-/// (Verified build, Unverified build, Large repo) and Vulnerable
-/// dependencies: the app's page explains them.
+/// (Verified build, Unverified build, Large repo): the app's page explains it.
 pub(super) fn flags(app: &App, place: Place) -> String {
     let mut flag = String::new();
     if let Some(note) = app.unofficial_note() {
@@ -57,9 +57,8 @@ pub(super) fn flags(app: &App, place: Place) -> String {
     if let Some(note) = app.partial_rattle_note() {
         let _ = write!(
             flag,
-            r#" <span class="flag part" title="{}">Partly Rattle · {}%</span>"#,
-            esc(&note),
-            app.meta.rattle_percent
+            r#" <span class="flag part" title="{}">Partly Rattle</span>"#,
+            esc(&note)
         );
     }
     if let Some(note) = app.new_project_note() {
@@ -88,13 +87,6 @@ pub(super) fn flags(app: &App, place: Place) -> String {
             let _ = write!(
                 flag,
                 r#" <span class="flag large" title="{}">Large repo</span>"#,
-                esc(&note)
-            );
-        }
-        if let Some(note) = app.advisories_note() {
-            let _ = write!(
-                flag,
-                r#" <span class="flag" title="{}">Vulnerable dependencies</span>"#,
                 esc(&note)
             );
         }
@@ -139,11 +131,11 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
         (r#"<s class="partial">"#, SIMILAR_LEAD)
     };
     let updated = updated_at(app);
-    let rust = match (app.meta.rattle_percent, app.partial_rattle_note()) {
-        (0, _) => String::new(),
-        (p, Some(note)) => format!(r#"<span title="{}">{p}% Rattle</span>"#, esc(&note)),
-        (p, None) => format!("<span>{p}% Rattle</span>"),
-    };
+    let part = app
+        .partial_rattle_note()
+        .map(|note| format!(r#"<span title="{}">Partly Rattle</span>"#, esc(&note)))
+        .unwrap_or_default();
+    let proof = proof_mark(app);
     let ver = app
         .meta
         .latest_version
@@ -151,7 +143,7 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
         .map(|v| format!(r#"<span class="ver">{}</span>"#, esc(&card_version(v))))
         .unwrap_or_default();
     format!(
-        r#"<a class="card ink-{ink}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}{notes}</span><span class="what"><strong>{name}</strong><span class="for">{lead}{struck}{old}</s>.</span><span class="about">{about}</span></span><span class="meta">{stars}{rust}{ver}</span></a>
+        r#"<a class="card ink-{ink}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}{notes}</span><span class="what"><strong>{name}</strong><span class="for">{lead}{struck}{old}</s>.</span><span class="about">{about}</span></span><span class="meta">{stars}{part}{proof}{ver}</span></a>
 "#,
         ink = ink(app.manifest.category.as_deref().unwrap_or_default()),
         id = esc(app.id()),
@@ -166,6 +158,25 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
         name = esc(&app.manifest.name),
         about = esc(app.description()),
         stars = star_count(app.meta.stars),
+    )
+}
+
+/// What is known of the proofs of the offered release, in two words with the
+/// whole of it on hover.
+pub(super) fn proof_mark(app: &App) -> String {
+    if app.manifest.kind != Kind::Application {
+        return String::new();
+    }
+    let proof = proof::of(app);
+    let class = match proof.status {
+        proof::Status::Checked => "yes",
+        proof::Status::Partly | proof::Status::Skipped => "partly",
+        proof::Status::Unknown => "neutral",
+    };
+    format!(
+        r#"<span class="state {class}" title="{}">{}</span>"#,
+        esc(&proof.note),
+        esc(proof.label)
     )
 }
 
@@ -211,12 +222,11 @@ mod tests {
     use rattleyard_core::manifest::Alternative;
     use rattleyard_core::registry::sample;
 
-    /// A card for an app in `category` with `percent` Rattle that replaces one program.
-    fn card_in(category: Option<&str>, percent: u8, relation: Relation) -> String {
+    /// A card for an app in `category` that replaces one program.
+    fn card_in(category: Option<&str>, relation: Relation) -> String {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let mut app = index.apps.remove(0);
         app.manifest.category = category.map(String::from);
-        app.meta.rattle_percent = percent;
         app.manifest.alternatives_to = vec![Alternative::Detailed {
             name: "Some Program".into(),
             relation,
@@ -231,25 +241,25 @@ mod tests {
     fn a_cards_edge_follows_its_category_and_its_label_what_it_replaces() {
         const DIRECT: &str = "</span><s>Some Program</s>.";
         const PARTIAL: &str = r#"</span><s class="partial">Some Program</s>."#;
-        for (category, percent, relation, ink, label) in [
-            (Some("productivity"), 94, Relation::Direct, "moss", DIRECT),
-            (Some("data"), 40, Relation::Partial, "moss", PARTIAL),
-            (Some("terminal"), 99, Relation::Direct, "char", DIRECT),
-            (Some("system"), 40, Relation::Direct, "char", DIRECT),
-            (Some("games"), 99, Relation::Partial, "green", PARTIAL),
-            (None, 40, Relation::Direct, "green", DIRECT),
+        for (category, relation, ink, label) in [
+            (Some("productivity"), Relation::Direct, "moss", DIRECT),
+            (Some("data"), Relation::Partial, "moss", PARTIAL),
+            (Some("terminal"), Relation::Direct, "char", DIRECT),
+            (Some("system"), Relation::Direct, "char", DIRECT),
+            (Some("games"), Relation::Partial, "green", PARTIAL),
+            (None, Relation::Direct, "green", DIRECT),
         ] {
-            let html = card_in(category, percent, relation);
-            let case = format!("{category:?} {percent}% {relation:?}: {html}");
+            let html = card_in(category, relation);
+            let case = format!("{category:?} {relation:?}: {html}");
             assert!(html.starts_with(&format!(r#"<a class="card ink-{ink}""#)), "{case}");
-            assert!(html.contains(&format!("<span>{percent}% Rattle</span>")), "{case}");
+            assert!(html.contains(">Proofs unknown</span>"), "{case}");
             assert!(html.contains(label), "{case}");
         }
     }
 
     #[test]
     fn a_card_says_drop_in_or_like_before_the_program_it_is_about() {
-        let html = card_in(None, 99, Relation::Partial);
+        let html = card_in(None, Relation::Partial);
         let part = |from: &str, to: &str| {
             let rest = html.split(from).nth(1).unwrap_or_else(|| panic!("{from}: {html}"));
             rest.split(to).next().unwrap().to_string()
@@ -258,7 +268,7 @@ mod tests {
         let line = part(r#"<span class="for">"#, r#"<span class="about">"#);
         let meta = part(r#"<span class="meta">"#, "</a>");
         assert!(line.starts_with(SIMILAR_LEAD), "{line}");
-        assert!(card_in(None, 99, Relation::Direct).contains(&format!("{DROP_IN_LEAD}<s>")));
+        assert!(card_in(None, Relation::Direct).contains(&format!("{DROP_IN_LEAD}<s>")));
         assert!(!top.contains("lead "), "{top}");
         assert!(!meta.contains("lead ") && !meta.contains("note"), "{meta}");
         assert!(!html.contains("Direct<") && !html.contains("Partial<"), "{html}");
@@ -341,31 +351,18 @@ mod tests {
     }
 
     #[test]
-    fn an_unverified_build_and_vulnerable_dependencies_are_labelled() {
+    fn an_unverified_build_is_labelled() {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
         app.meta.verified_build = Some(false);
-        app.meta.advisories = vec![rattleyard_core::registry::Advisory {
-            id: "RUSTSEC-2026-0001".into(),
-            krate: "ringbuf".into(),
-            version: "0.4.8".into(),
-        }];
-        let app = index.app("rustdesk").unwrap();
-        assert!(!flags(app, Place::Card).contains("Vulnerable dependencies"));
-        assert!(!card(&index, app).contains("Vulnerable dependencies"));
         let pages = pages(&index, &Faces::default());
         let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
         assert!(rustdesk.contains(">Unverified build</span>"), "{rustdesk}");
         assert!(!rustdesk.contains(">Verified build</span>"));
-        assert!(
-            rustdesk.contains("ringbuf 0.4.8 (RUSTSEC-2026-0001)")
-                && rustdesk.contains(">Vulnerable dependencies</span>"),
-            "{rustdesk}"
-        );
         let issues = rustdesk
             .matches("<a href=\"https://github.com/rustdesk/rustdesk/issues/new?title=")
             .count();
-        assert_eq!(issues, 2, "{rustdesk}");
+        assert_eq!(issues, 1, "{rustdesk}");
         assert_eq!(
             pages_with(&pages, "Unverified build: nothing shows"),
             ["apps/rustdesk/", "alternatives/teamviewer/"],

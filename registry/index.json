@@ -4060,6 +4060,18 @@
   ],
   "features": [
     {
+      "id": "proofs-checked",
+      "name": "Proofs checked",
+      "aliases": [
+        "formally verified",
+        "formal verification",
+        "proved memory safe",
+        "proven memory safe",
+        "machine checked proofs"
+      ],
+      "description": "The project says its release was built with all of Rattle's proofs checked. RattleYard does not repeat the check."
+    },
+    {
       "id": "gpu-rendering",
       "name": "GPU rendering",
       "aliases": [

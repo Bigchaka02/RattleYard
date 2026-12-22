@@ -5,6 +5,7 @@
 
 use crate::manifest::{Manifest, hides_text, is_valid_id};
 use crate::platform::Os;
+use crate::proof;
 use crate::registry::{App, Incumbent, normalize};
 use crate::search::{FILLER, NEGATIONS, REPLACING, singular, words_of};
 use frizbee::{Config, Matcher};
@@ -127,6 +128,10 @@ pub struct Claim {
     /// The systems it holds on, when not all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub os: Vec<Os>,
+    /// The release it is about: only for [`proof::FEATURE`], where a new
+    /// release can change the answer without the project saying so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 impl Claim {
@@ -177,11 +182,22 @@ impl Feature {
 /// What an app's claim says about a feature on `os`. `None` when nobody
 /// knows: no claim, or one for other systems only.
 pub fn state_of(app: &App, feature: &str, os: Option<Os>) -> Option<State> {
-    app.meta
-        .features
-        .iter()
-        .find(|c| c.feature == feature && c.holds_on(os))
-        .map(|c| c.state)
+    claims(app)
+        .find(|(c, _)| c.feature == feature && c.holds_on(os))
+        .map(|(_, state)| state)
+}
+
+/// Each claim of `app` with the state it gives the release on offer: what it
+/// says, or for the proofs what [`proof::state`] makes of it.
+pub fn claims(app: &App) -> impl Iterator<Item = (&Claim, State)> {
+    app.meta.features.iter().filter_map(|c| {
+        let state = if c.feature == proof::FEATURE {
+            proof::state(app)?
+        } else {
+            c.state
+        };
+        Some((c, state))
+    })
 }
 
 /// Features by every way a query can name them, so that "terminal with gpu
@@ -334,6 +350,8 @@ struct ClaimEntry {
     note: Option<String>,
     #[serde(default)]
     os: Vec<Os>,
+    #[serde(default)]
+    version: Option<String>,
 }
 
 /// Parses and checks `registry/features.toml`. Aliases may not be the name
@@ -507,6 +525,17 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
         {
             errors.push(at(format!("`checked` must be a date like 2026-12-19, not `{day}`")));
         }
+        match (&entry.version, key == proof::FEATURE) {
+            (None, true) => errors.push(at(
+                "needs the `version` it is about, such as \"v0.3.0\": another release may have been built differently"
+                    .into(),
+            )),
+            (Some(_), false) => errors.push(at(format!("only `{}` has a `version`", proof::FEATURE))),
+            _ => {}
+        }
+        if key == proof::FEATURE && matches!(entry.state, State::Plugin | State::Planned) {
+            errors.push(at("must be `yes`, `partial` or `no`".into()));
+        }
         claims.push(Claim {
             feature: key,
             state: entry.state,
@@ -516,6 +545,7 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
             checked: entry.checked,
             note: entry.note,
             os: entry.os,
+            version: entry.version,
         });
     }
     claims.sort_by_key(|c| features.iter().position(|f| f.id == c.feature));

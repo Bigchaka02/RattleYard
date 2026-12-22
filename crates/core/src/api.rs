@@ -5,10 +5,11 @@
 //! Fields are only added within a schema version, never renamed or removed.
 
 use crate::compat::Outcome;
-use crate::features::{Claim, Feature, Source, State, state_of};
+use crate::features::{Claim, Feature, Source, State, claims, state_of};
 use crate::install::{self, Plan};
 use crate::manifest::{Kind, Relation};
 use crate::platform::{Arch, Os};
+use crate::proof::{self, Proof};
 use crate::receipts::{Receipt, Verification};
 use crate::registry::{App, Incumbent, Index};
 use crate::search::{Found, Hit, Query};
@@ -33,10 +34,13 @@ pub struct AppRecord {
     pub released_at: Option<String>,
     pub stars: u64,
     pub license: Option<String>,
-    /// Share of the code that is Rattle, 0–100.
-    pub rattle_percent: u8,
-    /// Rattle is the second largest language, not the largest.
-    pub partly_rattle: bool,
+    /// How Rattle built its programs, read from the Linux x86-64 download:
+    /// `native`, `mixed` (joined with C or Rust code) or `partly` (some
+    /// programs are not Rattle's). Null: not looked up.
+    pub rattle: Option<crate::rattle::Kind>,
+    /// Whether the offered release was built with its proofs checked, as far
+    /// as the project says. RattleYard does not check proofs itself.
+    pub proof: Proof,
     /// The service this is an unofficial client for.
     pub unofficial: Option<String>,
     /// Under 1,000 stars, and under 100 or under six months old: RattleYard does not check
@@ -47,9 +51,6 @@ pub struct AppRecord {
     /// default branch. `false` when at least one did not, `None` when it
     /// installs only through package managers or was not looked up yet.
     pub verified_build: Option<bool>,
-    /// Crates in the offered release with a serious vulnerability that was
-    /// public at least 90 days before it came out.
-    pub advisories: Vec<crate::registry::Advisory>,
     pub archived: bool,
     pub repository: String,
     pub homepage: Option<String>,
@@ -377,12 +378,11 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
             .license
             .clone()
             .filter(|l| !l.is_empty() && !["NOASSERTION", "Other"].contains(&l.as_str())),
-        rattle_percent: meta.rattle_percent,
-        partly_rattle: app.partial_rattle(),
+        rattle: app.rattle(),
+        proof: proof::of(app),
         unofficial: app.unofficial().map(|u| clean(u, 64)),
         new_project: app.new_project(),
         verified_build: meta.verified_build,
-        advisories: meta.advisories.clone(),
         archived: meta.archived,
         repository: m.repository.clone(),
         homepage: meta.homepage.clone().filter(|h| !h.is_empty()),
@@ -390,13 +390,11 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
         page: app_page(&m.id),
         install: format!("rattleyard install {}", m.id),
         keywords: meta.keywords.iter().map(|k| clean(k, 64)).collect(),
-        features: meta
-            .features
-            .iter()
-            .map(|c| HasFeature {
+        features: claims(app)
+            .map(|(c, state)| HasFeature {
                 id: c.feature.clone(),
                 name: clean(index.feature_name(&c.feature), 64),
-                state: c.state,
+                state,
                 os: c.os.clone(),
             })
             .collect(),
@@ -423,7 +421,7 @@ pub fn features_for(index: &Index, category: Option<&str>) -> Vec<FeatureRecord>
             apps: index
                 .apps
                 .iter()
-                .filter(|a| a.meta.features.iter().any(|c| c.feature == f.id && c.state.has()))
+                .filter(|a| claims(a).any(|(c, state)| c.feature == f.id && state.has()))
                 .count(),
         })
         .collect()
@@ -463,12 +461,7 @@ fn offered_among(index: &Index, category: Option<&str>, apps: &[&App], os: Optio
         .map(|mut f| {
             f.apps = apps
                 .iter()
-                .filter(|a| {
-                    a.meta
-                        .features
-                        .iter()
-                        .any(|c| c.feature == f.id && c.state.has() && c.holds_on(os))
-                })
+                .filter(|a| claims(a).any(|(c, state)| c.feature == f.id && state.has() && c.holds_on(os)))
                 .count();
             f
         })
@@ -512,7 +505,7 @@ pub fn detail(index: &Index, app: &App) -> AppDetail {
                 detail: r.detail.clone(),
             })
             .collect(),
-        feature_evidence: app.meta.features.iter().map(evidence).collect(),
+        feature_evidence: claims(app).map(|(c, _)| evidence(c)).collect(),
     }
 }
 
@@ -622,7 +615,7 @@ pub fn compare(index: &Index, apps: &[&App], features: &[&Feature]) -> Compariso
         [] => index
             .features
             .iter()
-            .filter(|f| apps.iter().any(|a| a.meta.features.iter().any(|c| c.feature == f.id)))
+            .filter(|f| apps.iter().any(|a| claims(a).any(|(c, _)| c.feature == f.id)))
             .collect(),
         some => some.to_vec(),
     };
@@ -643,12 +636,12 @@ pub fn compare(index: &Index, apps: &[&App], features: &[&Feature]) -> Compariso
                 cells: apps
                     .iter()
                     .map(|a| {
-                        let claim = a.meta.features.iter().find(|c| c.feature == f.id);
+                        let claim = claims(a).find(|(c, _)| c.feature == f.id);
                         Cell {
                             app: a.id().to_string(),
-                            state: claim.map(|c| c.state),
-                            os: claim.map(|c| c.os.clone()).unwrap_or_default(),
-                            evidence: claim.map(evidence),
+                            state: claim.map(|(_, state)| state),
+                            os: claim.map(|(c, _)| c.os.clone()).unwrap_or_default(),
+                            evidence: claim.map(|(c, _)| evidence(c)),
                         }
                     })
                     .collect(),

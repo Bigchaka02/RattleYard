@@ -177,7 +177,7 @@
       },
       "App": {
         "type": "object",
-        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "rattle_percent", "partly_rattle", "new_project", "verified_build", "advisories", "archived", "repository", "packages", "page", "install", "keywords", "features"],
+        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "rattle", "proof", "new_project", "verified_build", "archived", "repository", "packages", "page", "install", "keywords", "features"],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
@@ -191,12 +191,11 @@
           "released_at": { "type": ["string", "null"], "format": "date-time" },
           "stars": { "type": "integer" },
           "license": { "type": ["string", "null"] },
-          "rattle_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
-          "partly_rattle": { "type": "boolean", "description": "Rattle is the second largest language, not the largest." },
+          "rattle": { "type": ["string", "null"], "enum": ["native", "mixed", "partly", null], "description": "How Rattle built its programs, read from the Linux x86-64 download. native: all compiled and linked by Rattle. mixed: compiled by Rattle and joined with C or Rust code. partly: some of its programs are not Rattle's. null: not looked at." },
+          "proof": { "$ref": "#/components/schemas/Proof" },
           "unofficial": { "type": ["string", "null"], "description": "The service this is an unofficial client for." },
           "new_project": { "type": "boolean", "description": "Under 1,000 stars, and under 100 stars or under six months old. RattleYard reviewed it when it was listed and checks where each release's files come from, but does not review each release's code, and few people use it yet." },
           "verified_build": { "type": ["boolean", "null"], "description": "true: every file RattleYard downloads came from GitHub Actions in the app's own repository (attested by GitHub, or uploaded from a tag on the default branch). false: at least one did not, so it may have been built on someone's own computer. null: it installs only through package managers, or was not looked up yet." },
-          "advisories": { "type": "array", "description": "Crates in the offered release's Cargo.lock with a serious RustSec vulnerability (reachable over the network, high impact on confidentiality or integrity) that was public at least 90 days before the release came out.", "items": { "type": "object", "required": ["id", "crate", "version"], "properties": { "id": { "type": "string", "example": "RUSTSEC-2026-0649" }, "crate": { "type": "string" }, "version": { "type": "string" } } } },
           "archived": { "type": "boolean" },
           "repository": { "type": "string", "format": "uri" },
           "homepage": { "type": ["string", "null"] },
@@ -205,6 +204,17 @@
           "install": { "type": "string", "description": "The command that installs it with RattleYard." },
           "keywords": { "type": "array", "items": { "type": "string" }, "description": "Words the app is also found by." },
           "features": { "type": "array", "items": { "$ref": "#/components/schemas/HasFeature" }, "description": "Features the app is known to have or lack. A feature not listed is unknown, not missing." }
+        }
+      },
+      "Proof": {
+        "type": "object",
+        "description": "Whether the offered release was built with its proofs checked, as far as the project says. RattleYard does not check proofs itself.",
+        "required": ["status", "label", "note", "evidence"],
+        "properties": {
+          "status": { "type": "string", "enum": ["checked", "partly", "skipped", "unknown"], "description": "checked: the project says all of them were. partly: only for part of the app, or it has code in another language. skipped: the project says none were. unknown: nobody knows for this release, which is not the same as skipped." },
+          "label": { "type": "string" },
+          "note": { "type": "string", "description": "What the status means and does not mean, to show with it." },
+          "evidence": { "type": ["string", "null"], "format": "uri", "description": "The project's page that says so." }
         }
       },
       "FeatureState": {

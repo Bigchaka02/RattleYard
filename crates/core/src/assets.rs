@@ -156,6 +156,9 @@ pub enum Libc {
     Gnu,
     Musl,
     Msvc,
+    /// `linux-rattle` in the place of a C library: compiled by Rattle, beside
+    /// files of the same app that another compiler built.
+    Rattle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -275,7 +278,9 @@ pub fn classify(name: &str) -> Traits {
         None
     };
 
-    let libc = if n.contains("musl") {
+    let libc = if toks.windows(2).any(|t| t[0].starts_with("linux") && t[1] == "rattle") {
+        Some(Libc::Rattle)
+    } else if n.contains("musl") {
         Some(Libc::Musl)
     } else if n.contains("msvc") {
         Some(Libc::Msvc)
@@ -389,6 +394,8 @@ pub fn resolve<'a>(assets: &'a [Asset], platform: Platform, filter: Filter<'_>) 
             continue;
         };
         let libc_score = match (platform.os, t.libc) {
+            // More than any format is worth over another.
+            (Os::Linux, Some(Libc::Rattle)) => 40,
             (Os::Linux, Some(Libc::Musl)) => 3,
             (Os::Linux, Some(Libc::Gnu)) => 2,
             (Os::Windows, Some(Libc::Msvc)) => 3,
@@ -739,6 +746,23 @@ mod tests {
                 assert_eq!(asset.name, "ripgrep-14.1.1-x86_64-pc-windows-msvc.zip");
             }
             other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_file_built_by_rattle_goes_before_other_compilers_builds() {
+        let rjq = [
+            "rjq-v0.3.0-aarch64-unknown-linux-gnu-static.tar.gz",
+            "rjq-v0.3.0-x86_64-unknown-linux-gnu-static.tar.gz",
+            "rjq-v0.3.0-x86_64-unknown-linux-gnu.tar.gz",
+            "rjq-v0.3.0-x86_64-unknown-linux-rattle.tar.gz",
+        ];
+        assert_eq!(pick(&rjq, Os::Linux, Arch::X86_64).unwrap(), rjq[3]);
+        let bare = ["tool-x86_64-linux-musl.tar.gz", "tool-x86_64-linux-rattle"];
+        assert_eq!(pick(&bare, Os::Linux, Arch::X86_64).unwrap(), bare[1]);
+        // Anywhere else it is only part of the app's name.
+        for name in ["rattle-mermaid-v0.7.1-x86_64-linux", "rattle-tool-linux-gnu-x86_64"] {
+            assert_ne!(classify(name).libc, Some(Libc::Rattle), "{name}");
         }
     }
 

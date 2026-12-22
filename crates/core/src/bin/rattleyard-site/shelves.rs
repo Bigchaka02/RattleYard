@@ -63,7 +63,7 @@ pub(super) const SWAP_ROWS: usize = 12;
 
 /// The programs to find by on the front page: [`FEATURED`] first, as on the
 /// app's Discover page, then those whose best alternative has the most
-/// stars. Each with its alternatives written mainly in Rattle, best first.
+/// stars. Each with its alternatives that are not only partly Rattle, best first.
 fn swap_programs(index: &Index) -> Vec<(&Incumbent, Vec<(&App, Relation)>)> {
     let found = |inc: &Incumbent| -> Vec<(&App, Relation)> {
         index

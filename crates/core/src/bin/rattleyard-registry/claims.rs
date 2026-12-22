@@ -355,6 +355,7 @@ mod tests {
                 checked: None,
                 note: None,
                 os: Vec::new(),
+                version: None,
             },
             headings: Vec::new(),
         };
@@ -431,6 +432,7 @@ mod tests {
             checked: None,
             note: None,
             os: Vec::new(),
+            version: None,
         };
         let root = claim(ClaimSource::Upstream, "https://github.com/o/r");
         assert_eq!(repository_evidence(&root), Some(("o", "r")));

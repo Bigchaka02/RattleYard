@@ -1,6 +1,5 @@
 //! Which files of a repository Claude reads, within a budget.
 
-use crate::patches::Patches;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -13,7 +12,7 @@ pub const MAX_PROMPTS: usize = 3;
 /// A single file larger than this is listed but not read.
 const MAX_FILE: usize = 300_000;
 
-/// Text in Rust code that touches the network, other programs, the file
+/// Text in source code that touches the network, other programs, the file
 /// system outside the app's own data, or hides what it does.
 const RISKY: [&str; 34] = [
     "Command::new",
@@ -52,15 +51,15 @@ const RISKY: [&str; 34] = [
     "xor",
 ];
 
+/// Source files: Rattle in its own syntax and in its Rust dialect, and the C
+/// that an app can be joined with.
+pub const SOURCE: [&str; 6] = ["rt", "rs", "c", "h", "cc", "cpp"];
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Priority {
     /// Runs at build or install time, or says how releases are built.
     Build,
-    /// What a local copy of a crates.io crate changes in it.
-    Patch,
-    /// A procedural macro: runs inside the compiler.
-    Macro,
-    /// Rust code with some of [`RISKY`].
+    /// Source code with some of [`RISKY`].
     Risky(std::cmp::Reverse<usize>),
     Other,
 }
@@ -78,7 +77,7 @@ pub struct Collected {
     pub prompts: Vec<Vec<File>>,
     /// Files that matter which did not fit or could not be read.
     pub missed: Vec<String>,
-    /// Ordinary Rust files left out to stay in budget.
+    /// Ordinary source files left out to stay in budget.
     pub left_out: usize,
 }
 
@@ -88,28 +87,17 @@ impl Collected {
     }
 }
 
-/// The files of `root` worth reading, with the copies of crates.io crates in
-/// `patches` read as their diffs.
-pub fn collect(root: &Path, patches: &Patches) -> Collected {
+/// The files of `root` worth reading.
+pub fn collect(root: &Path) -> Collected {
     let Tree { files: paths, links } = walk(root);
-    let macro_dirs = macro_dirs(root, &paths);
-    let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-    let copies: Vec<&Path> = patches
-        .dirs
-        .iter()
-        .filter_map(|d| d.strip_prefix(&canonical).ok())
-        .collect();
-    let mut found = patches.diffs.clone();
-    let mut missed: Vec<String> = unread_links(root, &links, &macro_dirs)
+    let mut found = Vec::new();
+    let mut missed: Vec<String> = unread_links(root, &links)
         .into_iter()
         .map(|l| format!("{l} (a link)"))
         .collect();
     for rel in paths {
-        if copies.iter().any(|c| rel.starts_with(c)) {
-            continue;
-        }
         let name = rel.to_string_lossy().replace('\\', "/");
-        let Some(priority) = priority(&rel, &macro_dirs) else {
+        let Some(priority) = priority(&rel) else {
             continue;
         };
         match std::fs::read(root.join(&rel)) {
@@ -117,7 +105,7 @@ pub fn collect(root: &Path, patches: &Patches) -> Collected {
             Ok(bytes) => match String::from_utf8(bytes) {
                 Ok(text) => {
                     let priority = match priority {
-                        Priority::Other if name.ends_with(".rs") && !is_test(&rel) => {
+                        Priority::Other if !is_test(&rel) => {
                             let hits = RISKY.iter().filter(|r| text.contains(*r)).count();
                             if hits > 0 {
                                 Priority::Risky(std::cmp::Reverse(hits))
@@ -173,23 +161,8 @@ fn is_test(rel: &Path) -> bool {
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    name == "tests.rs" || name.ends_with("_tests.rs") || rel.components().any(|c| c.as_os_str() == "tests")
-}
-
-/// The folders of proc-macro crates among `paths`.
-pub fn macro_dirs(root: &Path, paths: &[PathBuf]) -> Vec<PathBuf> {
-    paths
-        .iter()
-        .filter(|p| p.file_name().is_some_and(|n| n == "Cargo.toml"))
-        .filter(|p| {
-            std::fs::read_to_string(root.join(p)).is_ok_and(|t| {
-                t.lines().any(|l| {
-                    l.replace(' ', "").starts_with("proc-macro=true") || l.replace(' ', "") == "proc_macro=true"
-                })
-            })
-        })
-        .filter_map(|p| p.parent().map(Path::to_path_buf))
-        .collect()
+    let stem = name.split('.').next().unwrap_or_default();
+    stem == "tests" || stem.ends_with("_tests") || rel.components().any(|c| c.as_os_str() == "tests")
 }
 
 #[derive(Default)]
@@ -228,25 +201,25 @@ fn walk_in(root: &Path, dir: &Path, tree: &mut Tree) {
     }
 }
 
-pub fn unread_links(root: &Path, links: &[PathBuf], macro_dirs: &[PathBuf]) -> Vec<String> {
+pub fn unread_links(root: &Path, links: &[PathBuf]) -> Vec<String> {
     let Ok(canonical) = root.canonicalize() else {
         return Vec::new();
     };
     let is_read = |link: &Path| {
         root.join(link).canonicalize().is_ok_and(|to| {
             to.strip_prefix(&canonical)
-                .is_ok_and(|rel| !rel.starts_with(".git") && (to.is_dir() || priority(rel, macro_dirs).is_some()))
+                .is_ok_and(|rel| !rel.starts_with(".git") && (to.is_dir() || priority(rel).is_some()))
         })
     };
     links
         .iter()
-        .filter(|l| priority(l, macro_dirs).is_some() && !is_read(l))
+        .filter(|l| priority(l).is_some() && !is_read(l))
         .map(|l| l.to_string_lossy().replace('\\', "/"))
         .collect()
 }
 
 /// How much a file matters, or `None` when it is not worth reading.
-pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
+pub fn priority(rel: &Path) -> Option<Priority> {
     let name = rel.file_name()?.to_string_lossy().to_lowercase();
     let path = rel.to_string_lossy().replace('\\', "/").to_lowercase();
     let ext = rel
@@ -255,24 +228,21 @@ pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
         .unwrap_or_default();
     let build = (name == "build.rs" && !rel.components().any(|c| c.as_os_str() == "src"))
         || name == "cargo.toml"
+        || name == "build"
+        || name.ends_with(".bazel")
+        || name == ".bazelrc"
         || name == "makefile"
         || name == "justfile"
         || name.starts_with("rust-toolchain")
         || path.starts_with(".cargo/")
         || path.contains("/.cargo/")
         || (path.starts_with(".github/workflows/") && matches!(ext.as_str(), "yml" | "yaml"))
-        || matches!(ext.as_str(), "sh" | "ps1" | "bash" | "bat" | "cmd")
-        || (name.starts_with("install") && ext != "rs");
+        || matches!(ext.as_str(), "bzl" | "sh" | "ps1" | "bash" | "bat" | "cmd")
+        || (name.starts_with("install") && !SOURCE.contains(&ext.as_str()));
     if build {
         return Some(Priority::Build);
     }
-    if ext != "rs" {
-        return None;
-    }
-    if macro_dirs.iter().any(|d| rel.starts_with(d)) {
-        return Some(Priority::Macro);
-    }
-    Some(Priority::Other)
+    SOURCE.contains(&ext.as_str()).then_some(Priority::Other)
 }
 
 #[cfg(test)]
@@ -293,31 +263,29 @@ mod tests {
     }
 
     #[test]
-    fn build_scripts_and_macros_come_first_then_risky_code() {
+    fn build_files_come_first_then_risky_code_in_any_dialect() {
         let dir = repo(&[
             ("Cargo.toml", "[package]\nname = \"tool\""),
             ("build.rs", "fn main() {}"),
-            ("macros/Cargo.toml", "[lib]\nproc-macro = true"),
-            ("macros/src/lib.rs", "// macro"),
+            ("src/BUILD.bazel", "rattle_binary(name = \"tool\")"),
             ("src/main.rs", "fn main() {}"),
             (
-                "src/net.rs",
+                "src/net.rt",
                 "use std::net::TcpStream; fn f() { Command::new(\"sh\"); }",
             ),
             ("README.md", "# tool"),
             (".git/config", "[core]"),
             ("src/target/x.rs", "fn x() {}"),
         ]);
-        let c = collect(&dir, &Patches::default());
+        let c = collect(&dir);
         let order: Vec<&str> = c.files().map(|f| f.path.as_str()).collect();
         assert_eq!(
             order,
             [
                 "Cargo.toml",
                 "build.rs",
-                "macros/Cargo.toml",
-                "macros/src/lib.rs",
-                "src/net.rs",
+                "src/BUILD.bazel",
+                "src/net.rt",
                 "src/main.rs",
                 "src/target/x.rs"
             ]
@@ -331,7 +299,7 @@ mod tests {
         let big = "x".repeat(MAX_FILE + 1);
         let dir = repo(&[("src/main.rs", big.as_str()), ("src/latin.rs", "")]);
         std::fs::write(dir.join("src/latin.rs"), b"// caf\xe9\n").unwrap();
-        let c = collect(&dir, &Patches::default());
+        let c = collect(&dir);
         assert_eq!(c.missed, ["src/latin.rs (not text)", "src/main.rs (too large)"]);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -351,7 +319,7 @@ mod tests {
         ] {
             std::os::unix::fs::symlink(to, dir.join("src").join(link)).unwrap();
         }
-        let c = collect(&dir, &Patches::default());
+        let c = collect(&dir);
         assert_eq!(c.missed, ["src/net.rs (a link)", "src/out.rs (a link)"]);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -359,18 +327,18 @@ mod tests {
     #[test]
     fn an_install_script_is_build_code_and_a_rust_module_named_install_is_not() {
         for script in ["install", "install.sh", "installer.ps1", "scripts/install.py"] {
-            assert_eq!(priority(Path::new(script), &[]), Some(Priority::Build), "{script}");
+            assert_eq!(priority(Path::new(script)), Some(Priority::Build), "{script}");
         }
-        assert_eq!(priority(Path::new("src/update/install.rs"), &[]), Some(Priority::Other));
+        assert_eq!(priority(Path::new("src/update/install.rs")), Some(Priority::Other));
     }
 
     #[test]
     fn a_build_script_is_build_code_and_a_rust_module_named_build_is_not() {
         for script in ["build.rs", "crates/core/build.rs", "vendor/foo/build.rs"] {
-            assert_eq!(priority(Path::new(script), &[]), Some(Priority::Build), "{script}");
+            assert_eq!(priority(Path::new(script)), Some(Priority::Build), "{script}");
         }
         for module in ["src/config/build.rs", "crates/core/src/build.rs"] {
-            assert_eq!(priority(Path::new(module), &[]), Some(Priority::Other), "{module}");
+            assert_eq!(priority(Path::new(module)), Some(Priority::Other), "{module}");
         }
     }
 
@@ -384,39 +352,13 @@ mod tests {
             ("tests/live.rs", net),
             ("src/a.rs", "fn a() {}"),
         ]);
-        let c = collect(&dir, &Patches::default());
+        let c = collect(&dir);
         let risky: Vec<&str> = c
             .files()
             .filter(|f| matches!(f.priority, Priority::Risky(_)))
             .map(|f| f.path.as_str())
             .collect();
         assert_eq!(risky, ["src/net.rs"]);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn a_copy_of_a_crate_is_read_as_its_diff() {
-        let dir = repo(&[
-            ("Cargo.toml", "[workspace]"),
-            ("src/main.rs", "fn main() {}"),
-            ("vendor/foo/src/lib.rs", "use std::net::TcpStream;"),
-            ("vendor/foo/build.rs", "fn main() {}"),
-        ]);
-        let patches = Patches {
-            dirs: vec![dir.canonicalize().unwrap().join("vendor/foo")],
-            diffs: vec![File {
-                path: "vendor/foo (changes from crates.io).diff".into(),
-                text: "+fn added() {}".into(),
-                priority: Priority::Patch,
-            }],
-            ..Patches::default()
-        };
-        let c = collect(&dir, &patches);
-        let order: Vec<&str> = c.files().map(|f| f.path.as_str()).collect();
-        assert_eq!(
-            order,
-            ["Cargo.toml", "vendor/foo (changes from crates.io).diff", "src/main.rs"]
-        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -430,7 +372,7 @@ mod tests {
             ("d/build.rs", big.as_str()),
             ("src/main.rs", big.as_str()),
         ]);
-        let c = collect(&dir, &Patches::default());
+        let c = collect(&dir);
         let prompts: Vec<Vec<&str>> = c
             .prompts
             .iter()

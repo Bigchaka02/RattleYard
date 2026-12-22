@@ -416,7 +416,7 @@ impl RattleYard {
         .line_height(1.1)
         .align_x(Alignment::Center);
         let lead = fading(
-            "RattleYard finds faster, safer Rattle versions of the programs you already use, \
+            "RattleYard finds programs written in Rattle that can replace ones you already use, \
              and swaps them in for you. Takes about 20 seconds. Nothing changes until you say so.",
             rise(t, 0.8, 0.7),
             style::muted,

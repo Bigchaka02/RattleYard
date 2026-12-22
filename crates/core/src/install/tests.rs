@@ -192,10 +192,6 @@ fn plans_from_index_without_network() {
     };
     let mac = Host::with_managers(mac_arm, vec![]);
     assert!(plan(&a, &mac, &Config::default(), &[]).is_err());
-    // With Cargo available and a crate in the registry, building from source is
-    // the fallback. The name in Cargo.toml alone is not enough: that crate can
-    // be someone else's.
-    a.meta.crate_name = Some("tool".into());
     let mac_cargo = Host::with_managers(mac_arm, vec![Manager::Cargo, Manager::CargoBinstall]);
     assert!(plan(&a, &mac_cargo, &Config::default(), &[]).is_err());
     let with_cargo = Config {
@@ -335,7 +331,7 @@ fn libraries_are_not_installed() {
         plan(&a, &host, &Config::default(), &[])
             .unwrap_err()
             .0
-            .contains("cargo add")
+            .contains("not an application")
     );
 }
 
@@ -702,6 +698,60 @@ fn crates_are_not_offered_for_other_systems() {
 }
 
 #[test]
+fn a_rattle_program_is_refused_on_a_processor_it_would_crash_on() {
+    use crate::rattle::{Download, Kind};
+    let mut old = host(Os::Linux, &[Manager::Apt]);
+    old.runs_rattle = false;
+    let mut a = packaged(&[]);
+    assert!(
+        plan(&a, &old, &Config::default(), &[]).is_ok(),
+        "not known to be Rattle's"
+    );
+    for kind in [Kind::Native, Kind::Mixed] {
+        a.meta.rattle = Some(Download::example(kind));
+        let e = plan(&a, &old, &Config::default(), &[]).unwrap_err().0;
+        assert!(
+            e.contains("AVX2") && e.contains("Haswell") && e.contains("Ryzen"),
+            "{e}"
+        );
+        assert!(plan(&a, &host(Os::Linux, &[]), &Config::default(), &[]).is_ok());
+    }
+}
+
+#[test]
+fn a_plan_says_what_is_known_of_the_proofs_of_its_own_file() {
+    use crate::features::{Claim, Source, State};
+    use crate::rattle::{Download, Kind};
+    let mut a = packaged(&[]);
+    a.meta.rattle = Some(Download::example(Kind::Native));
+    a.meta.features = vec![Claim {
+        feature: crate::proof::FEATURE.into(),
+        state: State::Yes,
+        source: Source::Extracted,
+        evidence: "https://github.com/a/tool".into(),
+        quote: Some("proved".into()),
+        checked: None,
+        note: None,
+        os: Vec::new(),
+        version: a.meta.latest_version.clone(),
+    }];
+    let linux = host(Os::Linux, &[]);
+    let notes = |a: &App, h: &Host| plan(a, h, &Config::default(), &[]).unwrap().notes;
+    assert!(notes(&a, &linux).is_empty(), "nothing to warn of");
+    a.meta.features[0].state = State::No;
+    assert!(notes(&a, &linux)[0].starts_with("No proofs: The project says"));
+    // The same app on a Mac is another compiler's build.
+    a.meta.assets.push(Asset {
+        name: "tool-x86_64-apple-darwin.tar.gz".into(),
+        url: "https://github.com/a/tool/releases/download/v2.0.0/tool-x86_64-apple-darwin.tar.gz".into(),
+        size: 10,
+        digest: None,
+    });
+    let mac = notes(&a, &host(Os::Macos, &[]));
+    assert!(mac[0].starts_with("Rattle compiles only for Linux x86-64"), "{mac:?}");
+}
+
+#[test]
 fn updates_stay_with_what_installed_the_app() {
     let a = packaged(&[]);
     let h = host(Os::Linux, &[Manager::Apt, Manager::Cargo]);
@@ -709,7 +759,8 @@ fn updates_stay_with_what_installed_the_app() {
     let direct = receipt(Method::Managed { format: Format::TarGz });
     let p = plan_for(&a, &h, &with(Manager::Apt), Some(&direct), &[]).unwrap();
     assert_eq!(via(&p), None);
-    assert!(p.notes.is_empty() && unattended(&p));
+    assert!(p.notes[0].starts_with("Proofs unknown: ") && p.notes.len() == 1);
+    assert!(unattended(&p));
     // From a manager, then the user went back to direct downloads. The name
     // in the receipt counts, also when the registry has changed since.
     let apt = receipt(Method::Package {
@@ -942,19 +993,24 @@ fn a_failed_test_here_is_a_note_and_nothing_more() {
         tested_at: "2026-12-18T10:00:00Z".into(),
         detail: Some("tool did not start: exit code 127".into()),
     };
+    let proofs = |p: &Plan| p.notes.len() == 1 && p.notes[0].starts_with("Proofs unknown: ");
     a.meta.tested = vec![test(h.platform, Outcome::Starts)];
-    assert!(plan(&a, &h, &Config::default(), &[]).unwrap().notes.is_empty());
+    assert!(proofs(&plan(&a, &h, &Config::default(), &[]).unwrap()));
 
     let elsewhere = Platform {
         os: Os::Linux,
         arch: Arch::Aarch64,
     };
     a.meta.tested = vec![test(elsewhere, Outcome::Fails)];
-    assert!(plan(&a, &h, &Config::default(), &[]).unwrap().notes.is_empty());
+    assert!(proofs(&plan(&a, &h, &Config::default(), &[]).unwrap()));
 
     a.meta.tested = vec![test(h.platform, Outcome::Fails)];
     let p = plan(&a, &h, &Config::default(), &[]).unwrap();
-    assert_eq!(p.notes.len(), 1);
-    assert!(p.notes[0].starts_with("Did not install or start in RattleYard's install check on Linux x86-64"));
+    assert_eq!(p.notes.len(), 2);
+    assert!(
+        p.notes
+            .iter()
+            .any(|n| n.starts_with("Did not install or start in RattleYard's install check on Linux x86-64"))
+    );
     assert!(unattended(&p), "auto-update still applies");
 }

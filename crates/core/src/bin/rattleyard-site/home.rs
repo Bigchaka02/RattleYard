@@ -72,7 +72,8 @@ fn search_data(index: &Index) -> String {
                     "platforms": a.meta.platforms,
                     "unofficial": a.meta.unofficial,
                     "keywords": a.meta.keywords,
-                    "partial_rattle": a.meta.partial_rattle,
+                    "rattle": a.meta.rattle,
+                    "latest_version": a.meta.latest_version,
                     "new_project": a.meta.new_project,
                 },
             });
@@ -118,6 +119,9 @@ fn search_claim(c: &Claim) -> Value {
     let mut claim = json!({ "feature": c.feature, "state": c.state, "source": c.source, "evidence": "" });
     if !c.os.is_empty() {
         claim["os"] = json!(c.os);
+    }
+    if let Some(v) = &c.version {
+        claim["version"] = json!(v);
     }
     claim
 }

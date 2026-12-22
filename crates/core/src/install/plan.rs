@@ -1,4 +1,6 @@
 use super::*;
+use crate::platform::Arch;
+use crate::proof;
 use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Clone)]
@@ -10,6 +12,9 @@ pub struct Host {
     /// milliseconds, and most commands only need the platform. Clones share
     /// the answer.
     managers: Arc<OnceLock<Vec<Manager>>>,
+    /// The processor has what every Rattle program needs
+    /// ([`crate::platform::runs_rattle`]).
+    pub runs_rattle: bool,
 }
 
 impl Host {
@@ -22,6 +27,7 @@ impl Host {
             dpkg,
             rpm: linux && !dpkg && which("rpm").is_some(),
             managers: Arc::default(),
+            runs_rattle: crate::platform::runs_rattle(),
         })
     }
 
@@ -32,6 +38,7 @@ impl Host {
             dpkg: false,
             rpm: false,
             managers: Arc::new(OnceLock::from(managers)),
+            runs_rattle: true,
         }
     }
 
@@ -283,14 +290,6 @@ pub(super) fn finish(
             format.label()
         ));
     }
-    if let Action::Package {
-        manager: Manager::Cargo,
-        job: PackageJob::Install,
-        ..
-    } = &action
-    {
-        notes.push("Cargo compiles it from source on this computer. This can take several minutes.".into());
-    }
     Plan {
         id: app.manifest.id.clone(),
         name: app.manifest.name.clone(),
@@ -395,8 +394,38 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
     {
         p.notes.push(test.note());
     }
-    let p = adopt_if_present(p, &|m, pkg| m.has_installed(pkg));
+    let mut p = adopt_if_present(p, &|m, pkg| m.has_installed(pkg));
+    p.notes.extend(proof_note(app, host, &p));
     refuse_pulled(app, p, blocked)
+}
+
+/// What the proofs say about the file this plan installs, unless all of them
+/// were checked. The app's own status is about its Linux x86-64 download, so
+/// any other file gets none of it.
+fn proof_note(app: &App, host: &Host, p: &Plan) -> Option<String> {
+    match &p.action {
+        Action::Download { .. } if !runs_rattles_target(host) => app.rattle().map(|_| {
+            format!(
+                "Rattle compiles only for Linux x86-64, so another compiler built this file for {}. Whatever Rattle proves \
+                 about the app does not cover it.",
+                host.platform
+            )
+        }),
+        Action::Download { .. } => {
+            let proof = proof::of(app);
+            (proof.status != proof::Status::Checked).then(|| proof.line())
+        }
+        Action::Package { manager, .. } => app.rattle().map(|_| {
+            format!(
+                "Proofs unknown: RattleYard has not looked at how the package in {} was built.",
+                manager.label()
+            )
+        }),
+    }
+}
+
+fn runs_rattles_target(host: &Host) -> bool {
+    host.platform.os == Os::Linux && host.platform.arch == Arch::X86_64
 }
 
 /// Installing what the manager already has would fail, or upgrade something
@@ -478,11 +507,24 @@ pub fn plan_for(
     Ok(p)
 }
 
-pub(super) fn plan_with(app: &App, host: &Host, config: &Config, offers: Offers) -> Result<Plan> {
-    if app.manifest.kind != Kind::Application {
-        let crate_name = app.meta.crate_name.as_deref().unwrap_or(app.id());
+/// A Rattle program on a processor without x86-64-v3 dies with "Illegal
+/// instruction", at the start or in the middle of its work.
+fn refuse_old_processor(app: &App, host: &Host) -> Result<()> {
+    if runs_rattles_target(host) && !host.runs_rattle && app.rattle().is_some() {
         bail!(
-            "{} is a {}, not an application. Add it to a Rust project with `cargo add {crate_name}`.",
+            "{} cannot run on this computer: every Rattle program needs a processor with AVX2 and the rest of x86-64-v3, \
+             which Intel has had since Haswell (2013) and AMD since Excavator (2015) and in every Ryzen.",
+            app.manifest.name
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn plan_with(app: &App, host: &Host, config: &Config, offers: Offers) -> Result<Plan> {
+    refuse_old_processor(app, host)?;
+    if app.manifest.kind != Kind::Application {
+        bail!(
+            "{} is a {}, not an application, so there is nothing to install.",
             app.manifest.name,
             app.manifest.kind.label().to_lowercase()
         );

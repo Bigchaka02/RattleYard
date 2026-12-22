@@ -5,6 +5,10 @@
 //! PATH is one folder with a stub in it, and the registry URL is plain HTTP,
 //! which RattleYard refuses before it connects, so the index in its cache is used.
 
+// Homebrew is the one package manager that a stub can play without administrator
+// rights, and RattleYard does not offer it on Windows.
+#![cfg(unix)]
+
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -18,19 +22,19 @@ const NOTE: &str = "The old names could not be moved";
 /// For each wait on `rattleyard mcp`; a busy CI machine needs a few seconds.
 const DEADLINE: Duration = Duration::from_secs(60);
 
-/// Logs its arguments beside itself, answers "what is installed" the way
-/// Cargo (`install --list`) and Homebrew (`list --versions`) do, and
+/// Logs its arguments beside itself, answers like Homebrew that nothing is
+/// there yet (`list --formula`) and which version is (`list --versions`), and
 /// succeeds. Only shell built-ins: nothing else is on PATH.
 #[cfg(windows)]
 const STUB: &str = "@echo off\r\n\
     >>\"%~dp0calls.txt\" echo %*\r\n\
-    if \"%~2\"==\"--list\" echo eza v99.0.0:\r\n\
+    if \"%~2\"==\"--formula\" exit /b 1\r\n\
     if \"%~1\"==\"list\" echo eza 99.0.0\r\n\
     exit /b 0\r\n";
 #[cfg(not(windows))]
 const STUB: &str = "#!/bin/sh\n\
     echo \"$*\" >> \"${0%/*}/calls.txt\"\n\
-    if [ \"$2\" = --list ]; then echo 'eza v99.0.0:'; fi\n\
+    if [ \"$2\" = --formula ]; then exit 1; fi\n\
     if [ \"$1\" = list ]; then echo 'eza 99.0.0'; fi\n\
     exit 0\n";
 
@@ -83,12 +87,12 @@ impl Home {
         }
     }
 
-    /// Has the stub for Cargo do `more` before it succeeds.
+    /// Has the stub for Homebrew do `more` before it succeeds.
     fn extend_stub(&self, more: &str) {
         let (file, end) = if cfg!(windows) {
-            ("stubs/cargo.cmd", "exit /b 0\r\n")
+            ("stubs/brew.cmd", "exit /b 0\r\n")
         } else {
-            ("stubs/cargo", "exit 0\n")
+            ("stubs/brew", "exit 0\n")
         };
         let rest = self.read(file);
         let rest = rest.strip_suffix(end).expect("the stub succeeds");
@@ -174,7 +178,6 @@ impl Home {
     /// The finished update is on record, with `ls` on the new program.
     fn assert_updated(&self) {
         let saved = self.read("receipts/eza.toml");
-        // Cargo's `v` is kept.
         assert!(saved.contains("99.0.0\"") && !saved.contains("0.1.0"), "{saved}");
         assert!(saved.contains("program = \"eza\""), "{saved}");
         assert!(!saved.contains("eza-old-name"), "{saved}");
@@ -212,7 +215,7 @@ fn path(p: &Path) -> String {
 
 #[test]
 fn settings_that_do_not_parse_are_a_warning_on_stderr() {
-    let home = Home::new("config-parse", "cargo");
+    let home = Home::new("config-parse", "brew");
     home.write("config.toml", "theme = [not toml");
 
     let out = home.run(&["list"]);
@@ -228,7 +231,7 @@ fn settings_that_do_not_parse_are_a_warning_on_stderr() {
 
 #[test]
 fn settings_that_do_not_open_are_a_warning_on_stderr() {
-    let home = Home::new("config-open", "cargo");
+    let home = Home::new("config-open", "brew");
     home.remove("config.toml");
     std::fs::create_dir(home.0.join("config.toml")).unwrap();
 
@@ -242,19 +245,14 @@ fn settings_that_do_not_open_are_a_warning_on_stderr() {
 
 /// The stub did the update, and the registry was never contacted.
 fn assert_stubbed_update(home: &Home, out: &Output) {
-    assert_eq!(
-        home.calls(),
-        ["install --locked eza", "install --list"],
-        "{}",
-        said(out)
-    );
+    assert_eq!(home.calls(), ["upgrade eza", "list --versions eza"], "{}", said(out));
     assert!(stderr(out).contains("refusing non-HTTPS URL"), "{}", said(out));
 }
 
 #[test]
 fn an_update_beside_an_unreadable_receipt_moves_the_old_names_without_a_warning() {
-    let home = Home::new("update-garbage", "cargo");
-    home.takeover("cargo");
+    let home = Home::new("update-garbage", "brew");
+    home.takeover("homebrew");
     home.write("receipts/other.toml", GARBAGE);
 
     let out = home.run(&["update", "eza", "--yes"]);
@@ -268,8 +266,8 @@ fn an_update_beside_an_unreadable_receipt_moves_the_old_names_without_a_warning(
 
 #[test]
 fn restore_explains_how_to_handle_an_extra_copy_without_overwriting_the_original() {
-    let home = Home::new("extra-copy", "cargo");
-    home.takeover("cargo");
+    let home = Home::new("extra-copy", "brew");
+    home.takeover("homebrew");
     let original = home.read("receipts/eza.toml");
     home.write("receipts/eza - Copy.toml", &original);
     let out = home.run(&["restore", "eza"]);
@@ -285,7 +283,7 @@ fn restore_explains_how_to_handle_an_extra_copy_without_overwriting_the_original
 
 #[test]
 fn plain_self_uninstall_leaves_damaged_receipts_alone() {
-    let home = Home::new("keep-damaged", "cargo");
+    let home = Home::new("keep-damaged", "brew");
     home.write("receipts/eza.toml", GARBAGE);
     let out = home.run(&["self", "uninstall"]);
     assert!(out.status.success(), "{}", said(&out));
@@ -295,8 +293,8 @@ fn plain_self_uninstall_leaves_damaged_receipts_alone() {
 
 #[test]
 fn bulk_uninstall_explains_how_to_recover_a_misfiled_receipt() {
-    let home = Home::new("misfiled", "cargo");
-    let original = receipt("ripgrep", "cargo");
+    let home = Home::new("misfiled", "brew");
+    let original = receipt("ripgrep", "homebrew");
     home.write("receipts/other.toml", &original);
     let out = home.run(&["self", "uninstall", "--apps"]);
     assert_eq!(out.status.code(), Some(1), "{}", said(&out));
@@ -314,8 +312,8 @@ fn bulk_uninstall_explains_how_to_recover_a_misfiled_receipt() {
 #[cfg(windows)]
 #[test]
 fn mixed_case_receipt_agrees_with_individual_lookup_on_windows() {
-    let home = Home::new("mixed-case", "cargo");
-    home.write("receipts/Ripgrep.TOML", &receipt("ripgrep", "cargo"));
+    let home = Home::new("mixed-case", "brew");
+    home.write("receipts/Ripgrep.TOML", &receipt("ripgrep", "homebrew"));
     let out = home.run(&["self", "uninstall", "--apps"]);
     assert!(out.status.success(), "{}", said(&out));
     assert_eq!(home.calls(), ["uninstall ripgrep"]);
@@ -329,9 +327,9 @@ fn an_uninstall_beside_an_unreadable_receipt_gives_back_names_its_receipt_does_n
     for (id, program) in [("eza", "eza"), ("bottom", "btm"), ("not-listed", "not-listed")] {
         for mode in ["redirect", "retire"] {
             for args in [&["uninstall", id, "--yes"][..], &["self", "uninstall", "--apps"]] {
-                let home = Home::new("uninstall-unknown", "cargo");
-                home.takeover_by(id, "cargo", mode, program);
-                home.write(&format!("receipts/{id}.toml"), &receipt(id, "cargo"));
+                let home = Home::new("uninstall-unknown", "brew");
+                home.takeover_by(id, "homebrew", mode, program);
+                home.write(&format!("receipts/{id}.toml"), &receipt(id, "homebrew"));
                 home.write("receipts/other.toml", GARBAGE);
 
                 let out = home.run(args);
@@ -342,7 +340,7 @@ fn an_uninstall_beside_an_unreadable_receipt_gives_back_names_its_receipt_does_n
                     assert!(stderr(&out).contains("other.toml"), "{case}");
                     assert!(home.calls().is_empty(), "{case}");
                     assert!(home.script_file().exists(), "{case}");
-                    assert_eq!(home.read(&format!("receipts/{id}.toml")), receipt(id, "cargo"));
+                    assert_eq!(home.read(&format!("receipts/{id}.toml")), receipt(id, "homebrew"));
                     continue;
                 }
                 assert_eq!(out.status.code(), Some(0), "{case}");
@@ -356,8 +354,8 @@ fn an_uninstall_beside_an_unreadable_receipt_gives_back_names_its_receipt_does_n
 
 #[test]
 fn an_update_with_good_receipts_moves_the_old_names_without_a_warning() {
-    let home = Home::new("update-good", "cargo");
-    home.takeover("cargo");
+    let home = Home::new("update-good", "brew");
+    home.takeover("homebrew");
 
     let out = home.run(&["update", "eza", "--yes"]);
 
@@ -373,8 +371,8 @@ fn an_update_with_good_receipts_moves_the_old_names_without_a_warning() {
 /// never gets as far as the note in that loop.
 #[test]
 fn an_unattended_update_leaves_a_package_managers_app_to_the_user() {
-    let home = Home::new("update-auto", "cargo");
-    home.takeover("cargo");
+    let home = Home::new("update-auto", "brew");
+    home.takeover("homebrew");
     let before = home.read("receipts/eza.toml");
     home.write("config.toml", &format!("{OFFLINE}auto_update = [\"eza\"]\n"));
     home.write("receipts/other.toml", GARBAGE);
@@ -392,11 +390,11 @@ fn an_unattended_update_leaves_a_package_managers_app_to_the_user() {
     assert_eq!(home.read("receipts/eza.toml"), before);
 }
 
-/// Two downloads that fail, around an app Cargo updates: everything is
+/// Two downloads that fail, around an app Homebrew updates: everything is
 /// described before anything runs, and each failure is its own app's.
 #[test]
 fn updates_are_described_first_and_then_run_in_order() {
-    let home = Home::new("update-order", "cargo");
+    let home = Home::new("update-order", "brew");
     let download = |id: &str| {
         let assets: Vec<Value> = ["x86_64", "aarch64"]
             .iter()
@@ -410,18 +408,18 @@ fn updates_are_described_first_and_then_run_in_order() {
             .collect();
         json!({
             "manifest": { "name": id, "id": id, "repository": format!("https://github.com/a/{id}") },
-            "meta": { "rattle_percent": 100, "latest_version": "v2.0.0", "assets": assets },
+            "meta": { "latest_version": "v2.0.0", "assets": assets },
         })
     };
-    let mut index: Value = serde_json::from_str(&registry_with_a_cargo_package()).unwrap();
+    let mut index: Value = serde_json::from_str(&registry_with_a_homebrew_package()).unwrap();
     let apps = index["apps"].as_array_mut().unwrap();
     apps.insert(0, download("bat"));
     apps.push(download("fd"));
     std::fs::create_dir_all(home.0.join("cache")).unwrap();
     home.write("cache/index.json", &index.to_string());
-    home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+    home.write("receipts/eza.toml", &receipt("eza", "homebrew"));
     for id in ["bat", "fd"] {
-        let managed = receipt(id, "cargo").split("[method]").next().unwrap().to_string();
+        let managed = receipt(id, "homebrew").split("[method]").next().unwrap().to_string();
         home.write(
             &format!("receipts/{id}.toml"),
             &format!("{managed}[method]\ntype = \"managed\"\nformat = \"targz\"\n"),
@@ -435,7 +433,7 @@ fn updates_are_described_first_and_then_run_in_order() {
 
     let case = said(&out);
     assert_eq!(out.status.code(), Some(1), "{case}");
-    assert_eq!(home.calls(), ["install --locked eza", "install --list"], "{case}");
+    assert_eq!(home.calls(), ["upgrade eza", "list --versions eza"], "{case}");
     let lines = stdout(&out);
     let titles: Vec<&str> = lines
         .lines()
@@ -448,22 +446,22 @@ fn updates_are_described_first_and_then_run_in_order() {
     assert!(errors.contains("error: 2 app(s) could not be updated"), "{case}");
 }
 
-/// Homebrew is not on PATH, so bat and fd cannot be updated. eza can, in
+/// Flatpak is not on PATH, so bat and fd cannot be updated. eza can, in
 /// between, unless nobody is there to approve it.
 #[test]
 fn an_update_that_fails_still_tries_every_app_and_ends_with_1() {
     for (args, calls, failed) in [
         (
             &["update", "--all", "--yes"][..],
-            &["install --locked eza", "install --list"][..],
+            &["upgrade eza", "list --versions eza"][..],
             2,
         ),
         (&["update", "--all"], &[], 3),
         (&["update", "--auto"], &[], 2),
         (&["update", "bat", "--yes"], &[], 1),
     ] {
-        let home = Home::new("update-fails", "cargo");
-        for (id, manager) in [("bat", "homebrew"), ("eza", "cargo"), ("fd", "homebrew")] {
+        let home = Home::new("update-fails", "brew");
+        for (id, manager) in [("bat", "flatpak"), ("eza", "homebrew"), ("fd", "flatpak")] {
             home.write(&format!("receipts/{id}.toml"), &receipt(id, manager));
         }
         home.write(
@@ -487,8 +485,8 @@ fn an_update_that_fails_still_tries_every_app_and_ends_with_1() {
 
 #[test]
 fn an_update_lists_a_package_managers_app_without_saying_it_is_not_checked() {
-    let home = Home::new("update-lists", "cargo");
-    home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+    let home = Home::new("update-lists", "brew");
+    home.write("receipts/eza.toml", &receipt("eza", "homebrew"));
 
     let out = home.run(&["update"]);
 
@@ -500,19 +498,19 @@ fn an_update_lists_a_package_managers_app_without_saying_it_is_not_checked() {
 #[test]
 fn an_update_the_package_manager_does_not_have_yet_says_so() {
     for (latest, expected) in [
-        ("v99.0.0", "eza is installed and up to date in Cargo."),
+        ("v99.0.0", "eza is installed and up to date in Homebrew."),
         (
             "v100.0.0",
-            "Cargo does not have 100.0.0 yet, so eza 99.0.0 is installed.",
+            "Homebrew does not have 100.0.0 yet, so eza 99.0.0 is installed.",
         ),
     ] {
-        let home = Home::new("update-behind", "cargo");
+        let home = Home::new("update-behind", "brew");
         std::fs::create_dir_all(home.0.join("cache")).unwrap();
         home.write(
             "cache/index.json",
-            &registry_with_a_cargo_package().replace("v99.0.0", latest),
+            &registry_with_a_homebrew_package().replace("v99.0.0", latest),
         );
-        home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+        home.write("receipts/eza.toml", &receipt("eza", "homebrew"));
 
         let out = home.run(&["update", "eza", "--yes"]);
 
@@ -529,7 +527,7 @@ fn an_update_the_package_manager_does_not_have_yet_says_so() {
 
 #[test]
 fn a_sync_that_fails_ends_with_1() {
-    let home = Home::new("sync-fails", "cargo");
+    let home = Home::new("sync-fails", "brew");
     let out = home.run(&["sync"]);
     assert_eq!(out.status.code(), Some(1), "{}", said(&out));
     assert!(stderr(&out).contains("refusing non-HTTPS URL"), "{}", said(&out));
@@ -538,12 +536,12 @@ fn a_sync_that_fails_ends_with_1() {
 #[test]
 fn a_closed_output_does_not_stop_an_update_of_everything() {
     for (closed, failing) in [("stdout", false), ("stdout", true), ("stderr", false), ("stderr", true)] {
-        let home = Home::new("update-closed", "cargo");
+        let home = Home::new("update-closed", "brew");
         for id in ["eza", "ripgrep"] {
-            home.write(&format!("receipts/{id}.toml"), &receipt(id, "cargo"));
+            home.write(&format!("receipts/{id}.toml"), &receipt(id, "homebrew"));
         }
         if failing {
-            home.write("receipts/bat.toml", &receipt("bat", "homebrew"));
+            home.write("receipts/bat.toml", &receipt("bat", "flatpak"));
         }
         let mut child = home
             .command(&["update", "--all", "--yes"])
@@ -568,10 +566,10 @@ fn a_closed_output_does_not_stop_an_update_of_everything() {
         assert_eq!(
             home.calls(),
             [
-                "install --locked eza",
-                "install --list",
-                "install --locked ripgrep",
-                "install --list"
+                "upgrade eza",
+                "list --versions eza",
+                "upgrade ripgrep",
+                "list --versions ripgrep"
             ],
             "{case}"
         );
@@ -588,12 +586,12 @@ fn a_closed_output_does_not_stop_an_install_or_uninstall() {
         (&["install", "eza", "--yes"][..], false),
         (&["uninstall", "eza", "--yes"], true),
     ] {
-        let home = Home::new("one-closed", "cargo");
-        home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
+        let home = Home::new("one-closed", "brew");
+        home.write("config.toml", &format!("{OFFLINE}install_with = \"homebrew\"\n"));
         std::fs::create_dir_all(home.0.join("cache")).unwrap();
-        home.write("cache/index.json", &registry_with_a_cargo_package());
+        home.write("cache/index.json", &registry_with_a_homebrew_package());
         if installed {
-            home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+            home.write("receipts/eza.toml", &receipt("eza", "homebrew"));
         }
         let mut child = home
             .command(args)
@@ -611,10 +609,10 @@ fn a_closed_output_does_not_stop_an_install_or_uninstall() {
 }
 
 /// A script would take 0 for done, and nothing was. A new install only asks
-/// Cargo what it has, to know whether to offer to manage it instead.
+/// Homebrew what it has, to know whether to offer to manage it instead.
 #[test]
 fn a_question_nobody_can_answer_ends_with_1() {
-    let asked: &[&str] = &["install --list"];
+    let asked: &[&str] = &["list --formula eza"];
     for (args, installed, calls) in [
         (&["install", "eza"][..], false, asked),
         (&["replace", "eza"], false, asked),
@@ -622,13 +620,13 @@ fn a_question_nobody_can_answer_ends_with_1() {
         (&["update", "eza"], true, &[]),
         (&["uninstall", "eza"], true, &[]),
     ] {
-        let home = Home::new("no-answer", "cargo");
-        home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
+        let home = Home::new("no-answer", "brew");
+        home.write("config.toml", &format!("{OFFLINE}install_with = \"homebrew\"\n"));
         std::fs::create_dir_all(home.0.join("cache")).unwrap();
-        home.write("cache/index.json", &registry_with_a_cargo_package());
+        home.write("cache/index.json", &registry_with_a_homebrew_package());
         home.add_stub("ls");
         if installed {
-            home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+            home.write("receipts/eza.toml", &receipt("eza", "homebrew"));
         }
 
         let out = home.run(args);
@@ -649,9 +647,9 @@ fn a_question_nobody_can_answer_ends_with_1() {
 #[test]
 fn an_uninstall_that_cannot_change_the_script_works_and_says_what_is_left() {
     for args in [&["uninstall", "ripgrep", "--yes"][..], &["self", "uninstall", "--apps"]] {
-        let home = Home::new("uninstall-blocked", "cargo");
-        home.takeover("cargo");
-        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+        let home = Home::new("uninstall-blocked", "brew");
+        home.takeover("homebrew");
+        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
         let script = home.script_file();
         std::fs::remove_file(&script).unwrap();
         std::fs::create_dir(&script).unwrap();
@@ -687,9 +685,9 @@ fn an_uninstall_that_cannot_change_the_script_works_and_says_what_is_left() {
 /// Here the script is free only once that one, ripgrep, is uninstalled.
 #[test]
 fn uninstalling_rattleyard_with_its_apps_clears_the_names_last() {
-    let home = Home::new("self-names-last", "cargo");
-    home.takeover("cargo");
-    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+    let home = Home::new("self-names-last", "brew");
+    home.takeover("homebrew");
+    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
     let script = home.script_file();
     std::fs::remove_file(&script).unwrap();
     std::fs::create_dir(&script).unwrap();
@@ -718,9 +716,9 @@ fn uninstalling_rattleyard_with_its_apps_clears_the_names_last() {
 #[test]
 fn a_closed_output_does_not_stop_the_uninstall_of_everything() {
     for damaged in [false, true] {
-        let home = Home::new("self-closed", "cargo");
-        home.takeover("cargo");
-        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+        let home = Home::new("self-closed", "brew");
+        home.takeover("homebrew");
+        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
         if damaged {
             home.damage_during_uninstall();
         }
@@ -754,8 +752,8 @@ fn a_closed_output_does_not_stop_the_uninstall_of_everything() {
 
 /// The first app has every kind of line to print, and one app stays.
 fn home_with_every_kind_of_line(tag: &str) -> Home {
-    let home = Home::new(tag, "cargo");
-    home.takeover("cargo");
+    let home = Home::new(tag, "brew");
+    home.takeover("homebrew");
     // Its own installer put it there, with a file that is not RattleYard's.
     let method = "[method]\ntype = \"assisted\"\nformat = \"pkg\"\n";
     let outside = if cfg!(windows) {
@@ -763,11 +761,11 @@ fn home_with_every_kind_of_line(tag: &str) -> Home {
     } else {
         "/nowhere/aaa"
     };
-    let aaa = receipt("aaa", "cargo");
+    let aaa = receipt("aaa", "homebrew");
     let aaa = aaa.split("[method]").next().unwrap();
     home.write("receipts/aaa.toml", &format!("{aaa}files = [\"{outside}\"]\n{method}"));
-    // Only Cargo is on PATH.
-    home.write("receipts/bat.toml", &receipt("bat", "homebrew"));
+    // Only Homebrew is on PATH.
+    home.write("receipts/bat.toml", &receipt("bat", "flatpak"));
     home
 }
 
@@ -813,9 +811,9 @@ fn a_closed_output_keeps_the_exit_code_of_an_uninstall_of_everything() {
 /// Ended (Ctrl+C, a closed terminal) while it uninstalls the second app.
 #[test]
 fn uninstalling_every_app_says_at_once_what_is_gone() {
-    let home = Home::new("self-midway", "cargo");
-    home.takeover("cargo");
-    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+    let home = Home::new("self-midway", "brew");
+    home.takeover("homebrew");
+    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
     // Waits with ripgrep until the test says go.
     home.extend_stub(if cfg!(windows) {
         ":w\r\nif \"%~2\"==\"ripgrep\" if not exist \"%~dp0go\" goto w\r\n"
@@ -847,11 +845,11 @@ fn uninstalling_every_app_says_at_once_what_is_gone() {
 /// The first app cannot be uninstalled, and nobody reads why.
 #[test]
 fn uninstalling_every_app_goes_on_when_its_errors_are_not_read() {
-    let home = Home::new("self-no-stderr", "cargo");
-    home.takeover("cargo");
-    // Only Cargo is on PATH.
-    home.write("receipts/bat.toml", &receipt("bat", "homebrew"));
-    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+    let home = Home::new("self-no-stderr", "brew");
+    home.takeover("homebrew");
+    // Only Homebrew is on PATH.
+    home.write("receipts/bat.toml", &receipt("bat", "flatpak"));
+    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
     let mut child = home
         .command(&["self", "uninstall", "--apps"])
         .stdin(Stdio::null())
@@ -873,14 +871,14 @@ fn uninstalling_every_app_goes_on_when_its_errors_are_not_read() {
 fn a_second_try_still_tells_of_a_damaged_receipt() {
     // Whether eza's receipt knows that `ls` opens it.
     for known in [true, false] {
-        let home = Home::new("self-again-damaged", "cargo");
-        home.takeover_by("eza", "cargo", "redirect", "eza");
+        let home = Home::new("self-again-damaged", "brew");
+        home.takeover_by("eza", "homebrew", "redirect", "eza");
         if !known {
-            home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+            home.write("receipts/eza.toml", &receipt("eza", "homebrew"));
         }
         // Also tried again, but it never had an old name.
-        home.write("receipts/fd.toml", &receipt("fd", "cargo"));
-        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+        home.write("receipts/fd.toml", &receipt("fd", "homebrew"));
+        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
         home.damage_during_uninstall();
         let other = if cfg!(windows) { "replace.sh" } else { "replace.ps1" };
         std::fs::create_dir(home.0.join(other)).unwrap();
@@ -909,9 +907,9 @@ fn a_second_try_still_tells_of_a_damaged_receipt() {
 /// Once eza is gone too, no script is needed and nothing is left to say.
 #[test]
 fn uninstalling_every_app_says_only_what_still_holds_at_the_end() {
-    let home = Home::new("self-outdated", "cargo");
-    home.takeover("cargo");
-    home.write("receipts/bat.toml", &receipt("bat", "cargo"));
+    let home = Home::new("self-outdated", "brew");
+    home.takeover("homebrew");
+    home.write("receipts/bat.toml", &receipt("bat", "homebrew"));
     let script = home.script_file();
     std::fs::remove_file(&script).unwrap();
     // Waits with bat until the test has blocked the script.
@@ -939,14 +937,14 @@ fn uninstalling_every_app_says_only_what_still_holds_at_the_end() {
     assert!(!said(&out).contains("could not"), "{}", said(&out));
 }
 
-/// eza stays, as Homebrew is not on PATH, and its script is missing and cannot
+/// eza stays, as Flatpak is not on PATH, and its script is missing and cannot
 /// be written. That holds for bat and fd alike, so it is said once.
 #[test]
 fn uninstalling_every_app_tells_of_one_file_once() {
-    let home = Home::new("self-one-file", "cargo");
-    home.takeover("homebrew");
+    let home = Home::new("self-one-file", "brew");
+    home.takeover("flatpak");
     for id in ["bat", "fd"] {
-        home.write(&format!("receipts/{id}.toml"), &receipt(id, "cargo"));
+        home.write(&format!("receipts/{id}.toml"), &receipt(id, "homebrew"));
     }
     std::fs::remove_file(home.script_file()).unwrap();
     // Waits with bat until the test has blocked the script.
@@ -977,15 +975,15 @@ fn uninstalling_every_app_tells_of_one_file_once() {
 #[test]
 fn uninstalling_every_app_tells_of_each_apps_own_names() {
     for freed in [true, false] {
-        let home = Home::new("self-own-names", "cargo");
+        let home = Home::new("self-own-names", "brew");
         let named = |id: &str, command: &str| {
-            let receipt = receipt(id, "cargo");
+            let receipt = receipt(id, "homebrew");
             format!("{receipt}\n[[replaces]]\ncommand = \"{command}\"\nmode = \"redirect\"\nprogram = \"{id}\"\n")
         };
         home.write("receipts/fd.toml", &named("fd", "find"));
-        home.takeover_by("eza", "cargo", "redirect", "eza");
-        home.write("receipts/bat.toml", &receipt("bat", "cargo"));
-        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+        home.takeover_by("eza", "homebrew", "redirect", "eza");
+        home.write("receipts/bat.toml", &receipt("bat", "homebrew"));
+        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
         home.damage_during_uninstall();
         // Waits with bat until the test has blocked the script.
         home.extend_stub(if cfg!(windows) {
@@ -1034,9 +1032,9 @@ fn uninstalling_every_app_tells_of_each_apps_own_names() {
 #[test]
 fn uninstalling_every_app_ends_with_the_profiles_also_with_a_closed_output() {
     for (freed, closed) in [(false, false), (false, true), (true, true)] {
-        let home = Home::new("self-bashrc", "cargo");
-        home.takeover("cargo");
-        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+        let home = Home::new("self-bashrc", "brew");
+        home.takeover("homebrew");
+        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
         home.damage_during_uninstall();
         let dirs = if cfg!(target_os = "macos") {
             &["Library/Application Support"][..]
@@ -1097,10 +1095,10 @@ fn uninstalling_every_app_ends_with_the_profiles_also_with_a_closed_output() {
 #[test]
 fn uninstalling_every_app_says_the_same_only_once() {
     use std::os::windows::fs::OpenOptionsExt;
-    let home = Home::new("self-once", "cargo");
-    home.takeover("cargo");
+    let home = Home::new("self-once", "brew");
+    home.takeover("homebrew");
     for id in ["bat", "fd", "ripgrep"] {
-        home.write(&format!("receipts/{id}.toml"), &receipt(id, "cargo"));
+        home.write(&format!("receipts/{id}.toml"), &receipt(id, "homebrew"));
     }
     // Others may read it, not change it.
     let mut open = std::fs::OpenOptions::new();
@@ -1120,9 +1118,9 @@ fn uninstalling_every_app_says_the_same_only_once() {
 /// A script that still opens eza for `ls`, after eza's receipt went away.
 /// Another app is installed, which has taken over nothing.
 fn home_with_a_leftover_script(tag: &str) -> Home {
-    let home = Home::new(tag, "cargo");
-    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
-    home.takeover("cargo");
+    let home = Home::new(tag, "brew");
+    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
+    home.takeover("homebrew");
     home.remove("receipts/eza.toml");
     home
 }
@@ -1130,8 +1128,8 @@ fn home_with_a_leftover_script(tag: &str) -> Home {
 #[test]
 fn any_read_command_clears_a_leftover_script_silently() {
     // The same home, but never with a script to clear.
-    let clean = Home::new("cleanup-control", "cargo");
-    clean.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+    let clean = Home::new("cleanup-control", "brew");
+    clean.write("receipts/ripgrep.toml", &receipt("ripgrep", "homebrew"));
     for args in [
         &["list"][..],
         &["list", "--json"],
@@ -1165,9 +1163,8 @@ fn a_leftover_script_stays_while_a_receipt_does_not_read() {
 }
 
 /// A newer registry than the bundled one, where eza replaces `ls` and has a
-/// Cargo package and no download. Not called `eza`: the stub says that one is
-/// installed already.
-fn registry_with_a_cargo_package() -> String {
+/// Homebrew package and no download.
+fn registry_with_a_homebrew_package() -> String {
     json!({
         "schema": 1,
         "generated_at": "2099-01-01T00:00:00Z",
@@ -1178,9 +1175,9 @@ fn registry_with_a_cargo_package() -> String {
                 "repository": "https://github.com/eza-community/eza",
                 "category": "terminal",
                 "alternatives_to": ["ls"],
-                "packages": { "cargo": "eza-crate" },
+                "packages": { "homebrew": "eza" },
             },
-            "meta": { "description": "A modern alternative to ls", "rattle_percent": 91, "latest_version": "v99.0.0" },
+            "meta": { "description": "A modern alternative to ls", "latest_version": "v99.0.0" },
         }],
         "incumbents": [{ "id": "ls", "name": "ls", "commands": ["ls"] }],
     })
@@ -1191,10 +1188,10 @@ fn registry_with_a_cargo_package() -> String {
 /// damaged. Also returns whether it was installed, and what to print if a
 /// check fails.
 fn replace_eza(damaged: &[&str]) -> (Home, Output, bool, String) {
-    let home = Home::new("replace-install", "cargo");
-    home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
+    let home = Home::new("replace-install", "brew");
+    home.write("config.toml", &format!("{OFFLINE}install_with = \"homebrew\"\n"));
     std::fs::create_dir_all(home.0.join("cache")).unwrap();
-    home.write("cache/index.json", &registry_with_a_cargo_package());
+    home.write("cache/index.json", &registry_with_a_homebrew_package());
     home.add_stub("ls");
     for file in damaged {
         home.write(&format!("receipts/{file}"), GARBAGE);
@@ -1203,7 +1200,7 @@ fn replace_eza(damaged: &[&str]) -> (Home, Output, bool, String) {
     let out = home.run(&["replace", "eza", "--yes"]);
 
     let calls = home.calls();
-    let installed = calls.iter().any(|c| c.starts_with("install --locked"));
+    let installed = calls.iter().any(|c| c.starts_with("install "));
     let case = format!("damaged: {damaged:?}\n{}\ncalls: {calls:?}", said(&out));
     (home, out, installed, case)
 }
@@ -1262,14 +1259,14 @@ fn restore_beside_an_unreadable_receipt_says_the_way_out_and_it_works() {
     let takes = |id: &str, name: &str, mode: &str| {
         format!(
             "{}\n[[replaces]]\ncommand = \"{name}\"\nmode = \"{mode}\"\nprogram = \"{id}-program\"\n",
-            receipt(id, "cargo")
+            receipt(id, "homebrew")
         )
     };
     for mode in ["redirect", "retire"] {
-        let home = Home::new("restore-way-out", "cargo");
+        let home = Home::new("restore-way-out", "brew");
         home.write("receipts/other.toml", &takes("other", "cat", mode));
         home.write("receipts/ripgrep.toml", &takes("ripgrep", "grep", "redirect"));
-        home.takeover("cargo");
+        home.takeover("homebrew");
         let before = home.script();
         assert!(before.contains("other-program"), "{before}");
         home.write("receipts/other.toml", GARBAGE);
@@ -1428,11 +1425,11 @@ fn mcp_clears_a_leftover_script_on_start() {
     assert!(!home.script_file().exists(), "{}", home.script());
 }
 
-/// Why the two tests below use Homebrew: no agent may update with Cargo.
+/// Flatpak may ask questions, so no agent may update with it.
 #[test]
-fn mcp_does_not_update_a_cargo_app() {
-    let home = Home::new("mcp-cargo", "cargo");
-    home.takeover("cargo");
+fn mcp_does_not_update_a_flatpak_app() {
+    let home = Home::new("mcp-flatpak", "flatpak");
+    home.takeover("flatpak");
     let before = home.read("receipts/eza.toml");
 
     let result = mcp_update(&home);
@@ -1444,9 +1441,6 @@ fn mcp_does_not_update_a_cargo_app() {
     assert_eq!(home.read("receipts/eza.toml"), before);
 }
 
-// Not on Windows: Homebrew is the only package manager an agent may use and
-// RattleYard does not offer it there, and a direct download needs the network.
-#[cfg(unix)]
 #[test]
 fn mcp_update_beside_an_unreadable_receipt_moves_the_old_names_without_a_note() {
     let home = Home::new("mcp-garbage", "brew");
@@ -1465,7 +1459,6 @@ fn mcp_update_beside_an_unreadable_receipt_moves_the_old_names_without_a_note() 
     home.assert_script_moved();
 }
 
-#[cfg(unix)]
 #[test]
 fn mcp_update_with_good_receipts_has_no_note() {
     let home = Home::new("mcp-good", "brew");

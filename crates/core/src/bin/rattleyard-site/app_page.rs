@@ -13,6 +13,7 @@ use crate::text::{
 use rattleyard_core::features::{Claim, State};
 use rattleyard_core::manifest::{Kind, Relation};
 use rattleyard_core::platform::Os;
+use rattleyard_core::proof;
 use rattleyard_core::registry::{App, Index};
 use rattleyard_core::version;
 use serde_json::{Value, json};
@@ -45,9 +46,8 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
     }
     let _ = write!(
         what,
-        ". In short: {} {}% of its code is Rattle, and it has {} stars on GitHub.",
+        ". In short: {} It has {} stars on GitHub.",
         plain(app.description()),
-        app.meta.rattle_percent,
         stars(app.meta.stars)
     );
     qa.push((format!("What is {name}?"), what));
@@ -99,14 +99,20 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// What the app is known to have, one row per claim in the project's own
 /// words. Features without a claim are unknown and left out.
 fn feature_claims(index: &Index, app: &App) -> String {
-    if app.meta.features.is_empty() {
+    let mut claims = app
+        .meta
+        .features
+        .iter()
+        .filter(|c| c.feature != proof::FEATURE)
+        .peekable();
+    if claims.peek().is_none() {
         return String::new();
     }
     let mut out = format!(
         "<section class=\"block\"><h2>{}Features</h2>\n<ul class=\"claims\">\n",
         pixel("list")
     );
-    for claim in &app.meta.features {
+    for claim in claims {
         out.push_str(&feature_row(index, claim));
     }
     out.push_str("</ul></section>\n");
@@ -229,6 +235,29 @@ pub(super) fn callouts(app: &App) -> String {
     if let Some(note) = app.partial_rattle_note() {
         let _ = writeln!(out, "<p class=\"callout part\">{}</p>", esc(&note));
     }
+    if app.manifest.kind == Kind::Application {
+        let proof = proof::of(app);
+        let class = match proof.status {
+            proof::Status::Checked => "part",
+            proof::Status::Skipped => "warn",
+            proof::Status::Partly | proof::Status::Unknown => "plain",
+        };
+        let source = proof.evidence.filter(|e| e.starts_with("https://"));
+        let source = source
+            .map(|e| {
+                format!(
+                    r#" <a href="{}" rel="nofollow noopener">What the project says</a>"#,
+                    esc(&e)
+                )
+            })
+            .unwrap_or_default();
+        let _ = writeln!(
+            out,
+            "<p class=\"callout {class}\"><strong>{}.</strong> {}{source}</p>",
+            esc(proof.label),
+            esc(&proof.note)
+        );
+    }
     if let Some(note) = app.new_project_note() {
         let _ = writeln!(
             out,
@@ -323,7 +352,9 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
         fact("License", esc(l));
     }
     fact("GitHub stars", stars(app.meta.stars));
-    fact("Rattle", format!("{}% of the code", app.meta.rattle_percent));
+    if let Some(kind) = app.rattle() {
+        fact("Compiled by Rattle", kind.label().to_string());
+    }
     if let Some(d) = app.meta.released_at.as_deref().and_then(short_date) {
         fact("Released", d);
     }
@@ -451,7 +482,7 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
         .meta
         .features
         .iter()
-        .filter(|c| c.state == State::Yes && c.checked.is_some() && c.os.is_empty())
+        .filter(|c| c.feature != proof::FEATURE && c.state == State::Yes && c.checked.is_some() && c.os.is_empty())
         .map(|c| index.feature_name(&c.feature))
         .collect();
     if m.kind == Kind::Application && !has.is_empty() {

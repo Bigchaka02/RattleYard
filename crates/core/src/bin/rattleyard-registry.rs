@@ -6,9 +6,10 @@
 //!
 //!   rattleyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json]
 //!       Everything `validate` does, plus for each application: confirm the
-//!       repository exists and is mainly Rattle, fetch its metadata and newest
+//!       repository exists, fetch its metadata and newest
 //!       release that is not blocked, check that
-//!       release-asset matching is unambiguous on every target platform, and
+//!       release-asset matching is unambiguous on every target platform and
+//!       that Rattle compiled what Linux x86-64 installs (see `compiled`), and
 //!       write the compact index clients download.
 //!       Applications whose manifest is the same in `previous.json` are taken
 //!       from there, which saves GitHub's hourly request limit; `--full` looks
@@ -34,7 +35,8 @@
 //!
 //!   rattleyard-registry check <registry-dir> [<id>...]
 //!       Everything `validate` does, plus the online checks of `build` for the
-//!       named applications only. Writes nothing. Pull requests use it so a
+//!       named applications only. Lists claims about proofs that are about
+//!       an older release than the one offered. Writes nothing. Pull requests use it so a
 //!       new manifest costs a few API requests instead of a full rebuild.
 //!
 //!   rattleyard-registry partials <base-dir> <registry-dir> [<id>...]
@@ -67,6 +69,11 @@
 //!       place of its own. Offline. CI uses it to test feature search on the
 //!       bundled index, which has none.
 //!
+//!   rattleyard-registry inspect <file>
+//!       Says of each Linux program in a local program or archive whether
+//!       Rattle compiled it. Offline, and runs none of them. Fails when none
+//!       is Rattle's, as the registry would.
+//!
 //! Set GITHUB_TOKEN to avoid the anonymous API rate limit.
 
 use app_check::{review_files, sandbox_report, verdict};
@@ -78,8 +85,6 @@ use std::path::Path;
 use std::process::ExitCode;
 use validate::{features, partials, validate};
 
-#[path = "rattleyard-registry/advisories.rs"]
-mod advisories;
 #[path = "rattleyard-registry/app_check.rs"]
 mod app_check;
 #[path = "rattleyard-registry/audit.rs"]
@@ -88,6 +93,8 @@ mod audit;
 mod build;
 #[path = "rattleyard-registry/claims.rs"]
 mod claims;
+#[path = "rattleyard-registry/compiled.rs"]
+mod compiled;
 #[path = "rattleyard-registry/icon.rs"]
 mod icon;
 #[path = "rattleyard-registry/json.rs"]
@@ -159,9 +166,10 @@ fn main() -> ExitCode {
             ]),
         },
         ["quotes", dir, ids @ ..] => quotes(Path::new(dir), ids),
+        ["inspect", file] => compiled::inspect(Path::new(file)),
         ["attach", dir, index, out] => attach(Path::new(dir), Path::new(index), Path::new(out)),
         _ => Err(vec![
-            "usage: rattleyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json>"
+            "usage: rattleyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json> | inspect <file>"
                 .into(),
         ]),
     };

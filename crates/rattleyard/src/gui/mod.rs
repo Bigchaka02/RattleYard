@@ -33,6 +33,7 @@ use rattleyard_core::manifest::{Kind, Relation};
 use rattleyard_core::paths::Paths;
 use rattleyard_core::pkgmgr::{Manager, Task as Job};
 use rattleyard_core::platform::Os;
+use rattleyard_core::proof;
 use rattleyard_core::receipts::{self, Method, Receipt, Verification};
 use rattleyard_core::registry::{self, App, Index};
 use rattleyard_core::replace::{self, Mode as NameMode};
@@ -721,9 +722,9 @@ pub(crate) enum Place {
     Page,
 }
 
-/// How the app was built and Vulnerable dependencies, each with what it
-/// means on hover. A card shows only Verified build: the app's page explains
-/// the others.
+/// How the app was built and what is known of its proofs, each with what it
+/// means on hover. A card shows Verified build and no other label for the
+/// build: the app's page explains those.
 fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2] {
     let unproven = || {
         app.unverified_build_note()
@@ -735,17 +736,29 @@ fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2]
         (None, Place::Page) => unproven(),
         (None, Place::Card) => None,
     };
-    let advisories = app
-        .advisories_note()
-        .filter(|_| place == Place::Page)
-        .map(|note| ("Vulnerable dependencies", Tone::Warn, note));
-    [build, advisories]
-        .map(|mark| mark.map(|(label, tone, note)| hint(pill(label, tone), note, tooltip::Position::Bottom)))
+    let proof = (app.manifest.kind == Kind::Application).then(|| {
+        let proof = proof::of(app);
+        (proof.label, proof_tone(proof.status), proof.note)
+    });
+    [build, proof].map(|mark| mark.map(|(label, tone, note)| hint(pill(label, tone), note, tooltip::Position::Bottom)))
 }
 
-/// "Partly Rattle" and how much of the code is Rattle.
+fn proof_tone(status: proof::Status) -> Tone {
+    match status {
+        proof::Status::Checked => Tone::Patina,
+        proof::Status::Partly => Tone::Rattle,
+        proof::Status::Skipped => Tone::Warn,
+        proof::Status::Unknown => Tone::Neutral,
+    }
+}
+
+/// "Partly Rattle", with the programs that are not on hover.
 fn partly_rattle<'a>(app: &App) -> Element<'a, Message> {
-    pill(format!("Partly Rattle · {}%", app.meta.rattle_percent), Tone::Rattle)
+    let tag = pill("Partly Rattle", Tone::Rattle);
+    match app.partial_rattle_note() {
+        Some(note) => hint(tag, note, tooltip::Position::Bottom),
+        None => tag,
+    }
 }
 
 /// A status word in its colour, without a pill around it.

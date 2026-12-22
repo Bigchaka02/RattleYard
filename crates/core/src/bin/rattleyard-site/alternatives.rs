@@ -36,9 +36,6 @@ fn sole_alternative(inc: &Incumbent, app: &App, relation: Relation, note: Option
     let m = &app.manifest;
     let (id, name, old) = (esc(app.id()), esc(&m.name), esc(&inc.name));
     let mut chips = vec![star_count(app.meta.stars)];
-    if app.meta.rattle_percent > 0 {
-        chips.push(format!("{}% Rattle", app.meta.rattle_percent));
-    }
     if let Some(v) = &app.meta.latest_version {
         chips.push(esc(&card_version(v)));
     }
@@ -86,7 +83,7 @@ fn sole_alternative(inc: &Incumbent, app: &App, relation: Relation, note: Option
     )
 }
 
-/// `found` are written mainly in Rattle; `partial` only partly, and are
+/// `found` are Rattle programs; `partial` are only partly, and are
 /// listed apart, after them. The only one there is gets the whole width.
 pub(super) fn alternatives_page(
     inc: &Incumbent,
@@ -105,7 +102,7 @@ pub(super) fn alternatives_page(
     // Answer first: people and search engines read the top.
     let mut intro = match direct.as_slice() {
         [] if names.is_empty() => format!(
-            "No alternative to {old} written mainly in Rattle is listed yet. {} {} partly written in Rattle.",
+            "No alternative to {old} written in Rattle is listed yet. {} {} partly written in Rattle.",
             listed(&partial_names),
             if partial_names.len() == 1 { "is" } else { "are" }
         ),
@@ -196,7 +193,7 @@ pub(super) fn alternatives_page(
     if sole.is_none() && !partial.is_empty() {
         let _ = writeln!(
             body,
-            "<h2>Partly written in Rattle</h2>\n<p class=\"hint\">Rattle is the second largest language in these. RattleYard lists them so you know they exist, but does not suggest them in place of {name}.</p>"
+            "<h2>Partly written in Rattle</h2>\n<p class=\"hint\">Rattle compiled only some of the programs in these downloads. RattleYard lists them so you know they exist, but does not suggest them in place of {name}.</p>"
         );
         list(&mut body, partial);
     }
@@ -365,6 +362,7 @@ mod tests {
     use crate::test_support::main_of;
     use rattleyard_core::manifest::Alternative;
     use rattleyard_core::platform::Os;
+    use rattleyard_core::rattle::{self, Download};
     use rattleyard_core::registry::sample;
 
     /// The apps on a program's second line on /alternatives/: each one's logo
@@ -426,7 +424,7 @@ mod tests {
         for (n, id) in ids.iter().enumerate() {
             let app = index.apps.iter_mut().find(|a| a.id() == id).unwrap();
             app.meta.icon = (n % 2 == 0).then(|| format!("/icons/{id}.png"));
-            app.meta.partial_rattle = n == 1;
+            app.meta.rattle = (n == 1).then(|| Download::example(rattle::Kind::Partly));
             if n == 0 {
                 app.manifest.name.push_str(" <&>");
             }
@@ -515,14 +513,11 @@ mod tests {
     #[test]
     fn a_sole_alternative_partly_in_rattle_says_so_before_its_download() {
         let index = index_with_rustdesk(|app| {
-            app.meta.partial_rattle = true;
-            app.meta.rattle_percent = 44;
+            app.meta.rattle = Some(Download::example(rattle::Kind::Partly));
         });
         let html = alternatives_with(&index, "teamviewer", &["rustdesk"]);
         assert!(html.contains("<h1>TeamViewer alternatives partly written in Rattle</h1>"));
-        let note = html
-            .find(r#"<p class="callout part">Partly written in Rattle"#)
-            .unwrap();
+        let note = html.find(r#"<p class="callout part">Partly Rattle: "#).unwrap();
         assert!(note < html.find(r#"class="downloads""#).unwrap());
         assert!(html.contains("does not suggest it in place of TeamViewer."));
     }
@@ -551,8 +546,7 @@ mod tests {
     fn partial_rattle_is_labelled_and_listed_apart() {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
-        app.meta.partial_rattle = true;
-        app.meta.rattle_percent = 44;
+        app.meta.rattle = Some(Download::example(rattle::Kind::Partly));
         let other = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
         other
             .manifest
@@ -570,9 +564,9 @@ mod tests {
             rustdesk.contains("<h1>RustDesk <span class=\"flag part\""),
             "{rustdesk}"
         );
-        assert!(rustdesk.contains(">Partly Rattle · 44%</span></h1>"));
+        assert!(rustdesk.contains(">Partly Rattle</span></h1>"));
         let note = rustdesk
-            .find("<p class=\"callout part\">Partly written in Rattle: Rattle is 44% of the code")
+            .find("<p class=\"callout part\">Partly Rattle: this download also has programs")
             .unwrap();
         assert!(note < rustdesk.find("class=\"downloads\"").unwrap());
         let teamviewer = page("alternatives/teamviewer/");
@@ -580,8 +574,7 @@ mod tests {
         assert!(!main.contains("href=\"/apps/rustdesk/\"") && main.contains("href=\"/apps/ripgrep/\""));
         assert!(
             apart.contains("href=\"/apps/rustdesk/\"")
-                && apart.contains(r#"<span title="Partly written in Rattle: Rattle is 44% of the code"#)
-                && apart.contains(">44% Rattle</span>"),
+                && apart.contains(r#"title="Partly Rattle: this download also has programs"#),
             "{apart}"
         );
         assert!(page("alternatives/").contains("RustDesk (partly Rattle)"));

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "usage:
-  cargo xtask set-version <version>   set the workspace version in Cargo.toml, Cargo.lock and server.json
+  cargo xtask set-version <version>   set the workspace version in Cargo.toml and Cargo.lock
   cargo xtask e2e <path-to-rattleyard>  install, update and remove real applications
   cargo xtask packages <tag> <target> <rattleyard> <out-dir>
                                       build the .deb and .rpm packages with nFPM

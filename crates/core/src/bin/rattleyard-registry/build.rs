@@ -9,7 +9,7 @@ use super::new_projects::{
 use super::reconcile::{Alerts, keep_failed, reconcile, release_blocked};
 use super::resolve::resolve_each;
 use super::validate::{features, validate, without_blocked};
-use super::{advisories, review, verified};
+use super::{compiled, review, verified};
 use rattleyard_core::manifest::Manifest;
 use rattleyard_core::policy::{Policy, established, large, now_secs, rfc3339};
 use rattleyard_core::registry::{App, Index, SCHEMA};
@@ -117,24 +117,12 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     };
     println!("{} applications unchanged, {} to look up", apps.len(), changed.len());
     let mut alerts = Alerts::default();
-    let (mut resolved, failed) = resolve_each(changed, &policy);
+    let (resolved, mut failed) = resolve_each(changed, &policy);
+    let (mut resolved, refused) = compiled::mark(resolved, &before, &mut compiled::get);
+    failed.extend(refused);
     apps.extend(keep_failed(failed, &before, &policy, &mut alerts)?);
     let mut budget = verified::BUDGET;
     verified::mark(&mut resolved, &before, &mut verified::GitHub, &mut budget);
-    let db = if resolved.is_empty() {
-        None
-    } else {
-        advisories::Db::download()
-            .inspect_err(|e| println!("advisory database not read, so apps keep their advisories: {e}"))
-            .ok()
-    };
-    advisories::mark(
-        &mut resolved,
-        &before,
-        db.as_ref(),
-        &mut advisories::GitHub,
-        &mut advisories::CratesIo::default(),
-    );
     apps.extend(reconcile(resolved, &before, &policy, &mut alerts));
     if let Some(a) = apps.iter().find(|a| release_blocked(a, &policy)) {
         return Err(vec![format!("{}: the index would offer a blocked release", a.id())]);

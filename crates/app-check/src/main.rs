@@ -3,7 +3,7 @@
 //! the Anthropic key touches nothing of the app but text already collected:
 //!
 //! - `collect` picks the files Claude reads.
-//! - `inspect` runs the free checks: cargo-deny, the fixed rules and the build.
+//! - `inspect` runs the free checks: the fixed rules.
 //! - `source` has Claude read what `collect` picked. With `SOURCE_REVIEWS` set
 //!   to a folder, it keeps each review Claude finishes there and reuses it for
 //!   the same release instead of paying for it again.
@@ -12,12 +12,9 @@
 //! clone in `<src-root>/<id>`. `inspect` and `source` write one part per app
 //! and check for the `verdict` job. None builds or runs the app's code.
 
-mod build;
 mod collect;
-mod deny;
 mod flags;
 mod kept;
-mod patches;
 mod review;
 
 use collect::Collected;
@@ -45,8 +42,6 @@ struct Target {
     owner: String,
     repo: String,
     tag: Option<String>,
-    #[serde(default)]
-    files: Vec<serde_json::Value>,
 }
 
 /// The `verdict` job's `Part`.
@@ -67,8 +62,7 @@ pub struct Check {
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Pass,
-    /// Told to people who install the app, such as a crate with a known
-    /// vulnerability. It does not stop the listing.
+    /// Told to people who install the app. It does not stop the listing.
     Noted,
     /// Runs again with the check it waits for.
     Wait,
@@ -77,12 +71,10 @@ pub enum Outcome {
 }
 
 pub const SOURCE: &str = "Source review";
-pub const DEPENDENCIES: &str = "Dependencies";
-pub const BUILD: &str = "Build match";
 pub const FLAGS: &str = "Red flags";
 
 const USAGE: &str = "usage: rattleyard-app-check collect <review.json> <src-root> <files.json> \
-| inspect <review.json> <src-root> <crates-dir> <deny.toml> <out.json> \
+| inspect <review.json> <src-root> <out.json> \
 | source <review.json> <files.json> <out.json>";
 
 #[derive(Serialize, Deserialize)]
@@ -97,10 +89,8 @@ async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args.as_slice() {
-        ["collect", review, root, out] => collect_all(review, Path::new(root), out).await,
-        ["inspect", review, root, crates, deny_toml, out] => {
-            inspect_all(review, Path::new(root), Path::new(crates), Path::new(deny_toml), out).await
-        }
+        ["collect", review, root, out] => collect_all(review, Path::new(root), out),
+        ["inspect", review, root, out] => inspect_all(review, Path::new(root), out),
         ["source", review, files, out] => review_all(review, files, out).await,
         _ => {
             eprintln!("{USAGE}");
@@ -143,15 +133,14 @@ fn no_source(target: &Target) -> &'static str {
     }
 }
 
-async fn collect_all(review: &str, root: &Path, out: &str) -> Result<(), String> {
+fn collect_all(review: &str, root: &Path, out: &str) -> Result<(), String> {
     let mut found = Vec::new();
     for app in read_json::<Vec<App>>(review)? {
         let src = root.join(&app.id);
         if app.target.is_none() || !src.join(".git").exists() {
             continue;
         }
-        let patches = patches::check(&src).await;
-        let collected = collect::collect(&src, &patches);
+        let collected = collect::collect(&src);
         println!("{}: {} files to read", app.id, collected.files().count());
         found.push(Material {
             commit: kept::commit(&src),
@@ -162,25 +151,17 @@ async fn collect_all(review: &str, root: &Path, out: &str) -> Result<(), String>
     write_json(out, &found)
 }
 
-async fn inspect_all(review: &str, root: &Path, crates: &Path, deny_toml: &Path, out: &str) -> Result<(), String> {
+fn inspect_all(review: &str, root: &Path, out: &str) -> Result<(), String> {
     let mut parts = Vec::new();
     for app in read_json::<Vec<App>>(review)? {
         let Some(target) = app.target else { continue };
         let src = root.join(&app.id);
-        let checks = if src.join(".git").exists() {
-            let patches = patches::check(&src).await;
-            let mut checks = vec![flags::check(&src)];
-            if !target.files.is_empty() {
-                checks.push(build::check(&src, &crates.join(&app.id)));
-            }
-            checks.push(deny::check(&src, deny_toml, &patches));
-            checks
+        let check = if src.join(".git").exists() {
+            flags::check(&src)
         } else {
-            [DEPENDENCIES, FLAGS, BUILD]
-                .map(|name| Check::new(name, Outcome::Human, no_source(&target)))
-                .into()
+            Check::new(FLAGS, Outcome::Human, no_source(&target))
         };
-        add(&mut parts, &app.id, checks);
+        add(&mut parts, &app.id, vec![check]);
     }
     write_json(out, &parts)
 }

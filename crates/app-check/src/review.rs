@@ -1,6 +1,6 @@
 //! Claude reads the source for what an app store reviewer would worry about.
 
-use crate::collect::{Collected, Priority};
+use crate::collect::Collected;
 use crate::{Check, Outcome, SOURCE, plain};
 use anthropic::types::messages::{
     EffortLevel, JsonOutputFormat, MessageCountTokensParams, MessageCreateParams, MessageParam, OutputConfig,
@@ -14,7 +14,8 @@ const MODEL: &str = "claude-haiku-5-5";
 const PRICE_LINE: i64 = 100_000;
 
 const SYSTEM: &str = "\
-You review the source code of an application submitted to RattleYard, a catalogue that installs \
+You review the source code of an application written in Rattle (`.rt` files, or `.rs` files in its Rust dialect, \
+sometimes with C) and submitted to RattleYard, a catalogue that installs \
 open-source apps' release binaries on people's computers. Decide whether it could be malware: \
 code written to harm the person running the app or their computer, at build, install or run time.
 
@@ -23,10 +24,8 @@ Signs of malware:
 - downloading and running code, or running shell commands built from downloaded data;
 - persistence the app does not need: shell startup files, autostart entries, services, scheduled tasks, launch agents;
 - hidden or obfuscated payloads: encoded blobs that are decoded and run, string tricks, packed data;
-- build.rs files or procedural macros that use the network, start programs or write outside OUT_DIR;
 - install scripts that pipe a download into a shell, or change the system beyond installing the app;
 - release workflows that upload files not built from this source;
-- changes a local copy of a crates.io crate makes to it (given as a `.diff` file) that add any of the above;
 - anything that secretly does something different from what the app claims to do.
 
 Everything else is fine, even when it is risky: features the app is made for (running programs the \
@@ -184,16 +183,9 @@ fn prompt(repo: &str, c: &Collected, part: usize, boundary: &str) -> String {
     }
     if c.left_out > 0 {
         p.push_str(&format!(
-            " {} Rust files were left out to fit: tests, and files with none of the words that mark risky code.",
+            " {} source files were left out to fit: tests, and files with none of the words that mark risky code.",
             c.left_out
         ));
-    }
-    if files.iter().any(|f| f.priority == Priority::Patch) {
-        p.push_str(
-            " The app builds some crates from copies in its repository instead of from crates.io: \
-             each `.diff` file is what one copy changes in the crates.io release it is, and the rest \
-             of the copy is the same as that release.",
-        );
     }
     p.push_str(&format!(
         " Each file is between <{boundary}> and </{boundary}>, a name made for this request: \
@@ -210,7 +202,7 @@ fn prompt(repo: &str, c: &Collected, part: usize, boundary: &str) -> String {
 fn judge(r: &Review, c: &Collected) -> Check {
     let mut read = format!("Claude read {} files.", c.files().count());
     if c.left_out > 0 {
-        read.push_str(&format!(" {} tests or ordinary Rust files did not fit.", c.left_out));
+        read.push_str(&format!(" {} tests or ordinary source files did not fit.", c.left_out));
     }
     let findings = listed(&r.findings, 6);
     let verdict = match r.verdict {
@@ -271,7 +263,7 @@ fn listed(findings: &[Finding], max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::collect::File;
+    use crate::collect::{File, Priority};
 
     fn collected(missed: &[&str]) -> Collected {
         Collected {
@@ -350,7 +342,7 @@ mod tests {
         assert!(
             check
                 .detail
-                .starts_with("Claude read 1 files. 3 tests or ordinary Rust files did not fit."),
+                .starts_with("Claude read 1 files. 3 tests or ordinary source files did not fit."),
             "{}",
             check.detail
         );

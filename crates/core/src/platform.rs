@@ -153,6 +153,22 @@ impl Platform {
     }
 }
 
+/// Whether this processor can run what Rattle compiles: its only target is
+/// x86-64-v3, and nothing in a program checks that before it crashes.
+pub fn runs_rattle() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        macro_rules! has {
+            ($($feature:tt)*) => { $(std::arch::is_x86_feature_detected!($feature))&&* };
+        }
+        // x86-64-v2, then what v3 adds.
+        has!("cmpxchg16b" "popcnt" "sse3" "ssse3" "sse4.1" "sse4.2")
+            && has!("avx" "avx2" "bmi1" "bmi2" "f16c" "fma" "lzcnt" "movbe")
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    false
+}
+
 impl fmt::Display for Platform {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} {}", self.os.label(), self.arch.label())

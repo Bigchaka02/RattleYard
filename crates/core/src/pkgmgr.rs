@@ -157,9 +157,17 @@ impl Manager {
         out
     }
 
+    /// Cargo's packages are compiled by rustc. For an app written in
+    /// Rattle's Rust dialect that gives another program than the one listed,
+    /// without its proofs, so manifests may not name these and none is used.
+    pub fn builds_with_rustc(self) -> bool {
+        matches!(self, Manager::Cargo | Manager::CargoBinstall)
+    }
+
     pub fn detect(os: Os) -> Vec<Manager> {
         Manager::ALL
             .into_iter()
+            .filter(|m| !m.builds_with_rustc())
             .filter(|m| m.available_on(os) && which(m.program()).is_some())
             .filter(|m| !m.needs_pkexec() || which("pkexec").is_some())
             .collect()

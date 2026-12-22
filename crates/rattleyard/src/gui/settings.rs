@@ -103,9 +103,8 @@ impl RattleYard {
             (None, _) => "RattleYard downloads from the project itself, and checks the file when there is a checksum to check it against.".to_string(),
             (_, Some(m)) => format!("{} is not on this computer, so apps are downloaded directly.", m.label()),
             (Some(m), _) => format!(
-                "{0} does the download and any checks, not RattleYard. If {0} does not have an app, it is downloaded directly; RattleYard tells you before it installs.{1}",
-                m.label(),
-                if m == Manager::Cargo { " Cargo builds apps from source, which is slow." } else { "" }
+                "{0} does the download and any checks, not RattleYard. If {0} does not have an app, it is downloaded directly; RattleYard tells you before it installs.",
+                m.label()
             ),
         };
         let install_with = column![

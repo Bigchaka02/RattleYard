@@ -764,6 +764,7 @@ aliases = ["ai"]
             checked: None,
             note: None,
             os: Vec::new(),
+            version: None,
         }
     }
 

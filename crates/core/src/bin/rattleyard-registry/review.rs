@@ -6,6 +6,7 @@
 //! result as a comment, so contributors never upload anything themselves.
 
 use super::audit::{AppReview, Check, FileRef, Outcome, Target, plain};
+use super::compiled;
 use super::release_files::{linux_file, offered_files};
 use super::resolve::enrich;
 use rattleyard_core::github;
@@ -558,7 +559,8 @@ pub fn review_one(
     let files = files(&app.manifest, &app.meta.assets);
     let (owner, repo) = app.manifest.github()?;
     let tag = app.meta.latest_version.as_deref();
-    let mut checks = vec![provenance(&files, owner, repo, tag, gh)];
+    let compiled = compiled::check(&compiled::look(app, &mut compiled::get));
+    let mut checks = vec![compiled, provenance(&files, owner, repo, tag, gh)];
     let mut notes = String::new();
     if app.new_project() {
         checks.push(publisher(owner, repo, now, gh));

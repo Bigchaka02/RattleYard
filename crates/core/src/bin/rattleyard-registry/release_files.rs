@@ -1,10 +1,11 @@
 //! The release files each platform installs, and those the index keeps.
 
-use rattleyard_core::assets::{self, Filter, Resolution};
+use rattleyard_core::assets::{self, Filter, Format, Resolution};
 use rattleyard_core::github;
 use rattleyard_core::manifest::{Manifest, Source};
 use rattleyard_core::pkgmgr::Manager;
 use rattleyard_core::platform::{Os, Platform};
+use rattleyard_core::virustotal;
 
 /// The files of `release` that the index keeps, the systems they install on,
 /// and one line per target for the log.
@@ -127,7 +128,7 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
             .packages
             .keys()
             .filter_map(|k| Manager::from_key(k))
-            .any(|mgr| mgr.available_on(os) && !matches!(mgr, Manager::Cargo | Manager::CargoBinstall));
+            .any(|mgr| mgr.available_on(os) && !mgr.builds_with_rustc());
         if ok || via_package {
             platforms.push(os);
         }
@@ -175,6 +176,45 @@ pub(super) fn offered_files(m: &Manifest, assets: &[assets::Asset]) -> Vec<asset
         }
     }
     offered
+}
+
+/// What Linux x86-64 downloads, from the release or a fixed URL.
+pub(super) struct LinuxDownload {
+    pub(super) name: String,
+    pub(super) url: String,
+    pub(super) format: Format,
+    pub(super) sha256: Option<String>,
+}
+
+/// `None` when it installs from a package manager, or nothing fits.
+pub(super) fn linux_download(m: &Manifest, assets: &[assets::Asset]) -> Option<LinuxDownload> {
+    if let Some(o) = m.install.get(&Os::Linux)
+        && let Ok(Source::Url(format)) = o.source()
+    {
+        let url = o.url.clone()?;
+        return Some(LinuxDownload {
+            name: rattleyard_core::manifest::url_file_name(&url).to_string(),
+            sha256: o.sha256.clone(),
+            url,
+            format,
+        });
+    }
+    let target = Platform::from_key("linux-x86_64")?;
+    [(false, false), (true, true)].into_iter().find_map(|(deb, rpm)| {
+        match assets::resolve(assets, target, release_filter(m, Os::Linux, deb, rpm)?) {
+            Resolution::Selected { asset, format, .. } => Some(LinuxDownload {
+                name: asset.name.clone(),
+                url: asset.url.clone(),
+                format,
+                sha256: asset
+                    .digest
+                    .as_deref()
+                    .and_then(virustotal::sha256_of)
+                    .map(str::to_string),
+            }),
+            _ => None,
+        }
+    })
 }
 
 /// The release file Linux x86-64 installs: a plain build before a .deb or .rpm.

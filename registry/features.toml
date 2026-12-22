@@ -34,6 +34,19 @@
 # operating system, GUI or not). `rattleyard-registry validate registry`
 # checks the rules.
 
+# What Rattle proves
+
+# Whether the release on offer was built with its proofs checked. RattleYard
+# shows it as a label of its own (crates/core/src/proof.rs). Unlike every other
+# feature, a claim about it names the release it is about: version = "v0.3.0".
+# Say "yes" only when the project says the release itself was built that way,
+# not when it says that the source can be proved.
+[[feature]]
+id = "proofs-checked"
+name = "Proofs checked"
+aliases = ["formally verified", "formal verification", "proved memory safe", "proven memory safe", "machine checked proofs"]
+description = "The project says its release was built with all of Rattle's proofs checked. RattleYard does not repeat the check."
+
 # Look and rendering
 
 [[feature]]

@@ -16,9 +16,9 @@ pub struct Finding<'a> {
     /// The commands it was found under, such as `pip` and `pip3`. Empty for
     /// an application that was only found in the app menu.
     pub commands: Vec<String>,
-    /// Alternatives to suggest: apps written mainly in Rattle.
+    /// Alternatives to suggest.
     pub alternatives: Vec<(&'a App, Relation, Option<&'a str>)>,
-    /// Alternatives only partly written in Rattle. Named so people know they
+    /// Alternatives with programs Rattle did not compile. Named so people know they
     /// exist, but never suggested or picked as replacements.
     pub partial_rattle: Vec<&'a App>,
 }
@@ -211,6 +211,7 @@ pub fn scan_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rattle::{Download, Kind};
     use crate::registry::sample;
 
     #[test]
@@ -247,7 +248,7 @@ mod tests {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         index.incumbents.iter_mut().find(|i| i.id == "teamviewer").unwrap().apps = vec!["TeamViewer".into()];
         for a in index.apps.iter_mut() {
-            a.meta.partial_rattle = a.id() == "rustdesk";
+            a.meta.rattle = (a.id() == "rustdesk").then(|| Download::example(Kind::Partly));
         }
         let found = scan_with(
             &index,

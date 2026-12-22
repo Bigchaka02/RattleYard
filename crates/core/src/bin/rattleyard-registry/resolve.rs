@@ -1,13 +1,15 @@
 //! Looks applications up on GitHub: the repository, its license and funding,
 //! and the release to offer.
 
+use super::compiled;
 use super::icon;
 use super::release_files::{Files, files};
-use super::validate::{select, validate, without_blocked};
+use super::validate::{features, select, validate, without_blocked};
 use rattleyard_core::manifest::{Kind, Manifest, is_valid_icon};
 use rattleyard_core::policy::{Policy, established, large, now_secs};
-use rattleyard_core::registry::{self, App, Meta, RattleShare};
-use rattleyard_core::{funding, github, net, parallel, version, virustotal};
+use rattleyard_core::registry::{App, Meta};
+use rattleyard_core::{funding, github, net, parallel, proof, version, virustotal};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, String> {
@@ -30,29 +32,6 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
             info.html_url
         ));
     }
-
-    let langs = github::languages(owner, repo).map_err(at)?;
-    let (rattle_percent, share) = registry::rattle_share(&langs).map_err(|e| format!("{}: {e}", m.id))?;
-    if share == RattleShare::Partial {
-        report.push("partly Rattle: Rattle is the second largest language, so Molt will not suggest it".into());
-    }
-
-    let crate_name = match m.packages.get("cargo") {
-        Some(c) => Some(c.clone()),
-        // Versions before this rule install an application from this crate, and
-        // it can be someone else's.
-        None if m.kind == Kind::Application => None,
-        None => github::raw_file(owner, repo, &info.default_branch, "Cargo.toml")
-            .ok()
-            .flatten()
-            .and_then(|t| toml::from_str::<toml::Value>(&t).ok())
-            .and_then(|v| {
-                let pkg = v.get("package")?;
-                let publish = pkg.get("publish").and_then(|p| p.as_bool()).unwrap_or(true);
-                publish.then(|| pkg.get("name")?.as_str().map(str::to_string)).flatten()
-            })
-            .filter(|c| on_crates_io(c, owner, repo)),
-    };
 
     let (funding, funding_unknown) = match funding_links(owner, repo, &info.default_branch) {
         Ok(links) => (links, false),
@@ -119,8 +98,6 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
             homepage: info.homepage.filter(|h| h.starts_with("https://")),
             archived: info.archived,
             pushed_at: info.pushed_at,
-            rattle_percent,
-            crate_name,
             latest_version: release.as_ref().map(|r| r.tag_name.clone()),
             released_at: release.and_then(|r| r.published_at),
             assets: assets_kept,
@@ -130,7 +107,7 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
             icon,
             unofficial: m.unofficial.clone(),
             keywords: m.keywords.clone(),
-            partial_rattle: share == RattleShare::Partial,
+            rattle: None,
             repo_id: (info.id != 0).then_some(info.id),
             owner_id: Some(info.owner.id),
             created_at: info.created_at,
@@ -139,7 +116,6 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
             attested: Vec::new(),
             uploaded_by_actions: if settled { Vec::new() } else { uploaded_by_actions },
             verified_build: None,
-            advisories: Vec::new(),
             funding,
         },
         manifest: m,
@@ -248,11 +224,26 @@ pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
         );
         return Ok(());
     }
-    let resolved = resolve(chosen, &policy)?;
+    let (_, mut claims) = features(dir, &chosen, &incumbents)?;
+    let (resolved, refused) = compiled::mark(resolve(chosen, &policy)?, &BTreeMap::new(), &mut compiled::get);
+    for mut r in resolved.iter().map(|r| r.app.clone()) {
+        r.meta.features = claims.remove(r.id()).unwrap_or_default();
+        if let Some(then) = proof::stale_claim(&r) {
+            println!(
+                "warning: {}: `{}` is about {then}, and {} is offered: look at how that one was built",
+                r.id(),
+                proof::FEATURE,
+                r.meta.latest_version.as_deref().unwrap_or("no release")
+            );
+        }
+    }
     for r in &resolved {
         for w in &r.warn {
             println!("warning: {}: {w}", r.app.manifest.id);
         }
+    }
+    if !refused.is_empty() {
+        return Err(refused.into_iter().map(|(_, why)| why).collect());
     }
     println!("{} of {total} applications resolve.", resolved.len());
     Ok(())
@@ -335,15 +326,14 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
             Ok(Some(r)) => {
                 let app = &r.app;
                 println!(
-                    "{} {} ({}★, {}% Rattle)",
+                    "{} {} ({}★)",
                     app.manifest.id,
                     app.meta
                         .latest_version
                         .as_deref()
                         .map(version::display)
                         .unwrap_or("no release"),
-                    app.meta.stars,
-                    app.meta.rattle_percent
+                    app.meta.stars
                 );
                 for line in &r.report {
                     println!("    {line}");
@@ -362,39 +352,6 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
         }
     }
     (resolved, failed)
-}
-
-/// Whether the crate `name` on crates.io is the program from this repository.
-/// Anyone can publish a name that another project only uses in its Cargo.toml,
-/// and RattleYard would install it. No answer counts as no.
-fn on_crates_io(name: &str, owner: &str, repo: &str) -> bool {
-    // crates.io allows one request a second.
-    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let turn = TURN.lock();
-    let reply = net::get_text(&format!("https://crates.io/api/v1/crates/{name}"));
-    std::thread::sleep(std::time::Duration::from_secs(1));
-    drop(turn);
-    reply.is_ok_and(|json| is_program_from(&json, owner, repo))
-}
-
-/// Read a crates.io reply: the crate names this repository as its own, and
-/// its default version has a program to install.
-fn is_program_from(json: &str, owner: &str, repo: &str) -> bool {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
-        return false;
-    };
-    let krate = &v["crate"];
-    let url = krate["repository"].as_str().unwrap_or_default().to_lowercase();
-    let mut parts = url.trim_start_matches("https://").split('/');
-    let same = parts.next() == Some("github.com")
-        && parts.next() == Some(owner.to_lowercase().as_str())
-        && parts.next().map(|r| r.trim_end_matches(".git")) == Some(repo.to_lowercase().as_str());
-    let program = v["versions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|r| r["num"] == krate["default_version"] && r["bin_names"].as_array().is_some_and(|b| !b.is_empty()));
-    same && program
 }
 
 #[cfg(test)]
@@ -521,31 +478,5 @@ mod tests {
             Some("github: org\n")
         );
         assert_eq!(asked.borrow().len(), funding::PATHS.len() + 1);
-    }
-
-    #[test]
-    fn only_the_projects_own_crate_is_installable() {
-        let reply = |repository: &str, bins: &str| {
-            format!(
-                r#"{{"crate":{{"default_version":"1.0.0","repository":{repository}}},
-                "versions":[{{"num":"0.9.0","bin_names":["old"]}},{{"num":"1.0.0","bin_names":{bins}}}]}}"#
-            )
-        };
-        let ours = |r: &str| is_program_from(&reply(r, r#"["tool"]"#), "Owner", "Tool");
-        assert!(ours(r#""https://github.com/owner/tool""#));
-        assert!(ours(r#""https://github.com/Owner/Tool.git""#));
-        assert!(ours(r#""https://github.com/owner/tool/tree/main/cli""#));
-        assert!(!ours(r#""https://github.com/someone/tool""#));
-        assert!(!ours(r#""https://gitlab.com/owner/tool""#));
-        assert!(!ours(r#""https://github.com/owner/tool-fork""#));
-        assert!(!ours("null"));
-        // A library with that name has nothing to run.
-        let library = reply(r#""https://github.com/owner/tool""#, "[]");
-        assert!(!is_program_from(&library, "Owner", "Tool"));
-        assert!(!is_program_from(
-            r#"{"errors":[{"detail":"does not exist"}]}"#,
-            "Owner",
-            "Tool"
-        ));
     }
 }

@@ -6,6 +6,7 @@ use rattleyard_core::manifest::{Kind, Relation};
 use rattleyard_core::paths::Paths;
 use rattleyard_core::pkgmgr::{Manager, Task};
 use rattleyard_core::platform::Os;
+use rattleyard_core::proof;
 use rattleyard_core::receipts::{self, Method};
 use rattleyard_core::registry::{self, Index};
 use rattleyard_core::search::LicenseFamily;
@@ -821,6 +822,9 @@ pub fn run(cmd: Command) -> Result<()> {
                 if a.partial_rattle() {
                     tags.push("partly Rattle".into());
                 }
+                if a.manifest.kind == rattleyard_core::manifest::Kind::Application {
+                    tags.push(proof::of(a).label.to_lowercase());
+                }
                 if installed.iter().any(|r| r.id == a.id()) {
                     tags.push("installed".into());
                 }
@@ -885,14 +889,9 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(n) = a.partial_rattle_note() {
                 say!("  {n}");
             }
-            for n in [
-                a.verified_build_note(),
-                a.unverified_build_note(),
-                a.large_repo_note(),
-                a.advisories_note(),
-            ]
-            .into_iter()
-            .flatten()
+            for n in [a.verified_build_note(), a.unverified_build_note(), a.large_repo_note()]
+                .into_iter()
+                .flatten()
             {
                 say!("  {n}");
             }
@@ -903,11 +902,15 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(l) = &a.meta.license {
                 say!("  License:    {l}");
             }
-            say!(
-                "  Stars:      {}   Rattle: {}% of code",
-                a.meta.stars,
-                a.meta.rattle_percent
-            );
+            say!("  Stars:      {}", a.meta.stars);
+            if let Some(kind) = a.rattle() {
+                say!("  Compiled by Rattle: {}", kind.label());
+            }
+            let proof = proof::of(a);
+            say!("  {}", proof.line());
+            if let Some(page) = &proof.evidence {
+                say!("    {}", api::clean(page, rattleyard_core::features::URL_MAX));
+            }
             let p: Vec<_> = a.meta.platforms.iter().map(|o| o.label()).collect();
             say!("  Platforms:  {}", if p.is_empty() { "–".into() } else { p.join(", ") });
             if let Some(tested) = a.tested_summary() {
@@ -938,7 +941,8 @@ pub fn run(cmd: Command) -> Result<()> {
             match install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked) {
                 Ok(p) => {
                     say!("  {step}    {} ({})", p.summary(), p.verification.label());
-                    for n in &p.notes {
+                    // Said above already.
+                    for n in p.notes.iter().filter(|n| **n != proof.line()) {
                         say!("              {n}");
                     }
                 }
@@ -1309,12 +1313,19 @@ pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
 /// claim comes from, then the project's words and the page that says so.
 /// Empty when nothing is known.
 fn feature_lines(index: &Index, a: &registry::App) -> Vec<String> {
-    if a.meta.features.is_empty() {
+    // What it says of the proofs has a line of its own.
+    let mut claims = a
+        .meta
+        .features
+        .iter()
+        .filter(|c| c.feature != proof::FEATURE)
+        .peekable();
+    if claims.peek().is_none() {
         return Vec::new();
     }
     let mut lines = vec!["  Features:".to_string()];
     let plain = |text: &str| rattleyard_core::api::clean(text, rattleyard_core::features::TEXT_MAX);
-    for c in &a.meta.features {
+    for c in claims {
         let on = c.systems().map(|s| format!(", {s}")).unwrap_or_default();
         lines.push(format!(
             "    {}: {}{on} ({})",
@@ -1705,6 +1716,7 @@ pub(crate) mod tests {
                 checked: None,
                 note: None,
                 os: vec![Os::Linux, Os::Macos],
+                version: None,
             },
             Claim {
                 feature: "splits".into(),
@@ -1715,6 +1727,7 @@ pub(crate) mod tests {
                 checked: Some("2026-12-19".into()),
                 note: Some("Only in the terminal.".into()),
                 os: Vec::new(),
+                version: None,
             },
         ];
         index
@@ -1786,6 +1799,7 @@ applies_to = ["terminal"]
             checked: None,
             note: None,
             os: Vec::new(),
+            version: None,
         }
     }
 

@@ -53,7 +53,7 @@ pub struct Manifest {
     /// [`Meta::keywords`](crate::registry::Meta::keywords).
     #[serde(default, skip_serializing)]
     pub keywords: Vec<String>,
-    /// Package names in package managers, by manager key (`cargo`, `homebrew`, ...).
+    /// Package names in package managers, by manager key (`homebrew`, `apt`, ...).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub packages: BTreeMap<String, String>,
     /// Platform-specific overrides, keyed by `windows`, `macos`, `linux`.
@@ -309,6 +309,10 @@ fn is_hex64(s: &str) -> bool {
     s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
+fn built_by_rustc(manager: &str) -> String {
+    format!("`{manager}` packages are compiled by rustc, not Rattle, so they are not the app listed here: leave it out")
+}
+
 impl Manifest {
     pub fn parse(text: &str, file_stem: &str) -> Result<Manifest, String> {
         let mut m: Manifest = toml::from_str(text).map_err(|e| e.to_string())?;
@@ -397,8 +401,10 @@ impl Manifest {
             }
         }
         for (mgr, pkg) in &self.packages {
-            if Manager::from_key(mgr).is_none() {
-                p.push(format!("unknown package manager `{mgr}`"));
+            match Manager::from_key(mgr) {
+                None => p.push(format!("unknown package manager `{mgr}`")),
+                Some(m) if m.builds_with_rustc() => p.push(built_by_rustc(mgr)),
+                Some(_) => {}
             }
             if !is_valid_package(pkg) {
                 p.push(format!("invalid package name `{pkg}`"));
@@ -436,6 +442,7 @@ impl Manifest {
             let at = format!("[install.{}]", os.key());
             match o.source() {
                 Err(e) => p.push(format!("{at}: {e}")),
+                Ok(Source::Package(m)) if m.builds_with_rustc() => p.push(format!("{at}: {}", built_by_rustc(m.key()))),
                 Ok(Source::Package(_)) => match &o.package {
                     Some(pkg) if is_valid_package(pkg) => {}
                     _ => p.push(format!("{at}: package installs need a valid `package`")),
@@ -648,7 +655,6 @@ repository = "https://github.com/a/b"
 [packages]
 brew = "x"
 homebrew-cask = "x-app"
-cargo = "x-cli"
 [install.windows]
 type = "winget"
 package = "A.X"
@@ -657,11 +663,23 @@ package = "A.X"
         )
         .unwrap();
         use Manager::*;
-        assert_eq!(m.managers(), [Winget, Homebrew, CargoBinstall, Cargo]);
+        assert_eq!(m.managers(), [Winget, Homebrew]);
         assert_eq!(m.package(Winget), Some("A.X"));
         assert_eq!(m.package(HomebrewCask), Some("x-app"));
-        assert_eq!(m.package(CargoBinstall), Some("x-cli"));
         assert_eq!(m.package(Scoop), None);
+    }
+
+    #[test]
+    fn packages_built_by_rustc_are_refused() {
+        let app = "name = \"x\"\nrepository = \"https://github.com/a/b\"\n";
+        for entry in [
+            "[packages]\ncargo = \"x\"\n",
+            "[packages]\ncargo-binstall = \"x\"\n",
+            "[install.linux]\ntype = \"cargo\"\npackage = \"x\"\n",
+        ] {
+            let e = Manifest::parse(&format!("{app}{entry}"), "x").unwrap_err();
+            assert!(e.contains("compiled by rustc, not Rattle"), "{e}");
+        }
     }
 
     #[test]

@@ -11,8 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Pass,
-    /// Found something people are told about, such as a crate with a known
-    /// vulnerability. It does not stop the listing.
+    /// Found something people are told about. It does not stop the listing.
     Noted,
     /// Something that cannot show harm could not be confirmed, such as where
     /// the app comes from or a sandbox run with no Linux program. That does
@@ -117,18 +116,11 @@ pub struct Part {
 
 /// Checks every app gets from the later jobs. An app without one gets a
 /// [`Outcome::Human`] for it.
-pub const LATER_CHECKS: [&str; 4] = [DEPENDENCIES, FLAGS, SOURCE, SANDBOX];
-/// From the later jobs too, for an app that installs a downloaded file.
-pub const BUILD: &str = "Build match";
-pub const DEPENDENCIES: &str = "Dependencies";
+pub const LATER_CHECKS: [&str; 3] = [FLAGS, SOURCE, SANDBOX];
 pub const FLAGS: &str = "Red flags";
 pub const SOURCE: &str = "Source review";
 pub const SANDBOX: &str = "Sandbox run";
-pub const JOBS: [(&str, &[&str]); 3] = [
-    ("inspect", &[DEPENDENCIES, FLAGS, BUILD]),
-    ("source", &[SOURCE]),
-    ("sandbox", &[SANDBOX]),
-];
+pub const JOBS: [(&str, &[&str]); 3] = [("inspect", &[FLAGS]), ("source", &[SOURCE]), ("sandbox", &[SANDBOX])];
 
 pub struct Verdict {
     pub comment: String,
@@ -138,13 +130,19 @@ pub struct Verdict {
 }
 
 /// The only checks that can stop an app: whether its files or its source
-/// look like malware, and whether its manifest could be read at all.
-const DECIDES: [&str; 3] = [super::review::VIRUSTOTAL, SOURCE, super::review::MANIFEST];
+/// look like malware, whether it is a Rattle program, and whether its
+/// manifest could be read at all.
+const DECIDES: [&str; 4] = [
+    super::review::VIRUSTOTAL,
+    SOURCE,
+    super::compiled::COMPILED,
+    super::review::MANIFEST,
+];
 
 /// Checks of who made the app and whether its files were built from its
 /// source, not of what they do. When one cannot decide, the app is labelled
 /// Unverified build when the build is not proven.
-const ORIGIN: [&str; 3] = [super::review::PROVENANCE, super::review::PUBLISHER, BUILD];
+const ORIGIN: [&str; 2] = [super::review::PROVENANCE, super::review::PUBLISHER];
 
 /// A check outside [`DECIDES`] that did not pass is told, not obeyed: ➖ for
 /// where the app comes from, ⚠️ for anything else it found.
@@ -173,9 +171,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
         return None;
     }
     for app in &mut apps {
-        let downloads = app.target.as_ref().is_some_and(|t| !t.files.is_empty());
-        let expected = LATER_CHECKS.into_iter().chain(downloads.then_some(BUILD));
-        for name in expected {
+        for name in LATER_CHECKS {
             match parts.iter().find(|p| p.app == app.id && p.check.name == name) {
                 Some(p) => app.checks.push(p.check.clone()),
                 None => {
@@ -277,7 +273,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
         "{MARKER}\n{recheck}## New app check\n\n{head}\n\n{body}{badges}---\n\
          To run the check again, for example after a new release, a maintainer adds the `recheck` label. \
          A push that changes no manifest does not run it again.\n\n\
-         Each new app is checked before it is listed: how its files were built, what its source does, \
+         Each new app is checked before it is listed: whether Rattle compiled it, how its files were built, what its source does, \
          what it does when it runs, who publishes it and, for a new project, VirusTotal's verdict. \
          [Contributing guide](https://github.com/Bigchaka02/RattleYard/blob/main/CONTRIBUTING.md#how-a-new-app-is-checked)\n"
     );
@@ -367,19 +363,15 @@ fn tip(check: &str, outcome: Outcome) -> Option<&'static str> {
             "if an engine flags a file by mistake, ask that vendor to review it \
              (for Microsoft Defender, [submit the file](https://www.microsoft.com/en-us/wdsi/filesubmission))."
         }
-        DEPENDENCIES => {
-            "update or replace the crates named above, or build from crates.io releases instead of \
-             copies RattleYard cannot compare with them."
+        super::compiled::COMPILED => {
+            "release a Linux x86-64 program that `rattle build` made. `rattleyard-registry inspect <file>` says \
+             what a file is before you publish it."
         }
         FLAGS => "each one is a pattern malware uses. Remove it if you can; if the app needs it, say why here.",
         SOURCE => "each finding names a file and line. Fix what you can, or reply here with why it is safe.",
         SANDBOX => {
             "make `--help` and `--version` print and exit, without using the network, starting other \
              programs or writing outside the app's own folders."
-        }
-        BUILD => {
-            "build the release from the tagged source with its `Cargo.lock` (`cargo build --locked`), \
-             so every crate in the programs is in it."
         }
         _ => return None,
     })
@@ -931,7 +923,7 @@ mod tests {
     #[test]
     fn every_later_check_has_one_job() {
         let mut owned: Vec<&str> = JOBS.iter().flat_map(|(_, checks)| *checks).copied().collect();
-        let mut expected: Vec<&str> = LATER_CHECKS.into_iter().chain([BUILD]).collect();
+        let mut expected: Vec<&str> = LATER_CHECKS.into_iter().collect();
         owned.sort();
         expected.sort();
         assert_eq!(owned, expected);
@@ -954,25 +946,6 @@ mod tests {
         );
         assert!(v.comment.contains("It is listed either way"), "{}", v.comment);
         assert!(v.comment.contains("After the merge"), "{}", v.comment);
-
-        let mut parts = passed("tool");
-        parts.push(part("tool", BUILD, Outcome::Human));
-        let mut downloads = app("tool", &[Outcome::Human]);
-        downloads.target = Some(Target {
-            owner: "o".into(),
-            repo: "r".into(),
-            tag: None,
-            downloads: true,
-            linux: None,
-            files: vec![FileRef {
-                name: "f".into(),
-                url: "u".into(),
-                sha256: None,
-            }],
-        });
-        let v = verdict(vec![downloads], parts, true).unwrap();
-        assert_eq!(v.outcome, Outcome::Unproven, "a build that does not match is listed");
-        assert!(v.comment.contains("| Build match | ➖"), "{}", v.comment);
     }
 
     #[test]
@@ -1001,9 +974,8 @@ mod tests {
     }
 
     #[test]
-    fn only_virustotal_and_the_source_review_stop_it() {
+    fn only_the_checks_that_decide_stop_it() {
         let parts = vec![
-            part("tool", DEPENDENCIES, Outcome::Human),
             part("tool", FLAGS, Outcome::Human),
             part("tool", SOURCE, Outcome::Pass),
             part("tool", SANDBOX, Outcome::Fail),
@@ -1021,8 +993,18 @@ mod tests {
             Outcome::Fail
         );
 
+        let mut foreign = app("tool", &[Outcome::Pass]);
+        foreign
+            .checks
+            .push(Check::new(crate::compiled::COMPILED, Outcome::Fail, "none"));
+        assert_eq!(
+            verdict(vec![foreign], parts.clone(), true).unwrap().outcome,
+            Outcome::Fail,
+            "not a Rattle program"
+        );
+
         let mut suspicious = parts;
-        suspicious[2] = part("tool", SOURCE, Outcome::Human);
+        suspicious[1] = part("tool", SOURCE, Outcome::Human);
         let v = verdict(vec![app("tool", &[Outcome::Pass])], suspicious, true).unwrap();
         assert_eq!(v.outcome, Outcome::Human);
     }
@@ -1275,7 +1257,6 @@ unlink("x") = 0
         let mut a = app("tool", &[Outcome::Human]);
         a.maker = Some("octo-cat".into());
         let parts = vec![
-            part("tool", DEPENDENCIES, Outcome::Pass),
             part("tool", FLAGS, Outcome::Pass),
             part("tool", SOURCE, Outcome::Human),
             part("tool", SANDBOX, Outcome::Pass),
@@ -1334,7 +1315,6 @@ unlink("x") = 0
     fn nobody_is_tagged_when_they_do_not_make_it_or_nothing_needs_them() {
         let parts = |o| {
             vec![
-                part("tool", DEPENDENCIES, o),
                 part("tool", FLAGS, o),
                 part("tool", SOURCE, o),
                 part("tool", SANDBOX, o),
