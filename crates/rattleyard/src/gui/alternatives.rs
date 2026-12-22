@@ -68,7 +68,7 @@ impl RattleYard {
                     "alternatives_to = [\"grep\"]",
                 ]))),
                 step("3", "Check it locally", "The registry tool resolves your latest release on all six platforms and tells you what is missing.", Some(code(&["rattleyard-registry validate registry"]))),
-                step("4", "Open a pull request", "Once merged, the daily registry build picks it up and every RattleYard sees it on the next sync.", None),
+                step("4", "Open a pull request", "Once merged, the registry build picks it up and every RattleYard sees it on the next sync.", None),
             ],
             link("Contribution guide", CONTRIBUTING),
         ]
