@@ -459,6 +459,11 @@ impl Manifest {
             {
                 p.push(format!("{at}: `sha256` must be 64 hex characters"));
             }
+            if o.url.is_some() && o.sha256.is_none() && self.kind == Kind::Application {
+                p.push(format!(
+                    "{at}: `url` needs the `sha256` of the file: without it, another file could take its place unseen"
+                ));
+            }
             if o.url.is_some() && o.asset_pattern.is_some() {
                 p.push(format!("{at}: use either `url` or `asset_pattern`, not both"));
             }
@@ -625,6 +630,7 @@ alternatives_to = [{ name = "git", relation = "partial", notes = "Different mode
 [install.windows]
 type = "exe"
 url = "https://example.com/download/windows.exe"
+sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 [install.macos]
 type = "github-release"
@@ -699,6 +705,7 @@ url = "http://insecure.example/x.tar.gz"
         assert!(err.contains("binary"));
         assert!(err.contains("package name"));
         assert!(err.contains("https"));
+        assert!(err.contains("`url` needs the `sha256`"));
     }
 
     #[test]

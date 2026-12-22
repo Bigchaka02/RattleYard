@@ -21,6 +21,10 @@ const MAX_DIRECT_UPLOAD: usize = 32 * 1024 * 1024;
 /// unsigned installers are common and rarely mean anything.
 pub const MAX_OTHER_FLAGS: u32 = 2;
 
+/// Fewer engines than this with an answer mean that the analysis is not done:
+/// a finished one of a Linux program has about 60.
+const MIN_ENGINES: u32 = 20;
+
 /// VirusTotal's page for a file: its report, or an offer to scan it.
 pub fn report_url(sha256: &str) -> String {
     format!("https://www.virustotal.com/gui/file/{}", sha256.to_ascii_lowercase())
@@ -63,9 +67,6 @@ impl Scan {
     pub fn from_report(sha256: &str, report: &Value) -> Option<Scan> {
         let attrs = report.get("data")?.get("attributes")?;
         let results = attrs.get("last_analysis_results")?.as_object()?;
-        if results.is_empty() {
-            return None;
-        }
         let category = |r: &Value| {
             r.get("category")
                 .and_then(Value::as_str)
@@ -74,6 +75,13 @@ impl Scan {
         };
         let flags = |c: &str| matches!(c, "malicious" | "suspicious");
         let verdicts: Vec<String> = results.values().map(category).collect();
+        let engines = verdicts
+            .iter()
+            .filter(|c| flags(c) || matches!(c.as_str(), "undetected" | "harmless"))
+            .count() as u32;
+        if engines < MIN_ENGINES {
+            return None;
+        }
         let mut flagged_by: Vec<String> = results
             .iter()
             .filter(|(_, r)| flags(&category(r)))
@@ -83,10 +91,7 @@ impl Scan {
         Some(Scan {
             sha256: sha256.to_ascii_lowercase(),
             flagged: verdicts.iter().filter(|c| flags(c)).count() as u32,
-            engines: verdicts
-                .iter()
-                .filter(|c| flags(c) || matches!(c.as_str(), "undetected" | "harmless"))
-                .count() as u32,
+            engines,
             defender: results.get("Microsoft").is_some_and(|r| flags(&category(r))),
             flagged_by,
         })
@@ -203,7 +208,16 @@ mod tests {
 
     const HASH: &str = "f7035818b0d36f88010875dc94336eada1059e1e2953cfd967c865c2a53f1771";
 
-    fn report(results: Value) -> Value {
+    /// `results`, with as many engines that found nothing as a finished
+    /// analysis has at least.
+    fn report(mut results: Value) -> Value {
+        for i in 0..MIN_ENGINES {
+            results[format!("Engine {i}")] = json!({ "category": "undetected" });
+        }
+        unfinished(results)
+    }
+
+    fn unfinished(results: Value) -> Value {
         json!({ "data": { "attributes": { "last_analysis_results": results } } })
     }
 
@@ -240,7 +254,7 @@ mod tests {
             Scan {
                 sha256: HASH.into(),
                 flagged: 1,
-                engines: 3,
+                engines: MIN_ENGINES + 3,
                 defender: false,
                 flagged_by: vec!["Trapmine".into()],
             }
@@ -272,7 +286,11 @@ mod tests {
 
     #[test]
     fn an_unfinished_analysis_is_no_scan() {
-        assert_eq!(Scan::from_report(HASH, &report(json!({}))), None);
+        assert_eq!(Scan::from_report(HASH, &unfinished(json!({}))), None);
+        // Most engines have not answered, so what the others say is no verdict.
+        let mut early = report(json!({}));
+        early["data"]["attributes"]["last_analysis_results"]["Engine 0"] = json!({ "category": "timeout" });
+        assert_eq!(Scan::from_report(HASH, &early), None);
         assert_eq!(Scan::from_report(HASH, &json!({ "data": { "attributes": {} } })), None);
     }
 }
