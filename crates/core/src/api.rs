@@ -40,8 +40,9 @@ pub struct AppRecord {
     /// programs are not Rattle's). Null: not looked up.
     pub rattle: Option<crate::rattle::Kind>,
     /// Whether the offered release was built with its proofs checked, as far
-    /// as the project says. RattleYard does not check proofs itself.
-    pub proof: Proof,
+    /// as the project says. RattleYard does not check proofs itself. Null for
+    /// anything but an application.
+    pub proof: Option<Proof>,
     /// The service this is an unofficial client for.
     pub unofficial: Option<String>,
     /// Under 1,000 stars, and under 100 or under six months old: RattleYard does not check

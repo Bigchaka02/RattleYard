@@ -921,8 +921,8 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(kind) = a.rattle() {
                 say!("  Compiled by Rattle: {}", kind.label());
             }
-            let receipt = receipts::load(&ctx.paths, a.id());
-            if let Some((label, proof)) = proof::shown(a, ctx.host.platform, receipt.as_ref()) {
+            let installed = receipts::load(&ctx.paths, a.id());
+            if let Some((label, proof)) = proof::shown(a, ctx.host.platform, installed.as_ref()) {
                 say!("  {label}: {}", proof.note);
                 if let Some(page) = &proof.evidence {
                     say!("    {}", api::clean(page, rattleyard_core::features::URL_MAX));
@@ -953,13 +953,12 @@ pub fn run(cmd: Command) -> Result<()> {
             if !managers.is_empty() {
                 say!("  Also from:  {}", managers.join(", "));
             }
-            let installed = receipts::load(&ctx.paths, a.id());
             let step = if installed.is_some() { "Update: " } else { "Install:" };
             match install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked) {
                 Ok(p) => {
                     say!("  {step}    {} ({})", p.summary(), p.verification.label());
-                    // Said above already.
-                    for n in p.notes.iter().filter(|n| **n != proof::of(a).line()) {
+                    let said = proof::of(a).map(|p| p.line());
+                    for n in p.notes.iter().filter(|n| said.as_ref() != Some(n)) {
                         say!("              {n}");
                     }
                 }
@@ -1338,12 +1337,7 @@ pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
 /// Empty when nothing is known.
 fn feature_lines(index: &Index, a: &registry::App) -> Vec<String> {
     // What it says of the proofs has a line of its own.
-    let mut claims = a
-        .meta
-        .features
-        .iter()
-        .filter(|c| c.feature != proof::FEATURE)
-        .peekable();
+    let mut claims = proof::other_claims(a).peekable();
     if claims.peek().is_none() {
         return Vec::new();
     }

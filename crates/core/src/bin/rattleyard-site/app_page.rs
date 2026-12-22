@@ -97,12 +97,7 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// What the app is known to have, one row per claim in the project's own
 /// words. Features without a claim are unknown and left out.
 fn feature_claims(index: &Index, app: &App) -> String {
-    let mut claims = app
-        .meta
-        .features
-        .iter()
-        .filter(|c| c.feature != proof::FEATURE)
-        .peekable();
+    let mut claims = proof::other_claims(app).peekable();
     if claims.peek().is_none() {
         return String::new();
     }
@@ -233,8 +228,7 @@ pub(super) fn callouts(app: &App) -> String {
     if let Some(note) = app.partial_rattle_note() {
         let _ = writeln!(out, "<p class=\"callout part\">{}</p>", esc(&note));
     }
-    if app.manifest.kind == Kind::Application {
-        let proof = proof::of(app);
+    if let Some(proof) = proof::of(app) {
         let class = match proof.status {
             proof::Status::Checked => "part",
             proof::Status::Skipped => "warn",
@@ -480,11 +474,8 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
     if let Some(l) = license(app) {
         facts["license"] = json!(l);
     }
-    let has: Vec<&str> = app
-        .meta
-        .features
-        .iter()
-        .filter(|c| c.feature != proof::FEATURE && c.state == State::Yes && c.checked.is_some() && c.os.is_empty())
+    let has: Vec<&str> = proof::other_claims(app)
+        .filter(|c| c.state == State::Yes && c.checked.is_some() && c.os.is_empty())
         .map(|c| index.feature_name(&c.feature))
         .collect();
     if m.kind == Kind::Application && !has.is_empty() {

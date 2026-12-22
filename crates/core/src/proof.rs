@@ -94,7 +94,18 @@ pub fn stale_claim(app: &App) -> Option<&str> {
     stale(app, claim(app)?)
 }
 
-pub fn of(app: &App) -> Proof {
+/// What there is to say of the proofs of the release on offer. `None` for
+/// anything but an application: there is no program to speak of.
+pub fn of(app: &App) -> Option<Proof> {
+    (app.manifest.kind == manifest::Kind::Application).then(|| judge(app))
+}
+
+/// What the app is said to have besides its proofs, which are shown apart.
+pub fn other_claims(app: &App) -> impl Iterator<Item = &Claim> {
+    app.meta.features.iter().filter(|c| c.feature != FEATURE)
+}
+
+fn judge(app: &App) -> Proof {
     let Some(c) = claim(app) else {
         return proof(Status::Unknown, Status::Unknown.note().into(), None);
     };
@@ -169,15 +180,12 @@ fn runs_elsewhere(app: &App) -> bool {
         || filter.is_some_and(|f| !matches!(assets::resolve(&app.meta.assets, arm, f), Resolution::NoMatch(_)))
 }
 
-/// The proofs as someone on `platform` sees them on the app, with their
-/// label. `None` on any system but Linux x86-64, whose file they are about.
-/// For another file than the one `installed` came from, the label names the
-/// release: "Proofs checked in 0.3.0".
+/// [`of`] as someone on `platform` sees it on the app, with its label. `None`
+/// on any system but Linux x86-64, whose file it is about. For another file
+/// than the one `installed` came from, the label names the release: "Proofs
+/// checked in 0.3.0".
 pub fn shown(app: &App, platform: Platform, installed: Option<&Receipt>) -> Option<(String, Proof)> {
-    if app.manifest.kind != manifest::Kind::Application || !platform.runs_what_rattle_makes() {
-        return None;
-    }
-    let proof = of(app);
+    let proof = of(app).filter(|_| platform.runs_what_rattle_makes())?;
     let label = match (installed, app.meta.latest_version.as_deref()) {
         (Some(r), Some(v)) if !came_from_it(app, r) => format!("{} in {}", proof.label, version::display(v)),
         _ => proof.label.to_string(),
@@ -214,7 +222,7 @@ fn proof(status: Status, note: String, claim: Option<&Claim>) -> Proof {
 
 /// [`of`] as the state of a feature, for search, filters and comparisons.
 pub fn state(app: &App) -> Option<State> {
-    match of(app).status {
+    match of(app)?.status {
         Status::Checked => Some(State::Yes),
         Status::Partly => Some(State::Partial),
         Status::Skipped => Some(State::No),
@@ -264,7 +272,7 @@ mod tests {
             (None, native, Status::Unknown),
         ] {
             let app = app(state, kind);
-            let p = of(&app);
+            let p = of(&app).unwrap();
             assert_eq!((p.status, p.label), (status, status.label()), "{state:?} {kind:?}");
             assert_eq!(p.evidence.is_some(), state.is_some());
             assert_eq!(state_of(&app, FEATURE, None), super::state(&app));
@@ -274,9 +282,14 @@ mod tests {
             }
         }
         let mut app = app(Some(State::Yes), native);
-        assert!(of(&app).note.contains("RattleYard has not repeated the check."));
+        assert!(
+            of(&app)
+                .unwrap()
+                .note
+                .contains("RattleYard has not repeated the check.")
+        );
         app.meta.platforms.push(Os::Macos);
-        assert!(of(&app).note.ends_with("Rattle compiles for no other system."));
+        assert!(of(&app).unwrap().note.ends_with("Rattle compiles for no other system."));
     }
 
     const LINUX: Platform = Platform {
@@ -295,7 +308,10 @@ mod tests {
             ..LINUX
         };
         assert!(shown(&app, LINUX, None).is_some() && shown(&app, arm, None).is_none());
-        assert!(!of(&app).note.contains("only"), "{}", of(&app).note);
+        let mut library = app.clone();
+        library.manifest.kind = manifest::Kind::Library;
+        assert_eq!((of(&library), shown(&library, LINUX, None)), (None, None), "no program");
+        assert!(!of(&app).unwrap().note.contains("only"), "{}", of(&app).unwrap().note);
         app.manifest.install.clear();
         app.meta.assets.push(crate::assets::Asset {
             name: "tool-aarch64-linux.tar.gz".into(),
@@ -304,7 +320,7 @@ mod tests {
             digest: None,
         });
         assert!(
-            of(&app).note.contains("Linux x86-64 download only"),
+            of(&app).unwrap().note.contains("Linux x86-64 download only"),
             "ARM64 Linux counts too"
         );
     }
@@ -345,7 +361,7 @@ mod tests {
 
     #[test]
     fn only_the_projects_own_answer_is_put_in_its_mouth() {
-        let by_project = |state, kind| of(&app(Some(state), Some(kind))).by_project;
+        let by_project = |state, kind| of(&app(Some(state), Some(kind))).unwrap().by_project;
         assert!(by_project(State::Yes, Kind::Native) && by_project(State::Partial, Kind::Mixed));
         assert!(!by_project(State::Yes, Kind::Mixed), "lowered by what the file showed");
     }
@@ -370,7 +386,7 @@ mod tests {
             assert_eq!(stale_claim(&app), None, "the same release");
             app.meta.latest_version = Some("v0.4.0".into());
             assert_eq!(stale_claim(&app), Some("v0.3.0"));
-            let p = of(&app);
+            let p = of(&app).unwrap();
             assert_eq!(p.status, Status::Unknown);
             assert_eq!(p.note, format!("{was}; not looked at for v0.4.0 yet."));
             assert_eq!(state_of(&app, FEATURE, None), None, "no filter counts it");

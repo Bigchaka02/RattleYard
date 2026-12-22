@@ -3,7 +3,7 @@
 use crate::home::ink;
 use crate::layout::star_count;
 use crate::text::{esc, updated_at};
-use rattleyard_core::manifest::{Kind, Relation};
+use rattleyard_core::manifest::Relation;
 use rattleyard_core::platform::Os;
 use rattleyard_core::proof;
 use rattleyard_core::registry::{App, Index};
@@ -164,10 +164,9 @@ pub(super) fn card_replacing(app: &App, old: &[String], direct: bool) -> String 
 /// What is known of the proofs of the offered release, in two words with the
 /// whole of it on hover.
 pub(super) fn proof_mark(app: &App) -> String {
-    if app.manifest.kind != Kind::Application {
+    let Some(proof) = proof::of(app) else {
         return String::new();
-    }
-    let proof = proof::of(app);
+    };
     let class = match proof.status {
         proof::Status::Checked => "yes",
         proof::Status::Partly | proof::Status::Skipped => "partly",

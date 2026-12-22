@@ -429,10 +429,9 @@ fn proof_note(app: &App, host: &Host, p: &Plan) -> Option<String> {
                 app.meta.rattle.as_ref().map_or("", |d| d.file.as_str())
             ))
         }
-        Action::Download { .. } => {
-            let proof = proof::of(app);
-            (proof.status != proof::Status::Checked).then(|| proof.line())
-        }
+        Action::Download { .. } => proof::of(app)
+            .filter(|p| p.status != proof::Status::Checked)
+            .map(|p| p.line()),
         Action::Package { manager, .. } => app.rattle().map(|_| {
             format!(
                 "Proofs unknown: RattleYard has not looked at how the package in {} was built.",

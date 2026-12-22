@@ -2132,8 +2132,7 @@ impl RattleYard {
 /// a link to the page that says so. `None` when nothing is known: a feature
 /// with no claim is unknown, so it is left out, never shown as missing.
 fn features<'a>(index: &'a Index, app: &'a App) -> Option<Element<'a, Message>> {
-    let claims = app.meta.features.iter().filter(|c| c.feature != proof::FEATURE);
-    let rows: Vec<_> = claims.map(|c| feature_row(index, c)).collect();
+    let rows: Vec<_> = proof::other_claims(app).map(|c| feature_row(index, c)).collect();
     if rows.is_empty() {
         return None;
     }
@@ -2644,7 +2643,7 @@ mod tests {
             width,
             logo,
             meta,
-            Some((proof::of(app).label.into(), proof::of(app))),
+            proof::of(app).map(|p| (p.label.into(), p)),
             Vec::new(),
         )
     }

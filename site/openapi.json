@@ -192,7 +192,7 @@
           "stars": { "type": ["integer", "null"], "description": "null: not known." },
           "license": { "type": ["string", "null"] },
           "rattle": { "type": ["string", "null"], "enum": ["native", "mixed", "partly", null], "description": "How Rattle built its programs, read from the Linux x86-64 download. native: all compiled and linked by Rattle. mixed: compiled by Rattle and joined with C or Rust code. partly: some of its programs are not Rattle's. null: not looked at." },
-          "proof": { "$ref": "#/components/schemas/Proof" },
+          "proof": { "oneOf": [{ "$ref": "#/components/schemas/Proof" }, { "type": "null" }], "description": "null: not an application." },
           "unofficial": { "type": ["string", "null"], "description": "The service this is an unofficial client for." },
           "new_project": { "type": "boolean", "description": "Under 1,000 stars, and under 100 stars or under six months old. RattleYard reviewed it when it was listed and checks where each release's files come from, but does not review each release's code, and few people use it yet." },
           "verified_build": { "type": ["boolean", "null"], "description": "true: every file RattleYard downloads came from GitHub Actions in the app's own repository (attested by GitHub, or uploaded from a tag on the default branch). false: at least one did not, so it may have been built on someone's own computer. null: it installs only through package managers, or was not looked up yet." },
