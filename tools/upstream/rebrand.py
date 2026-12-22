@@ -174,7 +174,8 @@ TEST_FILES = r"/tests/|tests?\.rs$|/test_support\.rs$"
 CHECK = r"rustyard|\boxidi[sz]"
 CHECK_ALLOWS = [
     "LICENSE", "NOTICE.md", "README.md", "packaging/linux/copyright", "crates/core/src/credits.rs",
-    "docs/guides/upstream-sync.md", "tools/upstream/rebrand.py",
+    # Written by hand; they say what came from Rustyard.
+    "CONTRIBUTING.md", "docs/", "tools/upstream/rebrand.py",
 ]
 
 # ------------------------------------------------------------ the machinery
@@ -355,7 +356,7 @@ def check(tree):
         paths = [str(p.relative_to(tree)) for p in tree.rglob("*") if p.is_file()]
     found = []
     for path in sorted(paths):
-        if path in CHECK_ALLOWS:
+        if matches(path, CHECK_ALLOWS):
             continue
         if re.search(CHECK, path, re.I):
             found.append(f"{path}: the file's name")
