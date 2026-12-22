@@ -50,7 +50,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Search applications, or what they replace ("vscode", "grep").
+    /// Search applications, or what they replace ("jq", "gzip").
     Search {
         query: Vec<String>,
         /// Print the results as JSON, for scripts and AI agents.
@@ -123,7 +123,7 @@ pub enum Command {
         yes: bool,
     },
     /// Install an application and let it take over the old program's name in
-    /// your terminals ("rattleyard replace eza" makes `ls` open eza).
+    /// your terminals ("rattleyard replace gz" makes `gzip` open gz).
     Replace {
         app: String,
         /// Make the old name stop working instead of opening the new app.
@@ -352,7 +352,7 @@ impl Ctx {
     /// Offline is fine: the cached registry is used.
     pub(crate) fn sync(&mut self) {
         if let Err(e) = self.refresh() {
-            warn!("note: using the cached registry ({e})");
+            warn!("note: {}", registry::not_refreshed(&e, &self.index));
         }
         self.warn_pulled();
     }
@@ -829,10 +829,10 @@ pub fn run(cmd: Command) -> Result<()> {
                     tags.push("installed".into());
                 }
                 say!(
-                    "{:<14} {:<55} {:>7}★  {}",
+                    "{:<14} {:<55} {:>8}  {}",
                     a.id(),
                     truncate(a.description(), 55),
-                    a.meta.stars,
+                    a.star_count().map(|n| format!("{n}★")).unwrap_or_default(),
                     tags.join(", ")
                 );
             }
@@ -902,7 +902,9 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(l) = &a.meta.license {
                 say!("  License:    {l}");
             }
-            say!("  Stars:      {}", a.meta.stars);
+            if let Some(n) = a.star_count() {
+                say!("  Stars:      {n}");
+            }
             if let Some(kind) = a.rattle() {
                 say!("  Compiled by Rattle: {}", kind.label());
             }
@@ -1220,7 +1222,7 @@ pub fn run(cmd: Command) -> Result<()> {
             }
             ctx.warn_pulled();
             if installed.is_empty() {
-                say!("Nothing installed yet. Try `rattleyard search grep`.");
+                say!("Nothing installed yet. Try `rattleyard search jq`.");
             }
             let updates = install::updates(&ctx.index, &installed);
             for r in installed {
@@ -1275,7 +1277,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 Err(_) => {}
             }
             ctx.warn_pulled();
-            refreshed?;
+            refreshed.map_err(|e| rattleyard_core::Error::new(registry::not_refreshed(&e, &ctx.index)))?;
         }
         Command::Path { add } => {
             say!("Programs are installed to {}", ctx.paths.bin.display());

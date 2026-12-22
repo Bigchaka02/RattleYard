@@ -28,9 +28,9 @@ args = ["mcp"]</code></pre>
 <p>A read-only MCP server for agents that cannot run programs, such as claude.ai and ChatGPT. It searches the registry and returns details and alternatives. It installs nothing.</p>
 {add_web}
 <h2 id="api">{px_search}Search API</h2>
-<pre><code>GET {api}/v1/search?q=postman
-GET {api}/v1/alternatives/vscode
-GET {api}/v1/apps/ripgrep</code></pre>
+<pre><code>GET {api}/v1/search?q=json
+GET {api}/v1/alternatives/jq
+GET {api}/v1/apps/rjq</code></pre>
 <p>Search ranks results the way RattleYard does: searching for a program you use finds what replaces it, and with several words, apps that match more of them come first. <code>os</code> (<code>windows</code>, <code>macos</code>, <code>linux</code>) ranks apps for that system first. <code>category</code>, <code>os_only=true</code>, <code>gui</code> (<code>true</code> or <code>false</code>), <code>kind</code> (<code>application</code>, <code>library</code>, <code>framework</code>) and <code>license</code> (<code>permissive</code>, <code>copyleft</code>) narrow the results; <code>limit</code> caps them. Queries are not logged.</p>
 <h2>{px_list}Data files</h2>
 <p>The whole registry as JSON, rebuilt after every change. No key, no limit, any origin.</p>
@@ -155,7 +155,7 @@ pub(super) fn why_page(index: &Index) -> String {
 <p class="intro"><a href="{based_on_url}">{based_on}</a> does this for programs written in another language. RattleYard does it for Rattle.</p></header>
 <div class="doc">
 <h2>{px_bubble}The question behind it</h2>
-<p>Rattle is new, and the programs written in it are spread over many repositories. You find one if you already know its name. Most people come from the other end: I use VS Code, or grep. Is there something written in Rattle that does that job, and how close does it get?</p>
+<p>Rattle is new, and the programs written in it are spread over many repositories. You find one if you already know its name. Most people come from the other end: I use jq, or Hugo. Is there something written in Rattle that does that job, and how close does it get?</p>
 <p>Each of these projects also ships in its own way: an archive on GitHub, a Homebrew formula, a WinGet package, <code>cargo install</code>. Use several of them and you install each one a different way, then update each one the way you installed it.</p>
 <p>RattleYard answers the question, then installs what you pick, the same way on Windows, macOS and Linux.</p>
 <h2>{px_search}Search by what you already use</h2>

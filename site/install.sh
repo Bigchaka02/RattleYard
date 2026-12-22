@@ -156,7 +156,7 @@ main() {
 	fi
 
 	say ""
-	say "Try: rattleyard search grep"
+	say "Try: rattleyard search jq"
 }
 
 main "$@"

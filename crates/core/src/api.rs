@@ -32,7 +32,8 @@ pub struct AppRecord {
     pub platforms: Vec<Os>,
     pub latest_version: Option<String>,
     pub released_at: Option<String>,
-    pub stars: u64,
+    /// `None`: not known.
+    pub stars: Option<u64>,
     pub license: Option<String>,
     /// How Rattle built its programs, read from the Linux x86-64 download:
     /// `native`, `mixed` (joined with C or Rust code) or `partly` (some
@@ -373,7 +374,7 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
         platforms: Os::ALL.iter().copied().filter(|o| app.supports(*o)).collect(),
         latest_version: meta.latest_version.clone(),
         released_at: meta.released_at.clone(),
-        stars: meta.stars,
+        stars: app.star_count(),
         license: meta
             .license
             .clone()

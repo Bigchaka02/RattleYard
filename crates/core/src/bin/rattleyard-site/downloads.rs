@@ -221,7 +221,7 @@ fn verdict(v: Verification) -> (&'static str, &'static str, &'static str) {
         Verification::RegistryPin => (
             "ok",
             "Registry checksum",
-            "The file must match the SHA-256 recorded in RattleYard's reviewed registry entry.",
+            "The file must match the SHA-256 recorded in RattleYard's registry. That shows it is the file the registry listed, not who built it.",
         ),
         Verification::GithubDigest => (
             "digest",
@@ -447,6 +447,7 @@ mod tests {
         app.manifest.install.clear();
         app.meta.latest_version = Some("v1.0.0".into());
         app.meta.attested = vec!["a".repeat(64)];
+        app.meta.repo_id = Some(1);
         app.meta.assets = files;
         section(&app_page(&index, index.app("ripgrep").unwrap())).to_string()
     }

@@ -220,7 +220,7 @@ fn why_rattleyard() -> String {
             (
                 "search",
                 "Search by what you use",
-                "Type <code>vscode</code>, <code>grep</code> or <code>postman</code>. Each match says whether it is a drop-in or similar, and what it can’t do yet."
+                "Type <code>jq</code>, <code>gzip</code> or <code>wireshark</code>. Each match says whether it is a drop-in or similar, and what it can’t do yet."
             ),
             (
                 "verified",
@@ -230,7 +230,7 @@ fn why_rattleyard() -> String {
             (
                 "molt",
                 "Molt your computer",
-                "Finds programs you already have that a Rattle app can replace, and can make <code>ls</code> open eza."
+                "Finds programs you already have that a Rattle app can replace, and can make <code>gzip</code> open gz."
             ),
             (
                 "native",
@@ -282,7 +282,7 @@ pub(super) fn home(index: &Index) -> String {
 <p class="lede">The RattleYard store has {n} free apps written in Rattle, for Windows, Mac and Linux.</p>
 <form role="search" action="/" method="get" class="search">
 <label class="sr" for="q">Search by the program you use</label>
-{search}<input id="q" name="q" type="search" placeholder="Search a program you use, like VS Code" autocomplete="off" autofocus role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"><kbd aria-hidden="true">/</kbd>
+{search}<input id="q" name="q" type="search" placeholder="Search a program you use, like jq" autocomplete="off" autofocus role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"><kbd aria-hidden="true">/</kbd>
 <ul id="suggest" class="suggest" role="listbox" aria-label="Matching apps" hidden></ul>
 </form>
 <p class="next"><a class="browse" href="#apps">Browse all {n} apps{arrow}</a><a class="app-link" href="#app"><img src="/favicon.png" width="18" height="18" alt="">Get the desktop app</a></p>
@@ -361,7 +361,7 @@ pub(super) fn home(index: &Index) -> String {
     body.push_str(&json_ld(graph));
     layout(
         "RattleYard: find and install Rattle alternatives to the apps you use",
-        "Free, open-source app store for apps written in Rattle. Find Rattle alternatives to VS Code, grep or Postman and install them on Windows, macOS and Linux.",
+        "Free, open-source app store for apps written in Rattle. Find Rattle alternatives to jq, gzip or Hugo and install them on Linux.",
         "",
         &body,
     )

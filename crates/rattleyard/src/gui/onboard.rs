@@ -167,6 +167,8 @@ fn pick_lead(drop_ins: usize, similar: usize) -> String {
 /// What someone might type for an old command, to show the new one answer.
 fn example(old: &str) -> String {
     match old {
+        "jq" => "jq '.name' package.json".into(),
+        "gzip" => "gzip -k notes.txt".into(),
         "grep" => "grep -r TODO src".into(),
         "ls" => "ls -la".into(),
         "cat" => "cat README.md".into(),

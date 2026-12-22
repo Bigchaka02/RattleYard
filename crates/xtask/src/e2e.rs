@@ -6,14 +6,7 @@ use crate::programs::{find_in_path, is_executable};
 
 type Result<T = ()> = std::result::Result<T, String>;
 
-const OS: &str = if cfg!(target_os = "macos") {
-    "macos"
-} else if cfg!(windows) {
-    "windows"
-} else {
-    "linux"
-};
-const EXE: &str = std::env::consts::EXE_SUFFIX;
+const OS: &str = std::env::consts::OS;
 
 pub fn run(rattleyard: &Path) -> Result {
     let dirs = Dirs::find()?;
@@ -23,132 +16,74 @@ pub fn run(rattleyard: &Path) -> Result {
         command
     };
 
+    // Nothing here starts an installed program: they are other people's, and
+    // the compatibility workflow does that on a machine of its own.
     step("search");
-    status(&mut ry(&["sync"]))?;
     check(
-        stdout(&mut ry(&["search", "grep"]))?.contains("ripgrep"),
-        "search does not find ripgrep",
+        stdout(&mut ry(&["search", "jq"]))?.contains("rjq"),
+        "search does not find rjq",
     )?;
+    if OS != "linux" {
+        println!("\nRattle programs run on Linux only, so there is nothing to install on {OS}.");
+        return Ok(());
+    }
 
     step("archive with one program");
-    status(&mut ry(&["install", "ripgrep", "--yes"]))?;
-    let rg = dirs.bin.join(format!("rg{EXE}"));
-    check(
-        stdout(Command::new(&rg).arg("--version"))?.contains("ripgrep"),
-        "rg does not run",
-    )?;
-    check(stdout(&mut ry(&["list"]))?.contains("ripgrep"), "ripgrep is not listed")?;
+    status(&mut ry(&["install", "rjq", "--yes"]))?;
+    let rjq = dirs.bin.join("rjq");
+    check(is_executable(&rjq), "rjq is not in the bin directory")?;
+    check(stdout(&mut ry(&["list"]))?.contains("rjq"), "rjq is not listed")?;
 
     step("update");
-    let receipt = dirs.data.join("receipts").join("ripgrep.toml");
+    let receipt = dirs.data.join("receipts").join("rjq.toml");
     write(&receipt, &with_version(&read(&receipt)?, "0.0.1"))?;
-    status(&mut ry(&["update", "ripgrep", "--yes"]))?;
-    check(
-        stdout(Command::new(&rg).arg("--version"))?.contains("ripgrep"),
-        "rg does not run after the update",
-    )?;
+    status(&mut ry(&["update", "rjq", "--yes"]))?;
+    check(is_executable(&rjq), "rjq is gone after the update")?;
     check(
         !read(&receipt)?.contains("\"0.0.1\""),
         "the update did not change the version",
     )?;
 
-    step("program that needs the files next to it");
-    status(&mut ry(&["install", "helix", "--yes"]))?;
-    let hx = dirs.bin.join(if OS == "windows" { "hx.cmd" } else { "hx" });
-    check(
-        contains_ci(&stdout(Command::new(&hx).arg("--version"))?, "helix"),
-        "hx does not run",
-    )?;
-    let health = stdout(Command::new(&hx).args(["--health", "rust"]))?;
-    check(
-        health
-            .lines()
-            .any(|line| contains_ci(line, "highlight") && line.contains('✓')),
-        "hx does not find its runtime files",
-    )?;
+    step("bare program");
+    status(&mut ry(&["install", "gz", "--yes"]))?;
+    let gz = dirs.bin.join("gz");
+    check(is_executable(&gz), "gz is not in the bin directory")?;
 
     step("windowed app");
-    let gui = if OS == "windows" { "alacritty" } else { "sniffnet" };
-    status(&mut ry(&["install", gui, "--yes"]))?;
-    let desktop_entry = dirs.menu.join("rattleyard-sniffnet.desktop");
-    match OS {
-        "windows" => check(dirs.menu.join("Alacritty.lnk").is_file(), "no Start menu entry")?,
-        "macos" => {
-            check(
-                is_executable(&dirs.apps.join("Sniffnet.app/Contents/MacOS/sniffnet")),
-                "Sniffnet.app is missing",
-            )?;
-            let mounted = Command::new("hdiutil").arg("info").output().is_ok_and(|info| {
-                info.status.success() && contains_ci(&String::from_utf8_lossy(&info.stdout), "sniffnet")
-            });
-            check(!mounted, "the disk image is still mounted")?;
-        }
-        _ => {
-            check(desktop_entry.is_file(), "no launcher")?;
-            let valid = Command::new("desktop-file-validate").arg(&desktop_entry).status();
-            check(valid.is_ok_and(|s| s.success()), "the launcher is not valid")?;
-            let program = read(&desktop_entry)?
-                .lines()
-                .find_map(|line| line.strip_prefix("Exec=\"")?.strip_suffix('"').map(PathBuf::from));
-            check(
-                program.is_some_and(|p| is_executable(&p)),
-                "the launcher does not point to a program",
-            )?;
-        }
+    status(&mut ry(&["install", "mojian", "--yes"]))?;
+    let desktop_entry = dirs.menu.join("rattleyard-mojian.desktop");
+    check(desktop_entry.is_file(), "no launcher")?;
+    if find_in_path("desktop-file-validate").is_some() {
+        status(Command::new("desktop-file-validate").arg(&desktop_entry))?;
     }
+    let program = read(&desktop_entry)?
+        .lines()
+        .find_map(|line| line.strip_prefix("Exec=\"")?.strip_suffix('"').map(PathBuf::from));
+    check(
+        program.is_some_and(|p| is_executable(&p)),
+        "the launcher does not point to a program",
+    )?;
 
-    if in_ci() && OS != "windows" {
+    if in_ci() {
         step("replace and restore");
-        let shell = if OS == "macos" { "zsh" } else { "bash" };
-        let home = home()?;
-        touch(&home.join(format!(".{shell}rc")))?;
-        let shell_path = find_in_path(shell).ok_or_else(|| format!("{shell} is not on PATH"))?;
-        status(ry(&["replace", "ripgrep", "--yes"]).env("SHELL", &shell_path))?;
-        check(grep_opens_ripgrep(shell), "grep does not open ripgrep")?;
-        status(ry(&["restore", "ripgrep"]).env("SHELL", &shell_path))?;
-        check(!grep_opens_ripgrep(shell), "grep was not given back")?;
-    }
-
-    if in_ci() && OS == "windows" {
-        step("add to the user PATH");
-        powershell(
-            r"$p = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames'); Set-ItemProperty HKCU:\Environment Path ($p.TrimEnd(';') + ';%USERPROFILE%\rattleyard-e2e') -Type ExpandString",
-        )?;
-        status(&mut ry(&["path", "--add"]))?;
-        status(&mut ry(&["path", "--add"]))?;
-        let user_path =
-            powershell(r"(Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')")?;
-        let bin = dirs.bin.to_string_lossy();
-        let bin_entries = user_path
-            .split(';')
-            .filter(|entry| entry.eq_ignore_ascii_case(&bin))
-            .count();
-        check(
-            bin_entries == 1,
-            "the bin directory is not in the user PATH exactly once",
-        )?;
-        check(
-            user_path.contains(r"%USERPROFILE%\rattleyard-e2e"),
-            "an unexpanded PATH entry was expanded",
-        )?;
-        check(
-            powershell(r"(Get-Item HKCU:\Environment).GetValueKind('Path')")? == "ExpandString",
-            "the user PATH is no longer REG_EXPAND_SZ",
-        )?;
+        touch(&home()?.join(".bashrc"))?;
+        let bash = find_in_path("bash").ok_or("bash is not on PATH")?;
+        status(ry(&["replace", "gz", "--yes"]).env("SHELL", &bash))?;
+        check(gzip_opens(&gz), "gzip does not open gz")?;
+        status(ry(&["restore", "gz"]).env("SHELL", &bash))?;
+        check(!gzip_opens(&gz), "gzip was not given back")?;
     }
 
     step("uninstall");
-    for app in ["ripgrep", "helix", gui] {
+    for app in ["rjq", "gz", "mojian"] {
         status(&mut ry(&["uninstall", app, "--yes"]))?;
     }
     let leftovers = [
-        rg,
-        hx,
-        dirs.apps.join("Sniffnet.app"),
+        rjq,
+        gz,
         desktop_entry,
-        dirs.menu.join("Alacritty.lnk"),
-        dirs.data.join("apps").join("ripgrep"),
-        dirs.data.join("apps").join("helix"),
+        dirs.data.join("apps").join("rjq"),
+        dirs.data.join("apps").join("mojian"),
         receipt,
     ];
     for left in leftovers {
@@ -160,23 +95,19 @@ pub fn run(rattleyard: &Path) -> Result {
 
     step("molt");
     let found = stdout(&mut ry(&["molt"]))?;
-    check(
-        contains_ci(&found, "grep") || contains_ci(&found, "curl"),
-        "molt finds nothing",
-    )?;
+    check(contains_ci(&found, "gzip"), "molt finds nothing")?;
 
     step("output that nobody reads to the end");
     close_after_lines(&mut ry(&["molt"]), 0)?;
     close_after_lines(&mut ry(&["search", "a"]), 1)?;
 
-    println!("\nAll of it works on {OS}.");
+    println!("\nAll of it works.");
     Ok(())
 }
 
 struct Dirs {
     data: PathBuf,
     bin: PathBuf,
-    apps: PathBuf,
     menu: PathBuf,
 }
 
@@ -188,33 +119,15 @@ impl Dirs {
         {
             return Ok(Dirs {
                 bin: data.join("bin"),
-                apps: data.join("Applications"),
                 menu: data.join("applications"),
                 data,
             });
         }
         let home = home()?;
-        let apps = home.join("Applications");
-        Ok(match OS {
-            "windows" => {
-                let data = PathBuf::from(env("LOCALAPPDATA")?).join("rattleyard");
-                Dirs {
-                    bin: data.join("bin"),
-                    menu: PathBuf::from(env("APPDATA")?).join(r"Microsoft\Windows\Start Menu\Programs\RattleYard Apps"),
-                    data,
-                    apps,
-                }
-            }
-            os => Dirs {
-                data: if os == "macos" {
-                    home.join("Library/Application Support/rattleyard")
-                } else {
-                    home.join(".local/share/rattleyard")
-                },
-                bin: home.join(".local/bin"),
-                menu: home.join(".local/share/applications"),
-                apps,
-            },
+        Ok(Dirs {
+            data: home.join(".local/share/rattleyard"),
+            bin: home.join(".local/bin"),
+            menu: home.join(".local/share/applications"),
         })
     }
 }
@@ -260,17 +173,13 @@ fn close_after_lines(command: &mut Command, lines: usize) -> Result {
     )
 }
 
-fn grep_opens_ripgrep(shell: &str) -> bool {
-    Command::new(shell)
-        .args(["-ic", "grep --version"])
+/// What a new Bash would run for `gzip`, without running it.
+fn gzip_opens(gz: &Path) -> bool {
+    Command::new("bash")
+        .args(["-ic", "type gzip"])
         .stderr(Stdio::null())
         .output()
-        .is_ok_and(|out| out.status.success() && String::from_utf8_lossy(&out.stdout).contains("ripgrep"))
-}
-
-fn powershell(script: &str) -> Result<String> {
-    let out = stdout(Command::new("powershell").args(["-NoProfile", "-Command", script]))?;
-    Ok(out.trim_end().to_string())
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains(&*gz.to_string_lossy()))
 }
 
 fn with_version(receipt: &str, version: &str) -> String {

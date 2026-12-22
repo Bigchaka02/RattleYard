@@ -458,15 +458,16 @@ impl RattleYard {
             (names.join(", "), app.manifest.overall_relation())
         });
         let theme = self.theme();
-        let mut meta = row![
-            rich_text![
-                span::<(), _>("★ ").color(style::GREEN),
-                span(short_number(app.meta.stars)).color(style::muted(&theme))
-            ]
-            .size(13.5)
-        ]
-        .spacing(16)
-        .align_y(Alignment::Center);
+        let mut meta = row![].spacing(16).align_y(Alignment::Center);
+        if let Some(n) = app.star_count() {
+            meta = meta.push(
+                rich_text![
+                    span::<(), _>("★ ").color(style::GREEN),
+                    span(short_number(n)).color(style::muted(&theme))
+                ]
+                .size(13.5),
+            );
+        }
         meta = meta.push(Space::new().width(FILL)).push(self.action(app));
         let logo = self.framed(app.id(), &app.manifest.name, 46.0);
         let notes = self.coverage_parts(app, ((width - 44.0) / 9.0) as usize);
@@ -480,7 +481,11 @@ impl RattleYard {
             .into()
     }
 
+    /// A star count, or nothing for 0: see `App::star_count`.
     pub(super) fn stars<'a>(&self, n: u64) -> Element<'a, Message> {
+        if n == 0 {
+            return Space::new().into();
+        }
         let theme = self.theme();
         rich_text![
             span::<(), _>("★ ").color(style::GREEN),
@@ -656,9 +661,9 @@ impl RattleYard {
     /// The apps Discover features, each with its line.
     pub(super) fn featured_apps(&self) -> Vec<(&App, &'static str)> {
         [
-            ("zed", "Code at the speed of thought."),
-            ("typst", "LaTeX, without the pain."),
-            ("uv", "Python packages, up to 100× faster."),
+            ("rjq", "JSON, the jq way."),
+            ("gz", "gzip, on every core."),
+            ("plotlet", "From a table to a finished chart."),
         ]
         .into_iter()
         .filter_map(|(id, line)| Some((self.index.app(id)?, line)))
@@ -929,11 +934,13 @@ impl RattleYard {
     /// what it is, its stars and category, and its one action.
     fn shop_card<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
         let theme = self.theme();
+        let count = app.star_count().map(short_number);
         let meta = rich_text![
-            span::<(), _>("★ ").color(style::GREEN),
-            span(short_number(app.meta.stars)).color(style::muted(&theme)),
+            span::<(), _>(if count.is_some() { "★ " } else { "" }).color(style::GREEN),
+            span(count.clone().unwrap_or_default()).color(style::muted(&theme)),
             span(match &app.manifest.category {
-                Some(c) => format!("  ·  {}", capitalize(c)),
+                Some(c) if count.is_some() => format!("  ·  {}", capitalize(c)),
+                Some(c) => capitalize(c),
                 None => String::new(),
             })
             .color(style::faint(&theme)),
@@ -1929,15 +1936,19 @@ impl RattleYard {
             .map(|d| format!("Released {d}"))
             .unwrap_or_default();
         let proof = proof::of(app);
-        let strip = row![
-            cell(
-                "Stars",
-                starred(short_number(app.meta.stars), 20.0, style::SEMIBOLD).into(),
-                "on GitHub".into()
-            ),
-            line(),
+        let mut strip = row![].spacing(18).padding([14, 4]).align_y(Alignment::Center);
+        if let Some(n) = app.star_count() {
+            strip = strip
+                .push(cell(
+                    "Stars",
+                    starred(short_number(n), 20.0, style::SEMIBOLD).into(),
+                    "on GitHub".into(),
+                ))
+                .push(line());
+        }
+        let strip = strip.extend([
             cell("Version", words(version.to_string()), released),
-            line(),
+            line().into(),
             cell(
                 "Proofs",
                 words(
@@ -1947,15 +1958,15 @@ impl RattleYard {
                         proof::Status::Skipped => "None",
                         proof::Status::Unknown => "Unknown",
                     }
-                    .into()
+                    .into(),
                 ),
                 if proof.status == proof::Status::Unknown {
                     "for this release".into()
                 } else {
                     "says the project".into()
-                }
+                },
             ),
-            line(),
+            line().into(),
             cell(
                 "Works on",
                 words(if app.supports(self.host.platform.os) {
@@ -1967,12 +1978,9 @@ impl RattleYard {
                     "–".into()
                 } else {
                     systems.join(" · ")
-                }
+                },
             ),
-        ]
-        .spacing(18)
-        .padding([14, 4])
-        .align_y(Alignment::Center);
+        ]);
         column![hairline(), strip, hairline()].into()
     }
 
@@ -2023,7 +2031,7 @@ impl RattleYard {
                         .unwrap_or_else(|| "No".into())
                 )
             ),
-            fact("GitHub stars", value(thousands(app.meta.stars))),
+            fact("GitHub stars", value(app.star_count().map_or("–".into(), thousands))),
             fact(
                 "Compiled by Rattle",
                 value(app.rattle().map_or("Not looked at yet", |k| k.label()).into())

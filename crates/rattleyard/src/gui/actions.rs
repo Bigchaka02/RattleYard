@@ -822,7 +822,7 @@ impl RattleYard {
                         }
                         return checked;
                     }
-                    Err(_) => self.sync_status = "offline, using cached".into(),
+                    Err(_) => self.sync_status = "not refreshed".into(),
                 }
             }
             Message::Scan => {

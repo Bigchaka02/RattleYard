@@ -97,7 +97,7 @@ impl Verification {
                 "The download matched the SHA-256 checksum the project published with the release."
             }
             Verification::RegistryPin => {
-                "The download matched the SHA-256 checksum recorded in the reviewed registry manifest."
+                "The download matched the SHA-256 checksum recorded in RattleYard's registry. This proves it is the file the registry listed; it does not prove who built it."
             }
             Verification::GithubDigest => {
                 "The download matched the SHA-256 digest GitHub computed when the file was uploaded to the release. \

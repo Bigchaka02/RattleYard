@@ -38,7 +38,11 @@ const BUNDLED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index.json.defl
 const BUNDLED_GENERATED_AT: &str = include_str!(concat!(env!("OUT_DIR"), "/generated_at"));
 
 /// The snapshot compiled into the binary: the newest published index in a
-/// release, `registry/index.json` in any other build.
+/// release, `registry/index.json` in any other build. Maintainers: that file
+/// was first made by hand on 2026-12-22, without GitHub's API, from the
+/// manifests, the claims and the downloaded programs. It leaves out what only
+/// GitHub knows (stars, ids, logos, donation links, where files were built).
+/// Replace it with the index of the first Registry run.
 pub fn bundled() -> String {
     use std::io::Read;
     let mut json = String::new();
@@ -71,7 +75,7 @@ pub fn cache_sample(paths: &Paths) {
 
 /// Popular swaps the app and the website show first, by incumbent id. Each
 /// shows only if the registry still lists an alternative for it.
-pub const FEATURED: [&str; 4] = ["vscode", "grep", "tmux", "bash"];
+pub const FEATURED: [&str; 4] = ["jq", "gzip", "hugo", "mermaid-cli"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Index {
@@ -271,6 +275,11 @@ impl App {
     pub fn partial_rattle(&self) -> bool {
         self.rattle() == Some(rattle::Kind::Partly)
     }
+    /// Its stars on GitHub. `None` for 0, which is also what an index holds
+    /// that was made without asking GitHub, so nobody is shown a 0.
+    pub fn star_count(&self) -> Option<u64> {
+        (self.meta.stars > 0).then_some(self.meta.stars)
+    }
     pub fn new_project(&self) -> bool {
         self.meta.new_project
     }
@@ -341,22 +350,23 @@ impl App {
         fixes
     }
     pub fn new_project_note(&self) -> Option<String> {
-        self.new_project_detail().map(|d| format!("New project: {d}"))
+        self.new_project_detail().map(|d| match d.strip_prefix("On ") {
+            Some(rest) => format!("New project: on {rest}"),
+            None => format!("New project: {d}"),
+        })
     }
     /// The new project note without its label, for a page that shows the
     /// label itself.
     pub fn new_project_detail(&self) -> Option<String> {
         self.new_project().then(|| {
-            format!(
-                "{}{}. Few people use it yet, so a bad release may go unnoticed for a while.",
-                stars(self.meta.stars),
-                self.meta
-                    .created_at
-                    .as_deref()
-                    .and_then(month_year)
-                    .map(|m| format!(", on GitHub since {m}"))
-                    .unwrap_or_default()
-            )
+            let since = self.meta.created_at.as_deref().and_then(month_year);
+            let known = match (self.star_count(), since) {
+                (Some(n), Some(m)) => format!("{}, on GitHub since {m}. ", stars(n)),
+                (Some(n), None) => format!("{}. ", stars(n)),
+                (None, Some(m)) => format!("On GitHub since {m}. "),
+                (None, None) => String::new(),
+            };
+            format!("{known}Few people use it yet, so a bad release may go unnoticed for a while.")
         })
     }
     /// What to tell someone about to install a new project's file
@@ -381,6 +391,9 @@ impl App {
             let attested = self.meta.attested.iter().any(|a| a.eq_ignore_ascii_case(sha));
             lines.push(match (attested, &source) {
                 (true, Some(source)) => format!("GitHub confirms this file was built by GitHub Actions in {source}."),
+                _ if self.meta.verified_build.is_none() => {
+                    "RattleYard has not asked GitHub yet where this file was built.".to_string()
+                }
                 _ => "GitHub has no build record for this file, so it may have been built on the publisher's own computer."
                     .to_string(),
             });
@@ -724,6 +737,19 @@ pub enum SyncOutcome {
     Updated(Index),
 }
 
+/// Said when [`sync`] failed. No connection and no published index yet read
+/// the same: nothing is wrong here. Anything else, such as an index that was
+/// refused, keeps its reason.
+pub fn not_refreshed(e: &Error, index: &Index) -> String {
+    let day = index.generated_at.get(..10).unwrap_or("an earlier day");
+    let why = if e.is_network() {
+        String::new()
+    } else {
+        format!(" ({e})")
+    };
+    format!("The catalogue could not be refreshed{why}. Using the one from {day}.")
+}
+
 /// Download the index if it changed. Refuses indexes that fail validation
 /// or that are older than the one already held from `url` (rollback
 /// protection).
@@ -754,7 +780,7 @@ fn sync_with(paths: &Paths, url: &str, current: &Index, get: Get) -> Result<Sync
     }
     match fetched {
         net::Fetched::NotModified => Ok(SyncOutcome::Unchanged),
-        net::Fetched::NotFound => bail!("{url}: HTTP 404 Not Found"),
+        net::Fetched::NotFound => Err(Error::network(format!("{url}: HTTP 404 Not Found"))),
         net::Fetched::Body { bytes, etag } => {
             let bytes = gunzip(&bytes, MAX_INDEX).map_err(|e| Error::new(format!("registry rejected: {e}")))?;
             let index = Index::parse(&bytes).map_err(|e| Error::new(format!("registry rejected: {e}")))?;
@@ -881,6 +907,14 @@ mod tests {
             warning[1],
             "Published by someone/tool on GitHub: https://github.com/someone/tool"
         );
+        assert!(warning[2].starts_with("RattleYard has not asked GitHub"), "{warning:?}");
+        app.meta.verified_build = Some(false);
+        app.meta.stars = 0;
+        let warning = app.new_project_warning(Some(&sha), NOW);
+        assert!(
+            warning[0].starts_with("New project: on GitHub since February 2026."),
+            "{warning:?}"
+        );
         assert!(warning[2].starts_with("GitHub has no build record"), "{warning:?}");
 
         app.meta.attested = vec![sha.clone()];
@@ -976,7 +1010,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "the catalogue is empty until the first real apps are added"]
     fn bundled_index_has_apps() {
         assert!(!Index::parse(bundled().as_bytes()).unwrap().apps.is_empty());
     }

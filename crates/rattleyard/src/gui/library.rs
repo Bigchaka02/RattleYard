@@ -279,13 +279,16 @@ impl RattleYard {
                     ));
                     actions = actions.push(slot(
                         STAR_SLOT,
-                        self.index.app(&r.id).map(|app| {
-                            button(self.stars(app.meta.stars))
-                                .padding([4, 6])
-                                .style(style::quiet)
-                                .on_press(Message::Url(app.manifest.repository.clone()))
-                                .into()
-                        }),
+                        self.index
+                            .app(&r.id)
+                            .filter(|app| app.star_count().is_some())
+                            .map(|app| {
+                                button(self.stars(app.meta.stars))
+                                    .padding([4, 6])
+                                    .style(style::quiet)
+                                    .on_press(Message::Url(app.manifest.repository.clone()))
+                                    .into()
+                            }),
                     ));
                     actions = actions.push(slot(
                         UPDATE_SLOT,

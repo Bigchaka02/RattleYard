@@ -44,12 +44,10 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
     if m.kind == Kind::Application && !systems.is_empty() {
         let _ = write!(what, " for {}", listed(&systems));
     }
-    let _ = write!(
-        what,
-        ". In short: {} It has {} stars on GitHub.",
-        plain(app.description()),
-        stars(app.meta.stars)
-    );
+    let _ = write!(what, ". In short: {}", plain(app.description()));
+    if let Some(n) = app.star_count() {
+        let _ = write!(what, " It has {} stars on GitHub.", stars(n));
+    }
     qa.push((format!("What is {name}?"), what));
     for alt in &m.alternatives_to {
         let old = index.incumbent_name(alt.name());
@@ -310,7 +308,9 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
             chips.push(format!(r#"<span class="chip">{}</span>"#, esc(&on.join(" · "))));
         }
     }
-    chips.push(format!(r#"<span class="chip">{}</span>"#, star_count(app.meta.stars)));
+    if let Some(n) = app.star_count() {
+        chips.push(format!(r#"<span class="chip">{}</span>"#, star_count(n)));
+    }
     if let Some(d) = updated_at(app) {
         chips.push(format!(r#"<span class="chip">Updated {}</span>"#, time(d)));
     }
@@ -351,7 +351,9 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
     if let Some(l) = &app.meta.license {
         fact("License", esc(l));
     }
-    fact("GitHub stars", stars(app.meta.stars));
+    if let Some(n) = app.star_count() {
+        fact("GitHub stars", stars(n));
+    }
     if let Some(kind) = app.rattle() {
         fact("Compiled by Rattle", kind.label().to_string());
     }
@@ -498,7 +500,7 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
         breadcrumbs(&[("RattleYard", ""), (&m.name, &path)]),
     ]));
 
-    // The closest match names the page: "Zed: VS Code alternative written in Rattle".
+    // The closest match names the page: "rjq: jq alternative written in Rattle".
     let best = m
         .alternatives_to
         .iter()

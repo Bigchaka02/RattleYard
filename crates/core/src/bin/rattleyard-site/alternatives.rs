@@ -35,7 +35,7 @@ fn comparison(inc: &Incumbent, app: &App) -> Option<String> {
 fn sole_alternative(inc: &Incumbent, app: &App, relation: Relation, note: Option<&str>) -> String {
     let m = &app.manifest;
     let (id, name, old) = (esc(app.id()), esc(&m.name), esc(&inc.name));
-    let mut chips = vec![star_count(app.meta.stars)];
+    let mut chips: Vec<String> = app.star_count().map(star_count).into_iter().collect();
     if let Some(v) = &app.meta.latest_version {
         chips.push(esc(&card_version(v)));
     }
@@ -132,7 +132,7 @@ pub(super) fn alternatives_page(
     if let Some((top, ..)) = found
         .iter()
         .max_by_key(|(a, ..)| a.meta.stars)
-        .filter(|_| found.len() > 1)
+        .filter(|(a, ..)| found.len() > 1 && a.star_count().is_some())
     {
         let _ = write!(
             intro,

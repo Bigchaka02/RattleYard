@@ -184,6 +184,10 @@ fn plans_from_index_without_network() {
     assert!(plan(&a, &host, &Config::default(), &[block(&[], &[&"c".repeat(64)])]).is_err());
     assert!(plan(&a, &host, &Config::default(), &[block(&[], &[])]).is_err());
     assert!(plan(&a, &host, &Config::default(), &[block(&["1.1.0"], &[&"d".repeat(64)])]).is_ok());
+    // Without GitHub's id, the digest is the registry's own.
+    assert_eq!(p.verification, Verification::RegistryPin);
+    a.meta.repo_id = Some(1);
+    let p = plan(&a, &host, &Config::default(), &[]).unwrap();
     assert_eq!(p.verification, Verification::GithubDigest);
     assert!(p.is_automatic());
     let mac_arm = Platform {
@@ -608,7 +612,7 @@ fn falls_back_and_says_so() {
     let note = |h: &Host, choice, offers| {
         let p = plan_with(&a, h, &with(choice), offers).unwrap();
         assert_eq!(via(&p), None);
-        assert_eq!(p.verification, Verification::GithubDigest);
+        assert_eq!(p.verification, Verification::RegistryPin);
         p.notes[0].clone()
     };
     let h = host(Os::Linux, &[Manager::Apt, Manager::Pacman]);

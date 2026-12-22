@@ -23,8 +23,7 @@ const USAGE: &str = "usage:
                                       team whose merged pull requests are in a git range
 
 e2e installs into your own folders unless RATTLEYARD_HOME points elsewhere. With CI set
-it also tests `replace`, which edits your shell profile, and on Windows `path --add`,
-which edits your user PATH.
+it also tests `replace`, which edits your shell profile. It never starts what it installs.
 
 site-web needs the wasm32-unknown-unknown target. It installs the wasm-bindgen CLI
 of the version Cargo.lock holds when that one is missing.

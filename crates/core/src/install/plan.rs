@@ -273,10 +273,22 @@ pub(crate) fn download_action(
 pub(super) fn finish(
     app: &App,
     version: String,
-    action: Action,
-    verification: Verification,
+    mut action: Action,
+    mut verification: Verification,
     mut notes: Vec<String>,
 ) -> Plan {
+    // Without GitHub's id, the index was made without asking GitHub, so the
+    // digest in it is the registry's own hash of the file.
+    if app.meta.repo_id.is_none()
+        && verification == Verification::GithubDigest
+        && let Action::Download { check, .. } = &mut action
+    {
+        check.pinned = check
+            .digest
+            .as_deref()
+            .and_then(|d| d.strip_prefix("sha256:").map(str::to_string));
+        verification = Verification::RegistryPin;
+    }
     let elevated = match &action {
         Action::Package { manager, .. } => manager.needs_pkexec(),
         Action::Download { format, .. } => matches!(format, Format::Pkg | Format::Deb | Format::Rpm),
