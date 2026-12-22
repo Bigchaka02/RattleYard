@@ -13,6 +13,7 @@ Needs Python 3.9+, git and rustfmt, nothing else.
 See docs/guides/upstream-sync.md.
 """
 
+import json
 import re
 import subprocess
 import sys
@@ -42,6 +43,10 @@ LEAVE_OUT = [
     "site/art/wordmark.svg", "site/art/rust-r.svg", "site/art/discord-*.svg",
     # It names the people who make Rustyard.
     "crates/core/src/credits.rs",
+    # Cargo, crates.io and RustSec: Rattle has none of them.
+    "crates/core/src/bin/rustyard-registry/advisories.rs",
+    "crates/app-check/src/build.rs", "crates/app-check/src/deny.rs", "crates/app-check/src/patches.rs",
+    ".github/app-check/crates.sh", ".github/app-check/deny.toml",
 ]
 
 # Files the tests need, kept as test data. Checked before LEAVE_OUT.
@@ -54,6 +59,15 @@ MOVE = {
     "registry/apps/czkawka.toml": f"{TEST_DATA}/apps/czkawka.toml",
     **{f"registry/claims/{id}.toml": f"{TEST_DATA}/claims/{id}.toml" for id in TEST_CLAIMS},
 }
+
+# The version of our own packages on this branch, so that upstream's releases
+# never touch those lines. RattleYard's own version is set on `develop`.
+PLACEHOLDER_VERSION = "0.0.0"
+
+# What the sample index loses: package managers RattleYard refuses, and facts
+# about crates and GitHub's language count that it does not keep.
+SAMPLE_PACKAGES = ["cargo", "cargo-binstall"]
+SAMPLE_META = ["rust_percent", "partial_rust", "crate_name", "advisories"]
 
 # Exact changes to one upstream file each: (path, old, new). Each `old` must
 # be there. Written in upstream's words; the renaming below comes after.
@@ -228,6 +242,9 @@ def sort_lock(text):
     """Cargo keeps packages and dependencies in order; renaming moves ours."""
     head, *packages = text.split("[[package]]\n")
     packages = [p.rstrip("\n") for p in packages]
+    # Ours are the ones that come from no registry.
+    packages = [p if "\nsource = " in p else re.sub(r'(?m)^version = ".*"', f'version = "{PLACEHOLDER_VERSION}"', p, count=1)
+                for p in packages]
 
     def key(package):
         name, version = re.match(r'name = "(.+)"\nversion = "(.+)"', package).groups()
@@ -240,6 +257,19 @@ def sort_lock(text):
     # A stable sort by name alone keeps cargo's order of versions.
     packages.sort(key=lambda p: key(p)[0])
     return head + "\n\n".join("[[package]]\n" + p for p in packages) + "\n"
+
+
+def trim_sample(text):
+    index = json.loads(text)
+    for app in index["apps"]:
+        packages = app["manifest"].get("packages", {})
+        for name in SAMPLE_PACKAGES:
+            packages.pop(name, None)
+        if not packages:
+            app["manifest"].pop("packages", None)
+        for name in SAMPLE_META:
+            app["meta"].pop(name, None)
+    return json.dumps(index, separators=(",", ":"), ensure_ascii=False)
 
 
 def rustfmt(path, text, options):
@@ -262,6 +292,10 @@ def convert(path, data):
             if old not in text:
                 sys.exit(f"{path}: the patch for {old!r} no longer matches; look at what changed and update PATCHES")
             text = text.replace(old, new)
+    if path == "registry/index.json":
+        text = trim_sample(text)
+    if path == "Cargo.toml":
+        text = re.sub(r'(?m)^(\[workspace\.package\]\nversion = )".*"', rf'\1"{PLACEHOLDER_VERSION}"', text)
     if path.endswith(".rs"):
         text = use_sample(path, text)
     if not matches(path, VERBATIM):
