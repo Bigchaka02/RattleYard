@@ -883,6 +883,7 @@ mod tests {
             outcome,
             tested_at: "2026-12-18T10:00:00Z".into(),
             detail: None,
+            programs: Vec::new(),
         };
         app.meta.tested = vec![
             test(Os::Windows, Arch::Aarch64, Outcome::Fails),

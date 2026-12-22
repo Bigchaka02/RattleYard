@@ -423,6 +423,7 @@ mod tests {
             outcome: compat::Outcome::Starts,
             tested_at: "2026-12-18T10:00:00Z".into(),
             detail: None,
+            programs: Vec::new(),
         };
         let digest = format!("sha256:{SHA}");
         let mut a = app("v2", None, None, &[(TAR, &digest)]);

@@ -8,7 +8,8 @@
 //!   rattleyard-compat test <index.json> <compat.json> <out.json> [--minutes N] [--only id,id]
 //!       On this machine, install every application due a test here, most
 //!       starred first, the way `rattleyard install` would but into a folder of
-//!       its own, and start each program it placed once. Write the reports to
+//!       its own, look at how Rattle built each program it placed, and start
+//!       each once, unless the index is wrong about one. Write the reports to
 //!       `out.json` after each application, and before it a failed report
 //!       that the test did not finish, which stands if the machine stops. Stops starting new applications
 //!       after `--minutes` (default 45). This runs other people's programs:
@@ -29,6 +30,7 @@ use rattleyard_core::manifest::Source;
 use rattleyard_core::paths::Paths;
 use rattleyard_core::platform::{Os, Platform};
 use rattleyard_core::policy::{now_secs, rfc3339};
+use rattleyard_core::rattle::{self, Program};
 use rattleyard_core::registry::{App, Index};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -194,7 +196,7 @@ fn test(index_path: &Path, results_path: &Path, out: &Path, o: &TestOptions) -> 
             app.id(),
             plan.version,
             match report.outcome {
-                Outcome::Starts => "starts".to_string(),
+                Outcome::Starts => format!("starts {}", serde_json::to_string(&report.programs).unwrap_or_default()),
                 Outcome::Fails => format!("FAILS: {}", report.detail.as_deref().unwrap_or("")),
             }
         );
@@ -215,6 +217,7 @@ fn unfinished(plan: &Plan, platform: Platform) -> Report {
         outcome: Outcome::Fails,
         tested_at: rfc3339(now_secs()),
         detail: Some("the test did not finish in the time it had".into()),
+        programs: Vec::new(),
     }
 }
 
@@ -232,13 +235,21 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
         outcome,
         tested_at: rfc3339(now_secs()),
         detail: detail.map(|d| compat::detail(&d)),
+        programs: Vec::new(),
     };
     let receipt = match install::execute(plan, app, &host, &paths, false, &mut |_| {}) {
         Ok(installed) => installed.receipt,
         Err(e) => return report(Outcome::Fails, None, Some(format!("installing failed: {e}"))),
     };
+    // Read before any of them starts. Rattle compiles for Linux x86-64 only.
+    let built = match platform.key().as_str() {
+        "linux-x86_64" => built(&receipt.executables),
+        _ => Vec::new(),
+    };
     let programs = programs(&receipt.executables, receipt.launch.as_deref());
-    let failure = if programs.is_empty() {
+    let failure = if let Some(wrong) = compat::disagreement(app, &built) {
+        Some(wrong)
+    } else if programs.is_empty() {
         Some("it installed no program to start".to_string())
     } else {
         programs.iter().find_map(|p| {
@@ -250,10 +261,29 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
     };
     let _ = install::uninstall(&receipt, &paths, false);
     let _ = fs::remove_dir_all(root);
-    match failure {
-        Some(why) => report(Outcome::Fails, receipt.sha256, Some(why)),
-        None => report(Outcome::Starts, receipt.sha256, None),
+    let outcome = if failure.is_some() {
+        Outcome::Fails
+    } else {
+        Outcome::Starts
+    };
+    Report {
+        programs: built,
+        ..report(outcome, receipt.sha256, failure)
     }
+}
+
+/// How Rattle built each program placed on PATH, read from the files.
+fn built(executables: &[PathBuf]) -> Vec<Program> {
+    executables
+        .iter()
+        .take(compat::PROGRAMS_MAX)
+        .filter_map(|p| {
+            Some(Program {
+                name: p.file_name()?.to_string_lossy().into_owned(),
+                build: rattle::detect(&fs::read(p).ok()?),
+            })
+        })
+        .collect()
 }
 
 /// The programs to start: those placed on PATH, else what "Open" starts.

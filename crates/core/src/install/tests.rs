@@ -1076,6 +1076,7 @@ fn a_failed_test_here_is_a_note_and_nothing_more() {
         outcome,
         tested_at: "2026-12-18T10:00:00Z".into(),
         detail: Some("tool did not start: exit code 127".into()),
+        programs: Vec::new(),
     };
     let proofs = |p: &Plan| p.notes.len() == 1 && p.notes[0].starts_with("Proofs unknown: ");
     a.meta.tested = vec![test(h.platform, Outcome::Starts)];
@@ -1094,7 +1095,7 @@ fn a_failed_test_here_is_a_note_and_nothing_more() {
     assert!(
         p.notes
             .iter()
-            .any(|n| n.starts_with("Did not install or start in RattleYard's install check on Linux x86-64"))
+            .any(|n| n.starts_with("Failed RattleYard's install check on Linux x86-64"))
     );
     assert!(unattended(&p), "auto-update still applies");
 }

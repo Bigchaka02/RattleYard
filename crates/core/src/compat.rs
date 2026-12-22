@@ -4,11 +4,14 @@
 //! application due a test the way `rattleyard install` would and starts each of
 //! its programs once; the results are published as `compat.json` on the
 //! `registry` release, and the registry builder copies those that describe the
-//! offered release into the index. A result only labels an application: a
-//! failed test never stops anyone from installing it.
+//! offered release into the index. The test also looks at how Rattle built
+//! what it installed, which must be what the index says. A result only labels
+//! an application: a failed test never stops anyone from installing it.
 
+use crate::manifest::is_valid_binary;
 use crate::platform::{Os, Platform};
 use crate::policy::rfc3339;
+use crate::rattle::{Build, Program};
 use crate::registry::App;
 use crate::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -19,6 +22,9 @@ pub const SCHEMA: u32 = 1;
 /// The longest `detail` kept, in characters.
 pub const DETAIL_MAX: usize = 300;
 
+/// The most programs kept in a report.
+pub const PROGRAMS_MAX: usize = 32;
+
 pub const RETRY_DAYS: u64 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,7 +32,8 @@ pub const RETRY_DAYS: u64 = 7;
 pub enum Outcome {
     /// It installed, and every program it placed started.
     Starts,
-    /// It did not install, or a program it placed did not start.
+    /// It did not install, a program it placed did not start, or the index
+    /// is wrong about how Rattle built one.
     Fails,
 }
 
@@ -43,6 +50,9 @@ pub struct Report {
     /// Why it failed, as the installer or the program said it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// The programs it placed, and how Rattle built each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub programs: Vec<Program>,
 }
 
 impl Report {
@@ -73,7 +83,7 @@ impl Report {
                 self.platform
             ),
             Outcome::Fails => format!(
-                "Did not install or start in RattleYard's install check on {} ({date}){}. It may still work on your computer.",
+                "Failed RattleYard's install check on {} ({date}){}. It may still work on your computer.",
                 self.platform,
                 self.detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default()
             ),
@@ -131,6 +141,9 @@ impl Results {
                 if r.detail.as_deref().is_some_and(|d| d.chars().count() > DETAIL_MAX) {
                     bail!("compat results: {id} has a detail over {DETAIL_MAX} characters");
                 }
+                if r.programs.len() > PROGRAMS_MAX || !r.programs.iter().all(|p| is_valid_binary(&p.name)) {
+                    bail!("compat results: {id} has a bad list of programs");
+                }
             }
         }
         Ok(results)
@@ -180,6 +193,29 @@ impl Results {
         self.get(app.id(), platform)
             .is_none_or(|r| !r.describes(app) || r.outcome == Outcome::Fails && r.tested_at <= retry)
     }
+}
+
+/// What the index says wrongly about the programs `app` installs on Linux
+/// x86-64, where `found` were placed.
+pub fn disagreement(app: &App, found: &[Program]) -> Option<String> {
+    let how = |build: Option<Build>| match build {
+        Some(Build::Native) => "compiled and linked by Rattle",
+        Some(Build::Mixed) => "compiled by Rattle and joined with C or Rust code",
+        None => "not compiled by Rattle",
+    };
+    let known = &app.meta.rattle.as_ref()?.programs;
+    found
+        .iter()
+        .find_map(|p| match known.iter().find(|k| k.name == p.name) {
+            None => Some(format!("it installed {}, which the index does not know", p.name)),
+            Some(k) if k.build != p.build => Some(format!(
+                "{} is {}, but the index says {}",
+                p.name,
+                how(p.build),
+                how(k.build)
+            )),
+            Some(_) => None,
+        })
 }
 
 /// `2026-12-18T10:00:00Z`, the form `policy::rfc3339` writes.
@@ -304,6 +340,42 @@ mod tests {
             outcome,
             tested_at: "2026-12-18T10:00:00Z".into(),
             detail: None,
+            programs: Vec::new(),
+        }
+    }
+
+    fn program(name: &str, build: Option<Build>) -> Program {
+        Program {
+            name: name.into(),
+            build,
+        }
+    }
+
+    #[test]
+    fn the_index_must_be_right_about_how_rattle_built_what_was_installed() {
+        let mut app = app();
+        assert_eq!(
+            disagreement(&app, &[program("tool", None)]),
+            None,
+            "the index says nothing"
+        );
+        app.meta.rattle = Some(crate::rattle::Download {
+            file: "tool-x86_64-unknown-linux-gnu.tar.gz".into(),
+            programs: vec![program("tool", Some(Build::Native)), program("helper", None)],
+        });
+        let same = [program("tool", Some(Build::Native)), program("helper", None)];
+        assert_eq!(disagreement(&app, &same), None);
+        for (found, why) in [
+            (
+                program("tool", None),
+                "tool is not compiled by Rattle, but the index says compiled and linked by Rattle",
+            ),
+            (
+                program("other", None),
+                "it installed other, which the index does not know",
+            ),
+        ] {
+            assert_eq!(disagreement(&app, &[found]).as_deref(), Some(why));
         }
     }
 
@@ -370,6 +442,10 @@ mod tests {
 
         let mut bad = ok.clone();
         bad.apps.get_mut("tool").unwrap()[0].sha256 = Some("not hex".into());
+        assert!(Results::parse(serde_json::to_string(&bad).unwrap().as_bytes()).is_err());
+
+        let mut bad = ok.clone();
+        bad.apps.get_mut("tool").unwrap()[0].programs = vec![program("../tool", None)];
         assert!(Results::parse(serde_json::to_string(&bad).unwrap().as_bytes()).is_err());
 
         let mut bad = ok.clone();
