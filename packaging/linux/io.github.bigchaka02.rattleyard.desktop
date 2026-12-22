@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RattleYard
+GenericName=App Store
+Comment=Find, install and update applications written in Rattle
+Exec=rattleyard
+Icon=io.github.bigchaka02.rattleyard
+Terminal=false
+Categories=System;PackageManager;
+Keywords=rattle;store;install;update;alternative;
+StartupNotify=true
+StartupWMClass=io.github.bigchaka02.rattleyard
