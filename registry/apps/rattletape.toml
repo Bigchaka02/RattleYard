@@ -1,0 +1,14 @@
+name = "rattletape"
+repository = "https://github.com/HyunWinter/rattletape"
+description = "Makes animated pictures of a terminal, code or a diff from a short script."
+category = "development"
+alternatives_to = [
+  { name = "VHS", relation = "partial", notes = "Plays text you write in the script; it does not run real commands. Writes APNG and PNG, not GIF or MP4.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["rattletape"]
+keywords = ["terminal recording", "demo", "apng", "readme"]
+
+[install.linux]
+type = "github-release"
+asset_pattern = "rattletape"
+arches = ["x86_64"]

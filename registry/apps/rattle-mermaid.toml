@@ -1,0 +1,9 @@
+name = "rattle-mermaid"
+repository = "https://github.com/JehadurRE/rattle-mermaid"
+description = "Turns Mermaid diagram files into SVG or PNG without a browser or Node.js."
+category = "development"
+alternatives_to = [
+  { name = "mermaid-cli", relation = "partial", notes = "Draws diagrams with its own renderer rather than Mermaid itself, so layouts can differ.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["rattle-mermaid"]
+keywords = ["diagram", "flowchart", "svg", "mmdc"]

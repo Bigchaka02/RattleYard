@@ -1,0 +1,6 @@
+[proofs-checked]
+version = "v0.3.4"
+state = "no"
+source = "extracted"
+evidence = "https://github.com/nwnuyhs/rablog/blob/b694bbcf44fb340e1aeec1ad0508a9388792ca71/README.md"
+quote = "This is an unproved build: no theorem covers it."

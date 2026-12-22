@@ -1,0 +1,10 @@
+name = "lastcopy"
+repository = "https://github.com/moelsaka01/lastcopy"
+description = "Finds identical files and can move the extra copies to a quarantine folder. It never deletes anything."
+category = "system"
+alternatives_to = [
+  { name = "fdupes", relation = "partial", notes = "Moves extra copies to a quarantine folder and has no option to delete them.", compared_on = "linux", checked = "2026-12-22" },
+  { name = "dupeGuru", relation = "partial", notes = "Command line only, and finds identical files only, not similar names, pictures or music.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["lastcopy"]
+keywords = ["duplicate files", "dedupe", "disk space"]

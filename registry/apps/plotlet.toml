@@ -1,0 +1,10 @@
+name = "plotlet"
+repository = "https://github.com/smol-hu/plotlet"
+description = "Turns a table of text into a finished chart, as PNG or SVG."
+category = "data"
+alternatives_to = [
+  { name = "Matplotlib", relation = "partial", notes = "A command for common charts in one fixed style. No Python, pie charts or second y axis.", compared_on = "linux", checked = "2026-12-22" },
+  { name = "gnuplot", relation = "partial", notes = "A command for common charts in one fixed style, with no scripting.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["plotlet"]
+keywords = ["chart", "csv", "png", "svg", "graph"]

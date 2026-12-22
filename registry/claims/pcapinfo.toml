@@ -1,0 +1,7 @@
+[proofs-checked]
+version = "v0.1.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Silent-Wolf-Labs/rattle-pcap/blob/613b8b04808e4ccb7769d70695192b4d1eb5e4bf/README.md"
+quote = "There is no unsafe code, axiom or unproved module in this repository."
+note = "The reader matches its specification. What the program prints is proved safe only."

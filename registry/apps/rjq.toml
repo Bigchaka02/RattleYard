@@ -1,0 +1,9 @@
+name = "rjq"
+repository = "https://github.com/AnshulDesai/rjq"
+description = "Filters and reshapes JSON on the command line, running jq programs with the same output as jq 1.8.1."
+category = "terminal"
+alternatives_to = [
+  "jq",
+]
+binaries = ["rjq"]
+keywords = ["json", "jq", "filter json"]

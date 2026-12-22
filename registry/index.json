@@ -1,7 +1,1144 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-22T00:00:00Z",
-  "apps": [],
+  "generated_at": "2026-12-22T20:09:19Z",
+  "apps": [
+    {
+      "manifest": {
+        "name": "Bob",
+        "id": "bob",
+        "repository": "https://github.com/Bndrwe/bob",
+        "description": "Builds, lights and renders 3D models from short scripts, made for AI agents to drive.",
+        "category": "development",
+        "alternatives_to": [
+          {
+            "name": "Blender",
+            "relation": "partial",
+            "notes": "Models and renders from scripts only, with no window to edit in.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          },
+          {
+            "name": "OpenSCAD",
+            "relation": "partial",
+            "notes": "Has its own script language, so .scad files do not open.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "bob"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-22T10:39:46Z",
+        "latest_version": "v1.1.1",
+        "released_at": "2026-12-22T14:05:08Z",
+        "assets": [
+          {
+            "name": "bob-linux-x86_64",
+            "url": "https://github.com/Bndrwe/bob/releases/download/v1.1.1/bob-linux-x86_64",
+            "size": 1163344,
+            "digest": "sha256:ac8e9990103e0cabaada052241586de190082c1b7d0b679f98769a3d685bc47d"
+          },
+          {
+            "name": "SHA256SUMS",
+            "url": "https://github.com/Bndrwe/bob/releases/download/v1.1.1/SHA256SUMS",
+            "size": 83
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "3d",
+          "cad",
+          "render",
+          "ai agent",
+          "mcp",
+          "stl"
+        ],
+        "rattle": {
+          "file": "bob-linux-x86_64",
+          "programs": [
+            {
+              "name": "bob",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-18T20:56:50Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "no",
+            "source": "extracted",
+            "evidence": "https://github.com/Bndrwe/bob/blob/712bc8f18643416dd6cfafd778940c0ccc965704/BUILD.bazel",
+            "quote": "is the release build, with proofs skipped",
+            "version": "v1.1.1"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "gz",
+        "id": "gz",
+        "repository": "https://github.com/babang1da/rattle-gz",
+        "description": "Compresses and unpacks .gz files with GNU gzip's flags, using every core.",
+        "category": "terminal",
+        "alternatives_to": [
+          "gzip",
+          "pigz"
+        ],
+        "binaries": [
+          "gz"
+        ],
+        "install": {
+          "linux": {
+            "type": "github-release",
+            "asset_pattern": "gz-linux-x86_64",
+            "arches": [
+              "x86_64"
+            ]
+          }
+        }
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-20T20:56:44Z",
+        "latest_version": "v0.3.0",
+        "released_at": "2026-12-20T20:56:44Z",
+        "assets": [
+          {
+            "name": "gz-linux-x86_64",
+            "url": "https://github.com/babang1da/rattle-gz/releases/download/v0.3.0/gz-linux-x86_64",
+            "size": 579632,
+            "digest": "sha256:8b8fd63372e33043ec80206065d977455dcafce073511907145a5c272540d001"
+          },
+          {
+            "name": "gz-linux-x86_64.sha256",
+            "url": "https://github.com/babang1da/rattle-gz/releases/download/v0.3.0/gz-linux-x86_64.sha256",
+            "size": 82
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "compression",
+          "gunzip",
+          "zcat",
+          "deflate"
+        ],
+        "rattle": {
+          "file": "gz-linux-x86_64",
+          "programs": [
+            {
+              "name": "gz",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T16:43:31Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/babang1da/rattle-gz/blob/4b127cf4c39483db863986807f01e09c52ed793c/README.md",
+            "quote": "Release binaries are built by CI with every proof checked and ship with gz-linux-x86_64.build-log.",
+            "version": "v0.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "Lanternwold",
+        "id": "lanternwold",
+        "repository": "https://github.com/mikamika06/lanternwold",
+        "description": "A small 3D block world you walk, dig and build in, drawn inside a terminal.",
+        "category": "games",
+        "alternatives_to": [
+          {
+            "name": "Minecraft",
+            "relation": "partial",
+            "notes": "A small sandbox to explore and build in, inside a 24-bit colour terminal.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "lanternwold"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "Apache-2.0",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-20T06:43:15Z",
+        "latest_version": "v0.1.1",
+        "released_at": "2026-12-18T23:06:41Z",
+        "assets": [
+          {
+            "name": "lanternwold-x86_64-linux",
+            "url": "https://github.com/mikamika06/lanternwold/releases/download/v0.1.1/lanternwold-x86_64-linux",
+            "size": 492376,
+            "digest": "sha256:1a99628a524f3c1fde2c39b174f7a9786e2fbefcb1c57befb88ce04a5aad7ea4"
+          },
+          {
+            "name": "SHA256SUMS",
+            "url": "https://github.com/mikamika06/lanternwold/releases/download/v0.1.1/SHA256SUMS",
+            "size": 165
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "voxel",
+          "sandbox",
+          "terminal game"
+        ],
+        "rattle": {
+          "file": "lanternwold-x86_64-linux",
+          "programs": [
+            {
+              "name": "lanternwold",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-18T20:45:59Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/mikamika06/lanternwold/blob/a75fd42c4a4dcd35b7b52dfd4421645942d38efc/README.md",
+            "quote": "Rattle's compiler checks the native executable and ends with result: PROVED: no out-of-bounds access, no use after free, no data race.",
+            "note": "Covers memory errors and data races, not whether the game is right.",
+            "version": "v0.1.1"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "lastcopy",
+        "id": "lastcopy",
+        "repository": "https://github.com/moelsaka01/lastcopy",
+        "description": "Finds identical files and can move the extra copies to a quarantine folder. It never deletes anything.",
+        "category": "system",
+        "alternatives_to": [
+          {
+            "name": "fdupes",
+            "relation": "partial",
+            "notes": "Moves extra copies to a quarantine folder and has no option to delete them.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          },
+          {
+            "name": "dupeGuru",
+            "relation": "partial",
+            "notes": "Command line only, and finds identical files only, not similar names, pictures or music.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "lastcopy"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "Apache-2.0",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-22T10:50:10Z",
+        "latest_version": "v0.1.0",
+        "released_at": "2026-12-22T10:50:10Z",
+        "assets": [
+          {
+            "name": "lastcopy-x86_64-linux.tar.gz",
+            "url": "https://github.com/moelsaka01/lastcopy/releases/download/v0.1.0/lastcopy-x86_64-linux.tar.gz",
+            "size": 351521,
+            "digest": "sha256:cfbd18ff65083163263f6f359d131eebd2a26468b239f8bd376233734e5849fc"
+          },
+          {
+            "name": "SHA256SUMS",
+            "url": "https://github.com/moelsaka01/lastcopy/releases/download/v0.1.0/SHA256SUMS",
+            "size": 95
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "duplicate files",
+          "dedupe",
+          "disk space"
+        ],
+        "rattle": {
+          "file": "lastcopy-x86_64-linux.tar.gz",
+          "programs": [
+            {
+              "name": "lastcopy",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-21T23:50:30Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/moelsaka01/lastcopy/blob/94e01a53e39d3340f770802fbcf7ba32330de030/.github/workflows/prove.yml",
+            "quote": "rattle-run --proved --release",
+            "note": "The proof says the plan never removes the last copy. The code that moves files is tested, not proved.",
+            "version": "v0.1.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "Mojian",
+        "id": "mojian",
+        "repository": "https://github.com/wwq0327/mojian",
+        "description": "A small window that shows and prints Markdown files the way GitHub does.",
+        "category": "productivity",
+        "alternatives_to": [
+          {
+            "name": "Typora",
+            "relation": "partial",
+            "notes": "Shows and prints Markdown but cannot edit it. Its menus are in Chinese.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "mojian"
+        ],
+        "gui": true
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-21T15:27:26Z",
+        "latest_version": "v0.1.1",
+        "released_at": "2026-12-21T15:27:26Z",
+        "assets": [
+          {
+            "name": "mojian-linux-x86_64",
+            "url": "https://github.com/wwq0327/mojian/releases/download/v0.1.1/mojian-linux-x86_64",
+            "size": 4563776,
+            "digest": "sha256:8e5e69e7b2e8e2f61ce7e3bff0ea549cb76e0fb16e3aa7aa471601089cd7b269"
+          },
+          {
+            "name": "SHA256SUMS",
+            "url": "https://github.com/wwq0327/mojian/releases/download/v0.1.1/SHA256SUMS",
+            "size": 175
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "markdown",
+          "preview",
+          "viewer",
+          "print"
+        ],
+        "rattle": {
+          "file": "mojian-linux-x86_64",
+          "programs": [
+            {
+              "name": "mojian",
+              "build": "mixed"
+            }
+          ]
+        },
+        "created_at": "2026-12-16T15:08:37Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "partial",
+            "source": "extracted",
+            "evidence": "https://github.com/wwq0327/mojian/blob/60d0288e29a2d020eeb414f73f86fb26b17c80a4/README.md",
+            "quote": "FFI 外壳 //src:mojian 使用 proved = False，不在证明范围内",
+            "note": "The Markdown core is proved. The window, written in C, and the finished program are not.",
+            "version": "v0.1.1"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "pcapinfo",
+        "id": "pcapinfo",
+        "repository": "https://github.com/Silent-Wolf-Labs/rattle-pcap",
+        "description": "Prints what is in a classic pcap network capture: its header and the time and size of each packet.",
+        "category": "development",
+        "alternatives_to": [
+          {
+            "name": "Wireshark",
+            "relation": "partial",
+            "notes": "Lists packet times and sizes only. It does not decode packets, capture, or read pcapng files.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "pcapinfo"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "Apache-2.0",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-22T17:50:40Z",
+        "latest_version": "v0.1.0",
+        "released_at": "2026-12-20T13:11:53Z",
+        "assets": [
+          {
+            "name": "pcapinfo-v0.1.0-linux-x86_64-avx2.tar.gz",
+            "url": "https://github.com/Silent-Wolf-Labs/rattle-pcap/releases/download/v0.1.0/pcapinfo-v0.1.0-linux-x86_64-avx2.tar.gz",
+            "size": 306774,
+            "digest": "sha256:3387042840e80a1bf0625866a070e73ae5d40fa27cbc5e76fa6d62b2fa2ea220"
+          },
+          {
+            "name": "SHA256SUMS",
+            "url": "https://github.com/Silent-Wolf-Labs/rattle-pcap/releases/download/v0.1.0/SHA256SUMS",
+            "size": 107
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "pcap",
+          "network",
+          "packets",
+          "capinfos"
+        ],
+        "rattle": {
+          "file": "pcapinfo-v0.1.0-linux-x86_64-avx2.tar.gz",
+          "programs": [
+            {
+              "name": "pcapinfo",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T12:20:13Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/Silent-Wolf-Labs/rattle-pcap/blob/613b8b04808e4ccb7769d70695192b4d1eb5e4bf/README.md",
+            "quote": "There is no unsafe code, axiom or unproved module in this repository.",
+            "note": "The reader matches its specification. What the program prints is proved safe only.",
+            "version": "v0.1.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "plotlet",
+        "id": "plotlet",
+        "repository": "https://github.com/smol-hu/plotlet",
+        "description": "Turns a table of text into a finished chart, as PNG or SVG.",
+        "category": "data",
+        "alternatives_to": [
+          {
+            "name": "Matplotlib",
+            "relation": "partial",
+            "notes": "A command for common charts in one fixed style. No Python, pie charts or second y axis.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          },
+          {
+            "name": "gnuplot",
+            "relation": "partial",
+            "notes": "A command for common charts in one fixed style, with no scripting.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "plotlet"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "Apache-2.0",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-20T23:19:31Z",
+        "latest_version": "v0.1.0",
+        "released_at": "2026-12-20T22:56:29Z",
+        "assets": [
+          {
+            "name": "plotlet-0.1.0-x86_64-linux",
+            "url": "https://github.com/smol-hu/plotlet/releases/download/v0.1.0/plotlet-0.1.0-x86_64-linux",
+            "size": 752696,
+            "digest": "sha256:c69f17232a5f1e577d349f13b7a1cec51735d4d096e4b239747a4fa1eeb204ae"
+          },
+          {
+            "name": "SHA256SUMS.txt",
+            "url": "https://github.com/smol-hu/plotlet/releases/download/v0.1.0/SHA256SUMS.txt",
+            "size": 241
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "chart",
+          "csv",
+          "png",
+          "svg",
+          "graph"
+        ],
+        "rattle": {
+          "file": "plotlet-0.1.0-x86_64-linux",
+          "programs": [
+            {
+              "name": "plotlet",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T13:40:26Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/smol-hu/plotlet/blob/5ff0e0704c98fcabb47834bf0f40f07a34dc14be/README.md",
+            "quote": "every function in it is machine-checked to be free of overflow, bad indices, panics and endless loops, for every input.",
+            "note": "Its proof record names the exact file in the release.",
+            "version": "v0.1.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "rablog",
+        "id": "rablog",
+        "repository": "https://github.com/nwnuyhs/rablog",
+        "description": "Builds a static blog from a folder of Markdown files, with RSS, a sitemap and live preview.",
+        "category": "development",
+        "alternatives_to": [
+          {
+            "name": "Hugo",
+            "relation": "partial",
+            "notes": "Made for blogs, with its own themes and settings. Hugo themes and templates do not work.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          },
+          {
+            "name": "Jekyll",
+            "relation": "partial",
+            "notes": "Made for blogs, with its own themes and settings. Liquid templates and Jekyll plugins do not work.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "rablog"
+        ],
+        "install": {
+          "linux": {
+            "type": "github-release",
+            "asset_pattern": "rablog",
+            "arches": [
+              "x86_64"
+            ]
+          }
+        }
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "Apache-2.0",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-19T17:42:10Z",
+        "latest_version": "v0.3.4",
+        "released_at": "2026-12-19T17:42:10Z",
+        "assets": [
+          {
+            "name": "rablog",
+            "url": "https://github.com/nwnuyhs/rablog/releases/download/v0.3.4/rablog",
+            "size": 1127392,
+            "digest": "sha256:6983460653338508974d96144a62d9e78d8fc02c31d5e4c5a00045c371e1bc35"
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "blog",
+          "static site",
+          "markdown"
+        ],
+        "rattle": {
+          "file": "rablog",
+          "programs": [
+            {
+              "name": "rablog",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-19T15:08:42Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "no",
+            "source": "extracted",
+            "evidence": "https://github.com/nwnuyhs/rablog/blob/b694bbcf44fb340e1aeec1ad0508a9388792ca71/README.md",
+            "quote": "This is an unproved build: no theorem covers it.",
+            "version": "v0.3.4"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "ratshade",
+        "id": "ratshade",
+        "repository": "https://github.com/ay27/ratshade",
+        "description": "Renders 3D model files to pictures that show problems in the mesh, on servers without a graphics card.",
+        "category": "development",
+        "alternatives_to": [
+          {
+            "name": "MeshLab",
+            "relation": "partial",
+            "notes": "Makes pictures of a mesh from the command line. It cannot edit or repair one.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "ratshade"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-22T15:38:16Z",
+        "latest_version": "v1.1.0",
+        "released_at": "2026-12-22T13:26:23Z",
+        "assets": [
+          {
+            "name": "ratshade-linux-x86_64",
+            "url": "https://github.com/ay27/ratshade/releases/download/v1.1.0/ratshade-linux-x86_64",
+            "size": 1772496,
+            "digest": "sha256:447eac5bc5901d36c807939aa2fe316664768678ef7e00370e2777f170ff619d"
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "3d",
+          "mesh",
+          "render",
+          "glb",
+          "obj",
+          "stl"
+        ],
+        "rattle": {
+          "file": "ratshade-linux-x86_64",
+          "programs": [
+            {
+              "name": "ratshade",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-21T08:04:04Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/ay27/ratshade/blob/d4d95e36329ba592b7e8cf0cc7a515f2c7dc3a23/README.md",
+            "quote": "all 7 crates + crate_bench AnTT-verified (113 unit tests, 11/11 live MCP tests, 308 #[total] functions, 0 axioms, 0 unproved), compiled to a 1.69 MiB",
+            "version": "v1.1.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "rattle-mermaid",
+        "id": "rattle-mermaid",
+        "repository": "https://github.com/JehadurRE/rattle-mermaid",
+        "description": "Turns Mermaid diagram files into SVG or PNG without a browser or Node.js.",
+        "category": "development",
+        "alternatives_to": [
+          {
+            "name": "mermaid-cli",
+            "relation": "partial",
+            "notes": "Draws diagrams with its own renderer rather than Mermaid itself, so layouts can differ.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "rattle-mermaid"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-21T23:31:50Z",
+        "latest_version": "v0.7.1",
+        "released_at": "2026-12-21T23:31:50Z",
+        "assets": [
+          {
+            "name": "rattle-mermaid-v0.7.1-x86_64-linux",
+            "url": "https://github.com/JehadurRE/rattle-mermaid/releases/download/v0.7.1/rattle-mermaid-v0.7.1-x86_64-linux",
+            "size": 2371440,
+            "digest": "sha256:ee174cea353f701b5314f7862d79900c3179b05e71ed32debe0207b69ec792a7"
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "diagram",
+          "flowchart",
+          "svg",
+          "mmdc"
+        ],
+        "rattle": {
+          "file": "rattle-mermaid-v0.7.1-x86_64-linux",
+          "programs": [
+            {
+              "name": "rattle-mermaid",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T02:31:11Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "no",
+            "source": "extracted",
+            "evidence": "https://github.com/JehadurRE/rattle-mermaid/blob/dca2dc280f01d93abdbe18babb853e6045ab380d/README.md",
+            "quote": "default/release builds are unproved, and v0.7.1 has not had a --proved build yet.",
+            "version": "v0.7.1"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "plot",
+        "id": "rattle-plot",
+        "repository": "https://github.com/babang1da/rattle-plot",
+        "description": "Draws line, bar, scatter, area, histogram, heatmap and box charts from a few lines of text, and warns about mistakes in them.",
+        "category": "data",
+        "alternatives_to": [
+          {
+            "name": "Matplotlib",
+            "relation": "partial",
+            "notes": "Seven chart types from a short text file. No Python API, annotations or interactive charts.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "plot"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-20T16:41:30Z",
+        "latest_version": "v0.2.0",
+        "released_at": "2026-12-20T16:39:34Z",
+        "assets": [
+          {
+            "name": "plot-linux-x86_64",
+            "url": "https://github.com/babang1da/rattle-plot/releases/download/v0.2.0/plot-linux-x86_64",
+            "size": 1073720,
+            "digest": "sha256:f7b9d6bbf5d45c5ddcb35441550a59bb9a22425eb99822af88429c8b58d4a546"
+          },
+          {
+            "name": "plot-linux-x86_64.sha256",
+            "url": "https://github.com/babang1da/rattle-plot/releases/download/v0.2.0/plot-linux-x86_64.sha256",
+            "size": 84
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "chart",
+          "ai agent",
+          "mcp",
+          "csv",
+          "graph"
+        ],
+        "rattle": {
+          "file": "plot-linux-x86_64",
+          "programs": [
+            {
+              "name": "plot",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T14:29:41Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/babang1da/rattle-plot/blob/a65297ef578114bbd9665009817804190f3797f8/README.md",
+            "quote": "the compiler checked the whole program (parser, rasterizer, deflate, MCP, ...) and gave it a verdict, a machine-checked memory-safety result",
+            "version": "v0.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "rattletape",
+        "id": "rattletape",
+        "repository": "https://github.com/HyunWinter/rattletape",
+        "description": "Makes animated pictures of a terminal, code or a diff from a short script.",
+        "category": "development",
+        "alternatives_to": [
+          {
+            "name": "VHS",
+            "relation": "partial",
+            "notes": "Plays text you write in the script; it does not run real commands. Writes APNG and PNG, not GIF or MP4.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "rattletape"
+        ],
+        "install": {
+          "linux": {
+            "type": "github-release",
+            "asset_pattern": "rattletape",
+            "arches": [
+              "x86_64"
+            ]
+          }
+        }
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "Apache-2.0",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-20T09:43:05Z",
+        "latest_version": "v0.1.0",
+        "released_at": "2026-12-20T09:43:05Z",
+        "assets": [
+          {
+            "name": "rattletape",
+            "url": "https://github.com/HyunWinter/rattletape/releases/download/v0.1.0/rattletape",
+            "size": 306728,
+            "digest": "sha256:50276335b297d69e5f020221138e56161b5dcb01b893ef2b4419d28b15ffd9a5"
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "terminal recording",
+          "demo",
+          "apng",
+          "readme"
+        ],
+        "rattle": {
+          "file": "rattletape",
+          "programs": [
+            {
+              "name": "rattletape",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T09:43:05Z",
+        "new_project": true
+      }
+    },
+    {
+      "manifest": {
+        "name": "rjq",
+        "id": "rjq",
+        "repository": "https://github.com/AnshulDesai/rjq",
+        "description": "Filters and reshapes JSON on the command line, running jq programs with the same output as jq 1.8.1.",
+        "category": "terminal",
+        "alternatives_to": [
+          "jq"
+        ],
+        "binaries": [
+          "rjq"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-19T22:51:05Z",
+        "latest_version": "v0.3.0",
+        "released_at": "2026-12-19T22:51:05Z",
+        "assets": [
+          {
+            "name": "rjq-v0.3.0-x86_64-unknown-linux-rattle.tar.gz",
+            "url": "https://github.com/AnshulDesai/rjq/releases/download/v0.3.0/rjq-v0.3.0-x86_64-unknown-linux-rattle.tar.gz",
+            "size": 1228026,
+            "digest": "sha256:ca364051aeb4a0b1e6afeea9de8ecac656af9e6acdd5f5ac37d657c9d4ad7f6e"
+          },
+          {
+            "name": "SHA256SUMS",
+            "url": "https://github.com/AnshulDesai/rjq/releases/download/v0.3.0/SHA256SUMS",
+            "size": 877
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "json",
+          "jq",
+          "filter json"
+        ],
+        "rattle": {
+          "file": "rjq-v0.3.0-x86_64-unknown-linux-rattle.tar.gz",
+          "programs": [
+            {
+              "name": "rjq",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-18T20:12:15Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/AnshulDesai/rjq/blob/a248455f8abeb69638139f10387354e9dd29180a/README.md",
+            "quote": "From v0.2.0 the Linux x86-64 release is built with Rattle and its proofs pass, with every math builtin matching jq bit for bit.",
+            "version": "v0.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "spex",
+        "id": "spex",
+        "repository": "https://github.com/quantumkets385/spex",
+        "description": "Cleans up pixel art, swaps palettes and packs sprite sheets and GIFs from the command line.",
+        "category": "games",
+        "alternatives_to": [
+          {
+            "name": "Aseprite",
+            "relation": "partial",
+            "notes": "Command line only, with no canvas to draw on, and it does not open .aseprite files yet.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "spex"
+        ],
+        "install": {
+          "linux": {
+            "type": "binary",
+            "asset_pattern": "spex-linux-x86_64.stripped",
+            "arches": [
+              "x86_64"
+            ]
+          }
+        }
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "MIT",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-20T06:50:12Z",
+        "latest_version": "v0.1.0",
+        "released_at": "2026-12-20T05:52:47Z",
+        "assets": [
+          {
+            "name": "spex-linux-x86_64.stripped",
+            "url": "https://github.com/quantumkets385/spex/releases/download/v0.1.0/spex-linux-x86_64.stripped",
+            "size": 479336,
+            "digest": "sha256:822b44259030e3ef446c870866bf552be07f537f4f893b18fc438328ab7d61ae"
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "pixel art",
+          "sprite",
+          "palette",
+          "gif"
+        ],
+        "rattle": {
+          "file": "spex-linux-x86_64.stripped",
+          "programs": [
+            {
+              "name": "spex",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T05:52:47Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/quantumkets385/spex/blob/49bfd6dcdca46bf61ff810021443353272128c3a/README.md",
+            "quote": "Compiled end-to-end through Rattle's verified whole-program -O3 backend (Checking the theorem of //spex:spex and Checking the verdict of //spex:spex both passed).",
+            "version": "v0.1.0"
+          }
+        ]
+      }
+    },
+    {
+      "manifest": {
+        "name": "strictpatch",
+        "id": "strictpatch",
+        "repository": "https://github.com/Moha-df/strictpatch",
+        "description": "Applies search-and-replace edits to files only when every block matches exactly once, or changes nothing.",
+        "category": "development",
+        "alternatives_to": [
+          {
+            "name": "patch",
+            "relation": "partial",
+            "notes": "Reads search-and-replace blocks, not unified diffs, so existing .patch files do not work.",
+            "compared_on": "linux",
+            "checked": "2026-12-22"
+          }
+        ],
+        "binaries": [
+          "strictpatch"
+        ]
+      },
+      "meta": {
+        "description": "",
+        "stars": 0,
+        "license": "Apache-2.0",
+        "homepage": null,
+        "archived": false,
+        "pushed_at": "2026-12-20T20:29:10Z",
+        "latest_version": "v0.1.0",
+        "released_at": "2026-12-20T20:29:10Z",
+        "assets": [
+          {
+            "name": "strictpatch-x86_64-linux",
+            "url": "https://github.com/Moha-df/strictpatch/releases/download/v0.1.0/strictpatch-x86_64-linux",
+            "size": 285200,
+            "digest": "sha256:e52e846031e2b383cc2cb15263615cba05fec1290bdc1ee200db7ea3f0ef1d40"
+          },
+          {
+            "name": "strictpatch-x86_64-linux.sha256",
+            "url": "https://github.com/Moha-df/strictpatch/releases/download/v0.1.0/strictpatch-x86_64-linux.sha256",
+            "size": 91
+          }
+        ],
+        "platforms": [
+          "linux"
+        ],
+        "keywords": [
+          "ai agent",
+          "edit files",
+          "search replace"
+        ],
+        "rattle": {
+          "file": "strictpatch-x86_64-linux",
+          "programs": [
+            {
+              "name": "strictpatch",
+              "build": "native"
+            }
+          ]
+        },
+        "created_at": "2026-12-20T20:29:10Z",
+        "new_project": true,
+        "features": [
+          {
+            "feature": "proofs-checked",
+            "state": "yes",
+            "source": "extracted",
+            "evidence": "https://github.com/Moha-df/strictpatch/blob/d6f52ac4eafe51daea22bc7a945e1963ca12340a/README.md",
+            "quote": "Rattle proves it free of undefined behavior, but not functionally correct.",
+            "note": "The part that decides where an edit goes is proved correct. The command line around it is proved memory-safe only.",
+            "version": "v0.1.0"
+          }
+        ]
+      }
+    }
+  ],
   "incumbents": [
     {
       "id": "vscode",
@@ -4056,6 +5193,114 @@
         "Steam"
       ],
       "maker": "Valve"
+    },
+    {
+      "id": "gzip",
+      "name": "gzip",
+      "aliases": [
+        "gunzip",
+        "zcat"
+      ],
+      "commands": [
+        "gzip"
+      ]
+    },
+    {
+      "id": "pigz",
+      "name": "pigz",
+      "aliases": [],
+      "commands": [
+        "pigz"
+      ]
+    },
+    {
+      "id": "mermaid-cli",
+      "name": "Mermaid CLI",
+      "aliases": [
+        "mermaid",
+        "mmdc",
+        "mermaid-cli"
+      ],
+      "commands": [
+        "mmdc"
+      ]
+    },
+    {
+      "id": "patch",
+      "name": "patch",
+      "aliases": [],
+      "commands": [
+        "patch"
+      ]
+    },
+    {
+      "id": "vhs",
+      "name": "VHS",
+      "aliases": [],
+      "commands": [
+        "vhs"
+      ],
+      "maker": "Charm"
+    },
+    {
+      "id": "matplotlib",
+      "name": "Matplotlib",
+      "aliases": [
+        "pyplot"
+      ],
+      "commands": []
+    },
+    {
+      "id": "gnuplot",
+      "name": "gnuplot",
+      "aliases": [],
+      "commands": [
+        "gnuplot"
+      ]
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "aliases": [],
+      "commands": [
+        "blender"
+      ],
+      "apps": [
+        "Blender"
+      ]
+    },
+    {
+      "id": "openscad",
+      "name": "OpenSCAD",
+      "aliases": [],
+      "commands": [
+        "openscad"
+      ],
+      "apps": [
+        "OpenSCAD"
+      ]
+    },
+    {
+      "id": "meshlab",
+      "name": "MeshLab",
+      "aliases": [],
+      "commands": [
+        "meshlab"
+      ],
+      "apps": [
+        "MeshLab"
+      ]
+    },
+    {
+      "id": "aseprite",
+      "name": "Aseprite",
+      "aliases": [],
+      "commands": [
+        "aseprite"
+      ],
+      "apps": [
+        "Aseprite"
+      ]
     }
   ],
   "features": [

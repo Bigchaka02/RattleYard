@@ -1,0 +1,10 @@
+name = "Bob"
+repository = "https://github.com/Bndrwe/bob"
+description = "Builds, lights and renders 3D models from short scripts, made for AI agents to drive."
+category = "development"
+alternatives_to = [
+  { name = "Blender", relation = "partial", notes = "Models and renders from scripts only, with no window to edit in.", compared_on = "linux", checked = "2026-12-22" },
+  { name = "OpenSCAD", relation = "partial", notes = "Has its own script language, so .scad files do not open.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["bob"]
+keywords = ["3d", "cad", "render", "ai agent", "mcp", "stl"]

@@ -1,0 +1,6 @@
+[proofs-checked]
+version = "v1.1.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ay27/ratshade/blob/d4d95e36329ba592b7e8cf0cc7a515f2c7dc3a23/README.md"
+quote = "all 7 crates + crate_bench AnTT-verified (113 unit tests, 11/11 live MCP tests, 308 #[total] functions, 0 axioms, 0 unproved), compiled to a 1.69 MiB"

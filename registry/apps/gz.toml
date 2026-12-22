@@ -1,0 +1,15 @@
+name = "gz"
+repository = "https://github.com/babang1da/rattle-gz"
+description = "Compresses and unpacks .gz files with GNU gzip's flags, using every core."
+category = "terminal"
+alternatives_to = [
+  "gzip",
+  "pigz",
+]
+binaries = ["gz"]
+keywords = ["compression", "gunzip", "zcat", "deflate"]
+
+[install.linux]
+type = "github-release"
+asset_pattern = "gz-linux-x86_64"
+arches = ["x86_64"]

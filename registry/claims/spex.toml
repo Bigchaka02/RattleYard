@@ -1,0 +1,6 @@
+[proofs-checked]
+version = "v0.1.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/quantumkets385/spex/blob/49bfd6dcdca46bf61ff810021443353272128c3a/README.md"
+quote = "Compiled end-to-end through Rattle's verified whole-program -O3 backend (Checking the theorem of //spex:spex and Checking the verdict of //spex:spex both passed)."

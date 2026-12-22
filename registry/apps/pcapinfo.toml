@@ -1,0 +1,9 @@
+name = "pcapinfo"
+repository = "https://github.com/Silent-Wolf-Labs/rattle-pcap"
+description = "Prints what is in a classic pcap network capture: its header and the time and size of each packet."
+category = "development"
+alternatives_to = [
+  { name = "Wireshark", relation = "partial", notes = "Lists packet times and sizes only. It does not decode packets, capture, or read pcapng files.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["pcapinfo"]
+keywords = ["pcap", "network", "packets", "capinfos"]

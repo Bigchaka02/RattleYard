@@ -1,0 +1,10 @@
+name = "Mojian"
+repository = "https://github.com/wwq0327/mojian"
+description = "A small window that shows and prints Markdown files the way GitHub does."
+category = "productivity"
+alternatives_to = [
+  { name = "Typora", relation = "partial", notes = "Shows and prints Markdown but cannot edit it. Its menus are in Chinese.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["mojian"]
+gui = true
+keywords = ["markdown", "preview", "viewer", "print"]

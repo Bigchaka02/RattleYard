@@ -1,0 +1,7 @@
+[proofs-checked]
+version = "v0.1.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Moha-df/strictpatch/blob/d6f52ac4eafe51daea22bc7a945e1963ca12340a/README.md"
+quote = "Rattle proves it free of undefined behavior, but not functionally correct."
+note = "The part that decides where an edit goes is proved correct. The command line around it is proved memory-safe only."

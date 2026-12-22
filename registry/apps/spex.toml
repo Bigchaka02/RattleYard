@@ -1,0 +1,14 @@
+name = "spex"
+repository = "https://github.com/quantumkets385/spex"
+description = "Cleans up pixel art, swaps palettes and packs sprite sheets and GIFs from the command line."
+category = "games"
+alternatives_to = [
+  { name = "Aseprite", relation = "partial", notes = "Command line only, with no canvas to draw on, and it does not open .aseprite files yet.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["spex"]
+keywords = ["pixel art", "sprite", "palette", "gif"]
+
+[install.linux]
+type = "binary"
+asset_pattern = "spex-linux-x86_64.stripped"
+arches = ["x86_64"]

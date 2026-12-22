@@ -1,0 +1,6 @@
+[proofs-checked]
+version = "v0.7.1"
+state = "no"
+source = "extracted"
+evidence = "https://github.com/JehadurRE/rattle-mermaid/blob/dca2dc280f01d93abdbe18babb853e6045ab380d/README.md"
+quote = "default/release builds are unproved, and v0.7.1 has not had a --proved build yet."

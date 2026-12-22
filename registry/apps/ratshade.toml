@@ -1,0 +1,9 @@
+name = "ratshade"
+repository = "https://github.com/ay27/ratshade"
+description = "Renders 3D model files to pictures that show problems in the mesh, on servers without a graphics card."
+category = "development"
+alternatives_to = [
+  { name = "MeshLab", relation = "partial", notes = "Makes pictures of a mesh from the command line. It cannot edit or repair one.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["ratshade"]
+keywords = ["3d", "mesh", "render", "glb", "obj", "stl"]

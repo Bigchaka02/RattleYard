@@ -1,0 +1,6 @@
+[proofs-checked]
+version = "v0.3.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/babang1da/rattle-gz/blob/4b127cf4c39483db863986807f01e09c52ed793c/README.md"
+quote = "Release binaries are built by CI with every proof checked and ship with gz-linux-x86_64.build-log."

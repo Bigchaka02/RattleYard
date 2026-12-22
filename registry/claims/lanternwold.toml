@@ -1,0 +1,7 @@
+[proofs-checked]
+version = "v0.1.1"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mikamika06/lanternwold/blob/a75fd42c4a4dcd35b7b52dfd4421645942d38efc/README.md"
+quote = "Rattle's compiler checks the native executable and ends with result: PROVED: no out-of-bounds access, no use after free, no data race."
+note = "Covers memory errors and data races, not whether the game is right."
