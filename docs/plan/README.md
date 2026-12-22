@@ -14,18 +14,20 @@ Status as of 22 December 2026.
 | 2. Rattle rules | Recognising Rattle programs, the processor check, proof status, no Cargo | Done |
 | 3. First catalogue and command line | Real apps that install, replace and uninstall | Done, including the move to Rustyard 0.49.1 |
 | 4. Safety and automation | The checks as workflows, adapted to Rattle and asleep until launch | Done. None has run on GitHub |
-| 5. Window, website, API and MCP | Every surface says what is true of RattleYard | Not started |
-| 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | In progress |
+| 5. Window, website, API and MCP | Every surface says what is true of RattleYard ([what to do](step-5.md)) | Not started, comes next |
+| 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | Two rounds done. A last one follows step 5 |
 | 7. Launch | Needs the owner | Not started |
 
 Version 0.1.0. Nothing is pushed, published or deployed.
+
+**Paused on 22 December 2026, after step 4 and the fixes from the second review.** To resume: step 5, a last review of steps 4 and 5, one full test run, then the launch, which needs the owner. The full test run was last done at `4928c9e`; the commits after it were tested by module only.
 
 ## Learned so far
 
 - A native Rattle program can be told from its first 480 bytes, even when stripped. A mixed one is told by its `.rattle.text` section.
 - Some projects about Rattle are tools written in Rust, so the store has to look at the program.
 - An executable does not record its proofs, and a new release can change the answer, so a proof claim names its release.
-- A first catalogue of 15 apps installs from a source build. Every file was matched to its release and SHA-256, and the installs were tested end to end on one Linux machine. None of the programs was started or vetted by us.
+- A first catalogue of 14 apps installs from a source build. Every file was matched to its release and SHA-256, and the installs were tested end to end on one Linux machine. None of the programs was started or vetted by us.
 - A proof claim has to be about the released file, not about what the source can prove.
 
 ## Launch

@@ -14,6 +14,14 @@ What changed, by date. Nothing has been released.
 - The import from Rustyard leaves out the workflows, issue forms, pull request template, `SECURITY.md` and the Worker's page.
 - Added a [launch guide](guides/launch.md). Nothing has run on GitHub yet.
 
+### Fixes from the second review
+
+- The index keeps one file of an app: the Linux x86-64 file that was read, scanned and run, with its checksums ([decision 0010](decisions/0010-one-app-one-file.md)).
+- Accepting a version uploaded by hand no longer skips VirusTotal. A flagged file is accepted by its SHA-256 only.
+- No Verified build badge for a program that was committed to the repository.
+- The red-flag rules read Bazel files, workflows and scripts without an extension.
+- Lanternwold is out, and gz replaces gzip and pigz in part. 14 apps: 8 checked, 1 partly, 3 no proofs, 2 unknown.
+
 ### Rustyard 0.49.1
 
 - Merged Rustyard v0.49.1 (`447881c`) by following the [guide](guides/upstream-sync.md).

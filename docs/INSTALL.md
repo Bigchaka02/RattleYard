@@ -21,7 +21,7 @@ cargo build --release -p rattleyard --no-default-features
 
 The program is `target/release/rattleyard`. Copy it to a folder on your PATH if you like. The window needs X11 or Wayland.
 
-A first catalogue of 15 apps is built into the program. No catalogue is published online yet.
+A first catalogue of 14 apps is built into the program. No catalogue is published online yet.
 
 Rattle programs themselves need an x86-64-v3 processor (AVX2). RattleYard refuses to install one on an older processor.
 

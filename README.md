@@ -12,17 +12,16 @@ As of 22 December 2026:
 
 - Nothing is released, published or deployed. There are no downloads and no website.
 - The code is [Rustyard](https://github.com/rustyardorg/rustyard) v0.49.1, renamed, with Rattle's rules added: recognising Rattle programs, refusing processors that cannot run them, and proof labels.
-- A first catalogue of [15 apps](#the-first-15-apps) is built into the program. You can install them from a source build.
+- A first catalogue of [14 apps](#the-first-14-apps) is built into the program. You can install them from a source build.
 
 The [plan](docs/plan/README.md) has the steps and what is left.
 
-## The first 15 apps
+## The first 14 apps
 
 | App | What it is | Replaces | Proof label |
 |---|---|---|---|
 | bob | 3D models from scripts | Blender (in part), OpenSCAD (in part) | No proofs |
-| gz | Compresses and unpacks `.gz` files | gzip, pigz | Proofs checked |
-| Lanternwold | 3D block world in the terminal | Minecraft (in part) | Proofs checked |
+| gz | Compresses and unpacks `.gz` files | gzip (in part), pigz (in part) | Proofs checked |
 | lastcopy | Finds identical files and moves copies to quarantine | fdupes (in part), dupeGuru (in part) | Proofs checked |
 | Mojian | Markdown viewer and printer, with a window | Typora (in part) | Partly proved |
 | pcapinfo | Reads classic pcap headers and packet times | Wireshark (in part) | Proofs checked |
@@ -36,7 +35,7 @@ The [plan](docs/plan/README.md) has the steps and what is left.
 | spex | Cleans up pixel art and makes sprite sheets | Aseprite (in part) | Proofs checked |
 | strictpatch | Exact search-and-replace edits | patch (in part) | Proofs checked |
 
-9 are labelled Proofs checked, 1 Partly proved, 3 No proofs and 2 Proofs unknown. A label is the project's own claim about one release, not a test by us. All are native Rattle programs except Mojian, which is mixed. All are labelled **New project**.
+8 are labelled Proofs checked, 1 Partly proved, 3 No proofs and 2 Proofs unknown. A label is the project's own claim about one release, not a test by us. All are native Rattle programs except Mojian, which is mixed. All are labelled **New project**.
 
 Every file was matched to its release and SHA-256. The installs were tested end to end on one Linux machine. **We never started or vetted any of the programs.**
 
@@ -47,6 +46,11 @@ Trimmed, and written from the command line's code rather than recorded. `…` ma
 ```text
 $ rattleyard search jq
 rjq            Filters and reshapes JSON on the command line, running…           drop-in for jq, proofs checked
+
+$ rattleyard molt
+jq (/usr/bin/jq)
+  → rjq          Drop-in                available
+…
 
 $ rattleyard install rjq
 rjq 0.3.0
@@ -60,19 +64,13 @@ rjq 0.3.0 installed.
   Verified: publisher checksum
   Run it with: rjq
 
-$ rattleyard molt
-gzip (/usr/bin/gzip)
-  → gz           Drop-in                available
-…
+$ rattleyard replace rjq
+  The old program stays installed. Undo with `rattleyard restore rjq`.
+Make jq open rjq in your terminals? [y/N] y
+In new terminals, `jq` now opens rjq.
 
-$ rattleyard replace gz
-  …                                  (installs gz first, and asks)
-  The old program stays installed. Undo with `rattleyard restore gz`.
-Make gzip open gz in your terminals? [y/N] y
-In new terminals, `gzip` now opens gz.
-
-$ rattleyard restore gz
-In new terminals, `gzip` opens the original again. gz is still installed.
+$ rattleyard restore rjq
+In new terminals, `jq` opens the original again. rjq is still installed.
 
 $ rattleyard uninstall rjq
 Uninstall rjq 0.3.0? [y/N] y

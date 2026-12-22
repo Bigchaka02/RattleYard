@@ -1,6 +1,6 @@
 # 0010. One app, one file
 
-Status: being built.
+Status: built, in `83cacd2`.
 
 ## Context
 

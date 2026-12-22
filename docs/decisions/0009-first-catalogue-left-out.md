@@ -12,9 +12,10 @@ The first catalogue was picked by hand. Some candidates did not fit.
 | `recuva` | Shares its name with a well-known product, Piriform's Recuva |
 | `rattledex` | Ships Pokémon artwork |
 | `aino`, `rattle-lsp` | Need Python and other setup to work |
+| `lanternwold` | Has to be started through a separate script. Started by its name, as we install it, keys arrive only after Enter |
 | `unpack`, from `rattle-gz` | One app per repository for now |
 
-Status: done. The 15 apps are in `registry/apps`.
+Status: done. The 14 apps are in `registry/apps`.
 
 ## Consequences
 

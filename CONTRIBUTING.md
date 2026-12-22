@@ -105,7 +105,7 @@ A pull request that adds an app is checked in this order:
 | Sandbox run | The Linux x86-64 programs, run with no network and fake credentials | No |
 | Source review | Claude reads the source at the release tag for signs of malware | Yes |
 
-On VirusTotal a file is **clean** when Microsoft Defender finds nothing and at most two other engines flag it. It is **flagged** when Defender flags it or more than two other engines do. In this check, a file that only Defender flags goes to a maintainer, and any other flagged file fails. The registry also refuses a flagged release, so listing one that only Defender flags needs an [`[[accept]]`](#maintainers) with the app and version.
+On VirusTotal a file is **clean** when Microsoft Defender finds nothing and at most two other engines flag it. It is **flagged** when Defender flags it or more than two other engines do. In this check, a file that only Defender flags goes to a maintainer, and any other flagged file fails. The registry also refuses a flagged release, so listing one that only Defender flags needs an [`[[accept]]`](#maintainers) with the file's `sha256`. The version alone is not enough.
 
 What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds or proves the code.
 
@@ -301,7 +301,7 @@ When RattleYard can't match an app's release files on its own, add `[install.lin
 |---|---|
 | `github-release` | Pick from the latest release; narrow it with `asset_pattern` |
 | `zip`, `tar.gz`, `tar.xz`, `binary`, `appimage`, `dmg`, `pkg`, `msi`, `exe`, `deb`, `rpm` | The same, but the file must be this format. On Linux x86-64 only `zip`, `tar.gz`, `tar.xz` and `binary` pass the [Rattle check](#rules) |
-| `url`, or a format above with `url` | Download a fixed HTTPS URL; add `sha256` to pin it |
+| `url`, or a format above with `url` | Download a fixed HTTPS URL. An application needs `sha256` with it |
 | `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf`, `pacman` | Use that package manager, with `package`. On Linux this leaves nothing to check, so the app is refused |
 
 ```toml

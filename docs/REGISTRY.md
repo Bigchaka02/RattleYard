@@ -2,7 +2,7 @@
 
 The registry is the list of applications behind RattleYard: each one, the programs it replaces and how to install it. It is kept in this repository and changed through pull requests.
 
-Nothing is published yet. The repository holds the first 15 apps. Their index was made by hand, without GitHub's API, and the first Registry run replaces it.
+Nothing is published yet. The repository holds the first 14 apps. Their index was made by hand, without GitHub's API, and the first Registry run replaces it.
 
 ```
 registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ RattleYard app and command line

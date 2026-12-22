@@ -19,7 +19,7 @@ A free, open-source app store and package manager for programs made with [Rattle
 
 ## Can I use it yet?
 
-Only by [building it from source](INSTALL.md). Nothing is released and no catalogue is published online. The program has [15 apps](../README.md#the-first-15-apps) built in, on Linux x86-64.
+Only by [building it from source](INSTALL.md). Nothing is released and no catalogue is published online. The program has [14 apps](../README.md#the-first-14-apps) built in, on Linux x86-64.
 
 ## Is it made by Anthropic?
 
