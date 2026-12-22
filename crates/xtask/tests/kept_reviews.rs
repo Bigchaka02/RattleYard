@@ -24,6 +24,7 @@ struct Artifact {
     id: u32,
     day: u32,
     origin: (&'static str, &'static str),
+    branch: &'static str,
     expired: bool,
 }
 
@@ -32,6 +33,7 @@ fn artifact(id: u32, day: u32, origin: (&'static str, &'static str)) -> Artifact
         id,
         day,
         origin,
+        branch: "topic",
         expired: false,
     }
 }
@@ -62,7 +64,7 @@ fn store(dir: &Path, artifacts: &[Artifact]) {
         let (event, path) = a.origin;
         std::fs::write(
             dir.join(format!("{}.run", a.id)),
-            format!(r#"{{"event":"{event}","path":"{path}"}}"#),
+            format!(r#"{{"event":"{event}","path":"{path}","head_branch":"{}"}}"#, a.branch),
         )
         .unwrap();
         std::fs::write(dir.join("review.json"), a.id.to_string()).unwrap();
@@ -124,6 +126,17 @@ fn a_pull_requests_own_workflow_cannot_supply_a_review() {
             artifact(3, 3, ("pull_request_target", ".github/workflows/triage.yml")),
         ],
     );
+    assert_eq!(fetched(&dir).as_deref(), Some("1"));
+}
+
+#[test]
+fn a_run_by_hand_counts_only_with_mains_workflow() {
+    let dir = folder("by-hand");
+    let by_hand = |id, day, branch| Artifact {
+        branch,
+        ..artifact(id, day, ("workflow_dispatch", ".github/workflows/review.yml"))
+    };
+    store(&dir, &[by_hand(1, 1, "main"), by_hand(2, 2, "topic")]);
     assert_eq!(fetched(&dir).as_deref(), Some("1"));
 }
 

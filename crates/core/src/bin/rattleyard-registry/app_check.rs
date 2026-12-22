@@ -1,7 +1,8 @@
-//! The New app check's commands: `review`, `sandbox`, `before-source` and `verdict`.
+//! The New app check's commands: `review`, `sandbox`, `before-source`,
+//! `verdict` and `summary`.
 
 use super::json::{read_json, write_json};
-use super::{audit, review};
+use super::{audit, by_hand, review};
 use rattleyard_core::policy::{Policy, now_secs};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -9,7 +10,8 @@ use std::path::Path;
 /// Review manifests submitted in a pull request (see `review`), writing the
 /// comment to `out`, or an empty file when none needs it. Fails when one is
 /// not ready to merge. With `RATTLEYARD_RECHECK=true`, set by the workflow for
-/// a pull request with the `recheck` label, listed apps are reviewed too.
+/// a pull request with the `recheck` label and for a run by hand, listed apps
+/// are reviewed too.
 pub(super) fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(), Vec<String>> {
     let author = std::env::var("PR_AUTHOR").ok().filter(|a| !a.is_empty());
     let pr = review::PullRequest {
@@ -21,6 +23,9 @@ pub(super) fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(),
         Err(_) => Policy::default(),
     };
     let mut vt = review::VirusTotal::from_env();
+    if let Some(vt) = vt.as_mut().filter(|_| files.len() > 1) {
+        review::send_ahead(files, &policy, vt);
+    }
     let now = now_secs();
     let apps: Vec<audit::AppReview> = files
         .iter()
@@ -142,7 +147,17 @@ pub(super) fn verdict(review: &Path, parts: &Path, others: &Path, out: &Path, au
     let apps: Vec<audit::AppReview> = read_json(review)?;
     let others = std::fs::read_to_string(others).map_err(|e| vec![format!("{}: {e}", others.display())])?;
     let others: Vec<String> = others.lines().map(str::to_string).collect();
-    let Some(v) = audit::verdict(apps, job_parts(parts)?, auto, &others) else {
+    report(audit::verdict(apps, job_parts(parts)?, auto, &others), out)
+}
+
+/// Like [`verdict`], for a run by hand: every app stands alone, and nothing
+/// is merged.
+pub(super) fn summary(review: &Path, parts: &Path, out: &Path) -> Result<(), Vec<String>> {
+    report(by_hand::summary(read_json(review)?, &job_parts(parts)?), out)
+}
+
+fn report(verdict: Option<audit::Verdict>, out: &Path) -> Result<(), Vec<String>> {
+    let Some(v) = verdict else {
         println!("outcome=none");
         return Ok(());
     };

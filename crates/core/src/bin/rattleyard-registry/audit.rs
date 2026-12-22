@@ -18,7 +18,7 @@ pub enum Outcome {
     /// not stop the listing: without proof of its build it is labelled
     /// Unverified build.
     Unproven,
-    /// Not yet: the check runs again on its own at `until`.
+    /// Not yet: worth running again from `until` on.
     Wait,
     /// The check could not decide, so a maintainer decides.
     Human,
@@ -26,7 +26,7 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    fn icon(self) -> &'static str {
+    pub(super) fn icon(self) -> &'static str {
         match self {
             Outcome::Pass => "✅",
             Outcome::Noted => "⚠️",
@@ -115,7 +115,8 @@ pub struct Part {
 }
 
 /// Checks every app gets from the later jobs. An app without one gets a
-/// [`Outcome::Human`] for it.
+/// [`Outcome::Human`] for it: a check that did not run never looks like a
+/// pass.
 pub const LATER_CHECKS: [&str; 3] = [FLAGS, SOURCE, SANDBOX];
 pub const FLAGS: &str = "Red flags";
 pub const SOURCE: &str = "Source review";
@@ -159,26 +160,29 @@ fn advise_only(c: &mut Check) {
 
 /// Marks the workflow's comment, so a later run edits it instead of adding one.
 pub const MARKER: &str = "<!-- rattleyard-review -->";
-/// Followed by the time to run the check again, for the recheck workflow.
+/// Followed by the time from which to run the check again.
 pub const RECHECK: &str = "<!-- rattleyard-review-recheck: ";
+
+/// Adds the checks `names` that later jobs ran to `app`, and gives each check
+/// the outcome the comment shows.
+pub(super) fn add_later(app: &mut AppReview, parts: &[Part], names: &[&str]) {
+    let mut missing = Vec::new();
+    for name in names {
+        match parts.iter().find(|p| p.app == app.id && p.check.name == *name) {
+            Some(p) => app.checks.push(p.check.clone()),
+            None => missing.push(Check::new(name, Outcome::Human, "Not run: see the workflow's log.")),
+        }
+    }
+    app.checks.iter_mut().for_each(advise_only);
+    app.checks.append(&mut missing);
+}
 
 /// `apps` with every check but the source review, each with the outcome the
 /// comment gives it, so that the paid source review waits for the free ones.
-/// A check that did not run needs a maintainer here, though it does not stop
-/// the listing.
 pub fn before_source(mut apps: Vec<AppReview>, parts: &[Part]) -> Vec<AppReview> {
     for app in &mut apps {
-        let mut missing = Vec::new();
-        if app.target.is_some() {
-            for name in LATER_CHECKS.into_iter().filter(|n| *n != SOURCE) {
-                match parts.iter().find(|p| p.app == app.id && p.check.name == name) {
-                    Some(p) => app.checks.push(p.check.clone()),
-                    None => missing.push(Check::new(name, Outcome::Human, "Did not run.")),
-                }
-            }
-        }
-        app.checks.iter_mut().for_each(advise_only);
-        app.checks.append(&mut missing);
+        let names: &[&str] = if app.target.is_some() { &[FLAGS, SANDBOX] } else { &[] };
+        add_later(app, parts, names);
     }
     apps
 }
@@ -192,23 +196,8 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
         return None;
     }
     for app in &mut apps {
-        for name in LATER_CHECKS {
-            match parts.iter().find(|p| p.app == app.id && p.check.name == name) {
-                Some(p) => app.checks.push(p.check.clone()),
-                None => {
-                    let outcome = if DECIDES.contains(&name) {
-                        Outcome::Human
-                    } else {
-                        Outcome::Unproven
-                    };
-                    app.checks
-                        .push(Check::new(name, outcome, "Did not run: see the workflow's log."))
-                }
-            }
-        }
-        app.checks.iter_mut().for_each(advise_only);
+        add_later(app, &parts, &LATER_CHECKS);
     }
-    let worst = |a: &AppReview| a.checks.iter().map(|c| c.outcome).max().unwrap_or(Outcome::Pass);
     let outcome = apps.iter().map(worst).max().unwrap_or(Outcome::Pass);
     let until = (outcome == Outcome::Wait)
         .then(|| {
@@ -243,7 +232,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
             reasons(&apps, outcome)
         ),
         Outcome::Wait => match &until {
-            Some(t) => format!("⏳ Not yet: this check runs again on its own after {t}."),
+            Some(t) => format!("⏳ Not yet: after {t}, a maintainer adds the `recheck` label to run this check again."),
             None => "⏳ Not yet: a maintainer can re-run this check later.".to_string(),
         },
         Outcome::Human if !others.is_empty() => {
@@ -257,21 +246,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
     };
     let mut body = String::new();
     for app in &apps {
-        body.push_str(&app.markdown);
-        body.push_str("| Check | Result |\n|---|---|\n");
-        for c in &app.checks {
-            body.push_str(&format!(
-                "| {} | {} {} |\n",
-                c.name,
-                c.outcome.icon(),
-                one_line(&c.detail)
-            ));
-        }
-        body.push('\n');
-        if !app.notes.is_empty() {
-            body.push_str(&app.notes);
-            body.push('\n');
-        }
+        body.push_str(&section(app));
         if unproven_build(app) {
             body.push_str(&format!(
                 "RattleYard lists `{}` without the **Verified build** badge until GitHub attests its release files, \
@@ -295,7 +270,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
          To run the check again, for example after a new release, a maintainer adds the `recheck` label. \
          A push that changes no manifest does not run it again.\n\n\
          Each new app is checked before it is listed: whether Rattle compiled it, how its files were built, what its source does, \
-         what it does when it runs, who publishes it and, for a new project, VirusTotal's verdict. \
+         what it does when it runs, VirusTotal's verdict and, for a new project, who publishes it. \
          [Contributing guide](https://github.com/Bigchaka02/RattleYard/blob/main/CONTRIBUTING.md#how-a-new-app-is-checked)\n"
     );
     Some(Verdict {
@@ -303,6 +278,31 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
         outcome,
         until,
     })
+}
+
+/// An app is as good as its worst check.
+pub(super) fn worst(app: &AppReview) -> Outcome {
+    app.checks.iter().map(|c| c.outcome).max().unwrap_or(Outcome::Pass)
+}
+
+/// The app's facts, the table of its checks and VirusTotal's reports.
+pub(super) fn section(app: &AppReview) -> String {
+    let mut out = app.markdown.clone();
+    out.push_str("| Check | Result |\n|---|---|\n");
+    for c in &app.checks {
+        out.push_str(&format!(
+            "| {} | {} {} |\n",
+            c.name,
+            c.outcome.icon(),
+            one_line(&c.detail)
+        ));
+    }
+    out.push('\n');
+    if !app.notes.is_empty() {
+        out.push_str(&app.notes);
+        out.push('\n');
+    }
+    out
 }
 
 fn by_hand(others: &[String]) -> String {
@@ -344,7 +344,7 @@ fn maker_help(app: &AppReview) -> String {
         .checks
         .iter()
         .filter(|c| c.outcome > Outcome::Pass && c.outcome != Outcome::Wait)
-        .filter(|c| !c.detail.starts_with("Not run") && !c.detail.starts_with("Did not run"))
+        .filter(|c| !c.detail.starts_with("Not run"))
         .filter_map(|c| tip(&c.name, c.outcome).map(|t| format!("- **{}:** {t}\n", c.name)))
         .collect();
     if tips.is_empty() {
@@ -399,7 +399,7 @@ fn tip(check: &str, outcome: Outcome) -> Option<&'static str> {
 }
 
 /// A table cell holds one line.
-fn one_line(s: &str) -> String {
+pub(super) fn one_line(s: &str) -> String {
     s.replace(['\n', '\r'], " ").replace('|', "/")
 }
 
@@ -1027,14 +1027,17 @@ mod tests {
         parts.retain(|p| p.check.name != SOURCE);
         let v = verdict(vec![app("tool", &[Outcome::Pass])], parts, true).unwrap();
         assert_eq!(v.outcome, Outcome::Human);
-        assert!(v.comment.contains("| Source review | 👀 Did not run"));
+        assert!(v.comment.contains("| Source review | 👀 Not run"));
         assert!(!v.comment.contains("After the merge"));
 
-        let mut parts = passed("tool");
-        parts.retain(|p| p.check.name != SANDBOX);
-        let v = verdict(vec![app("tool", &[Outcome::Pass])], parts, true).unwrap();
-        assert_eq!(v.outcome, Outcome::Unproven);
-        assert!(v.comment.contains("| Sandbox run | ➖ Did not run"));
+        // Nor does any other job that was skipped look like a pass.
+        for name in [SANDBOX, FLAGS] {
+            let mut parts = passed("tool");
+            parts.retain(|p| p.check.name != name);
+            let v = verdict(vec![app("tool", &[Outcome::Pass])], parts, true).unwrap();
+            assert_eq!(v.outcome, Outcome::Human);
+            assert!(v.comment.contains(&format!("| {name} | 👀 Not run")), "{}", v.comment);
+        }
     }
 
     #[test]
@@ -1123,7 +1126,7 @@ mod tests {
         .unwrap();
         let head = v.comment.split("### ").next().unwrap();
         assert!(
-            head.contains("👀 A maintainer decides on:\n\n- **Source review** (`b`): Did not run"),
+            head.contains("👀 A maintainer decides on:\n\n- **Source review** (`b`): Not run"),
             "{head}"
         );
         assert!(!head.contains("(`a`)"), "{head}");

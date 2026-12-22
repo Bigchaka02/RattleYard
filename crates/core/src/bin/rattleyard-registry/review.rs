@@ -1,7 +1,7 @@
 //! `review`: for a pull request that adds an application, or points one at
 //! another repository, what it would install and the checks that need
-//! GitHub or VirusTotal: where its files came from, who publishes it, how old
-//! the release is and, for a new project, VirusTotal's verdict. The workflow
+//! GitHub or VirusTotal: where its files came from, how old the release is,
+//! VirusTotal's verdict and, for a new project, who publishes it. The workflow
 //! adds the source review and the sandbox run (see `audit`) and posts the
 //! result as a comment, so contributors never upload anything themselves.
 
@@ -89,6 +89,25 @@ pub fn scan_file(file: &File, vt: &mut dyn Scanner, polls: u32) -> (Option<Strin
         }
     }
     (Some(sha), Verdict::Pending)
+}
+
+/// Uploads the files of the `submitted` manifests that VirusTotal has never
+/// seen, so that it analyses them all at once. [`review_one`] then waits about
+/// as long for all of them as it would for one.
+pub fn send_ahead(submitted: &[&str], policy: &Policy, vt: &mut dyn Scanner) {
+    for path in submitted.iter().map(Path::new) {
+        let manifest = std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| Manifest::parse(&t, path.file_stem()?.to_str()?).ok());
+        let Some(Ok(Some(found))) = manifest.map(|m| enrich(m, policy)) else {
+            continue;
+        };
+        for f in files(&found.app.manifest, &found.app.meta.assets) {
+            if let (_, Verdict::Failed(e)) = scan_file(&f, vt, 0) {
+                println!("{}: {} was not sent ahead to VirusTotal: {e}", found.app.id(), f.name);
+            }
+        }
+    }
 }
 
 /// Why a submitted manifest needs a review: it is new, it now points at
@@ -398,11 +417,7 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
     }
     let Some(vt) = vt else {
         return (
-            Check::new(
-                VIRUSTOTAL,
-                Outcome::Human,
-                "Not scanned: `VIRUSTOTAL_API_KEY` is not set.",
-            ),
+            Check::new(VIRUSTOTAL, Outcome::Human, "Not run: `VIRUSTOTAL_API_KEY` is not set."),
             String::new(),
         );
     };
@@ -561,19 +576,13 @@ pub fn review_one(
     let tag = app.meta.latest_version.as_deref();
     let compiled = compiled::check(&compiled::look(app, &mut compiled::get));
     let mut checks = vec![compiled, provenance(&files, owner, repo, tag, gh)];
-    let mut notes = String::new();
     if app.new_project() {
         checks.push(publisher(owner, repo, now, gh));
-        let (check, table) = virustotal_check(&files, vt, now);
-        checks.push(check);
-        notes = table;
-    } else {
-        checks.push(Check::new(
-            VIRUSTOTAL,
-            Outcome::Pass,
-            "Enough people use it to notice a bad release: no scan needed.",
-        ));
     }
+    // Of an established project too: the Registry workflow offers no release
+    // that was not scanned.
+    let (check, notes) = virustotal_check(&files, vt, now);
+    checks.push(check);
     // The file whose programs `compiled` read.
     let linux = linux_download(&app.manifest, &app.meta.assets).map(|f| FileRef {
         name: f.name,

@@ -36,6 +36,8 @@ const CHAT: &[&str] = &[
 
 /// How a program sends data out.
 const SEND: &[&str] = &[
+    "urllib",
+    "requests.",
     "reqwest",
     "ureq::",
     "hyper::",
@@ -93,12 +95,16 @@ const DECODE_AND_RUN: &[(&str, &[&str])] = &[
     ("base64 -d", &["| sh", "| bash", "|sh", "|bash"]),
     ("base64 --decode", &["| sh", "| bash", "|sh", "|bash"]),
     ("FromBase64String", &["iex", "Invoke-Expression"]),
+    ("b64decode", &["exec(", "eval("]),
 ];
 
 pub fn check(src: &Path) -> Check {
     let collect::Tree { files: paths, links } = collect::walk(src);
     let macro_dirs = collect::macro_dirs(src, &paths);
-    let mut found = Vec::new();
+    let mut found: Vec<String> = collect::compiled(src, &paths)
+        .iter()
+        .map(|c| format!("`{}`: a compiled file in the source", crate::plain(c)))
+        .collect();
     let mut missed: Vec<String> = collect::unread_links(src, &links, &macro_dirs)
         .iter()
         .map(|l| format!("`{}` (a link)", crate::plain(l)))
@@ -196,7 +202,7 @@ fn judge(read: usize, found: &[String], missed: &[String]) -> Check {
 fn scan(name: &str, text: &str, priority: &Priority) -> Vec<String> {
     let lower = name.to_ascii_lowercase();
     let source = collect::SOURCE.iter().any(|e| lower.ends_with(&format!(".{e}")));
-    let script = [".sh", ".bash", ".ps1", ".bat", ".cmd"]
+    let script = [".sh", ".bash", ".ps1", ".bat", ".cmd", ".py"]
         .iter()
         .any(|e| lower.ends_with(e))
         || (!source && lower.rsplit('/').next().is_some_and(|f| f.starts_with("install")));

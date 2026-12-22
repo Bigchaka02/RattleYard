@@ -12,9 +12,9 @@ pub const MAX_PROMPTS: usize = 3;
 /// A single file larger than this is listed but not read.
 const MAX_FILE: usize = 300_000;
 
-/// Text in Rust code that touches the network, other programs, the file
-/// system outside the app's own data, or hides what it does.
-const RISKY: [&str; 34] = [
+/// Text in code that touches the network, other programs, the file system
+/// outside the app's own data, or hides what it does.
+const RISKY: [&str; 39] = [
     "Command::new",
     "process::Command",
     "std::net",
@@ -49,15 +49,21 @@ const RISKY: [&str; 34] = [
     "cookies",
     "wallet",
     "xor",
+    "extern \"",
+    "subprocess",
+    "os.system",
+    "urllib",
+    "eval(",
 ];
 
-/// Source files: Rattle in its own syntax and in its Rust dialect, and the C
-/// that an app can be joined with.
-pub const SOURCE: [&str; 6] = ["rt", "rs", "c", "h", "cc", "cpp"];
+/// Source files: Rattle in its own syntax and in its Rust dialect, the C that
+/// an app can be joined with, and the Python that its build can run.
+pub const SOURCE: [&str; 7] = ["rt", "rs", "c", "h", "cc", "cpp", "py"];
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Priority {
-    /// Runs at build or install time, or says how releases are built.
+    /// Runs at build or install time, or says how releases are built. The
+    /// README too, for what it claims about the app and its proofs.
     Build,
     /// A procedural macro: runs inside the compiler.
     Macro,
@@ -81,6 +87,9 @@ pub struct Collected {
     pub missed: Vec<String>,
     /// Ordinary source files left out to stay in budget.
     pub left_out: usize,
+    /// Files that are compiled programs or libraries, which nobody can read.
+    #[serde(default)]
+    pub compiled: Vec<String>,
 }
 
 impl Collected {
@@ -93,6 +102,7 @@ impl Collected {
 pub fn collect(root: &Path) -> Collected {
     let Tree { files: paths, links } = walk(root);
     let macro_dirs = macro_dirs(root, &paths);
+    let compiled = compiled(root, &paths);
     let mut found = Vec::new();
     let mut missed: Vec<String> = unread_links(root, &links, &macro_dirs)
         .into_iter()
@@ -154,7 +164,32 @@ pub fn collect(root: &Path) -> Collected {
         prompts,
         missed,
         left_out,
+        compiled,
     }
+}
+
+/// The programs and libraries among `paths` that are compiled already, told
+/// by how the file starts. A release should come from the source instead.
+pub fn compiled(root: &Path, paths: &[PathBuf]) -> Vec<String> {
+    let starts = |rel: &PathBuf| {
+        let mut start = Vec::new();
+        let file = std::fs::File::open(root.join(rel)).ok()?;
+        std::io::Read::read_to_end(&mut std::io::Read::take(file, 8), &mut start).ok()?;
+        Some(start)
+    };
+    let kind = |start: &[u8]| match start {
+        [0x7f, b'E', b'L', b'F', ..] => Some("Linux"),
+        [b'M', b'Z', ..] => Some("Windows"),
+        [0xcf | 0xce, 0xfa, 0xed, 0xfe, ..] | [0xca, 0xfe, 0xba, 0xbe, ..] => Some("macOS"),
+        [0, b'a', b's', b'm', ..] => Some("WebAssembly"),
+        b"!<arch>\n" => Some("static library"),
+        _ => None,
+    };
+    paths
+        .iter()
+        .filter_map(|p| Some((p, kind(&starts(p)?)?)))
+        .map(|(p, kind)| format!("{} ({kind})", p.to_string_lossy().replace('\\', "/")))
+        .collect()
 }
 
 /// Test code, which is not in the programs people install: read when it
@@ -165,7 +200,8 @@ fn is_test(rel: &Path) -> bool {
         .map(|n| n.to_string_lossy().to_lowercase())
         .unwrap_or_default();
     let stem = name.split('.').next().unwrap_or_default();
-    stem == "tests" || stem.ends_with("_tests") || rel.components().any(|c| c.as_os_str() == "tests")
+    let python = name.ends_with(".py") && (stem.starts_with("test_") || stem.ends_with("_test"));
+    python || stem == "tests" || stem.ends_with("_tests") || rel.components().any(|c| c.as_os_str() == "tests")
 }
 
 /// The folders of proc-macro crates among `paths`.
@@ -257,7 +293,8 @@ pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
         || path.contains("/.cargo/")
         || (path.starts_with(".github/workflows/") && matches!(ext.as_str(), "yml" | "yaml"))
         || matches!(ext.as_str(), "bzl" | "sh" | "ps1" | "bash" | "bat" | "cmd")
-        || (name.starts_with("install") && !SOURCE.contains(&ext.as_str()));
+        || (path.starts_with("readme") && !path.contains('/'))
+        || (name.starts_with("install") && (ext == "py" || !SOURCE.contains(&ext.as_str())));
     if build {
         return Some(Priority::Build);
     }
@@ -310,6 +347,7 @@ mod tests {
             order,
             [
                 "Cargo.toml",
+                "README.md",
                 "build.rs",
                 "macros/Cargo.toml",
                 "src/BUILD.bazel",
@@ -369,6 +407,34 @@ mod tests {
         for module in ["src/config/build.rs", "crates/core/src/build.rs"] {
             assert_eq!(priority(Path::new(module), &[]), Some(Priority::Other), "{module}");
         }
+    }
+
+    #[test]
+    fn python_scripts_are_read_and_compiled_files_are_named() {
+        let root = repo(&[
+            ("tools/pack.py", "import subprocess"),
+            ("tools/test_pack.py", "import subprocess"),
+            ("dist/app", "\x7fELF\x02\x01"),
+            ("dist/notes.txt", "ELF"),
+        ]);
+        let c = collect(&root);
+        let read: Vec<_> = c.files().map(|f| (f.path.as_str(), &f.priority)).collect();
+        assert_eq!(
+            read,
+            [
+                ("tools/pack.py", &Priority::Risky(std::cmp::Reverse(1))),
+                ("tools/test_pack.py", &Priority::Other)
+            ]
+        );
+        assert_eq!(c.compiled, ["dist/app (Linux)"]);
+        let flags = crate::flags::check(&root);
+        assert_eq!(flags.outcome, crate::Outcome::Human);
+        assert!(
+            flags.detail.contains("`dist/app (Linux)`: a compiled file"),
+            "{}",
+            flags.detail
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

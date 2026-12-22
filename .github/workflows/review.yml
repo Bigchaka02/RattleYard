@@ -3,14 +3,11 @@ name: New app check
 # A pull request that adds an app, or points one at another repository, is
 # checked before anyone merges it (CONTRIBUTING.md#how-a-new-app-is-checked):
 #
-# - review: where its files came from (provenance), who publishes it, how old
-#   the release is and, for a new project, VirusTotal's verdict.
-# - inspect: cargo-deny on its dependencies, each crate it builds from a copy
-#   in its repository compared with crates.io, fixed rules over its source, and
-#   the crates in its programs compared with that source.
-# - collect and source: Claude reading its source and those copies' changes at
-#   the release tag. `collect` picks the files, so that the job with the key
-#   handles only their text.
+# - review: whether Rattle compiled its programs, where its files came from
+#   (provenance), who publishes it and VirusTotal's verdict.
+# - inspect: fixed rules over its source.
+# - collect and source: Claude reading its source at the release tag. `collect`
+#   picks the files, so that the job with the key handles only their text.
 #   Claude is paid for, so `source` runs last and reads the source only when
 #   every other check is clear: none failed (❌), waits (⏳) or needs a
 #   maintainer (👀), who accepts the last with the `merge` label. It reads each
@@ -44,24 +41,41 @@ name: New app check
 #
 # Closing or merging the pull request cancels a check that is running, and a
 # verdict for a pull request that is no longer open posts nothing.
+#
+# Run by hand, the same jobs check apps that are listed already, at the newest
+# release. The result goes to the summary of the run: nothing is commented on,
+# labelled or merged, and an app waits only for its own checks. The run is
+# green only when every app is clear, so a missing key or a job that did not
+# run never looks like a pass. A second run reuses what Claude read.
+#
+# Pull requests are checked once the repository variable RATTLEYARD_LIVE is
+# "true". Before that, only runs by hand do anything.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, labeled, closed]
     paths: ["registry/apps/**"]
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: 'Listed apps to check: their ids, with commas between them, or "all"'
+        type: string
+        required: true
 
 permissions: {}
 
-# Adding any other label must not cancel a check that is running.
+# Adding any other label must not cancel a check that is running, nor does a
+# second run by hand: it waits.
 concurrency:
-  group: review-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'recheck' && github.event.label.name != 'merge' && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
+  group: review-${{ github.event.pull_request.number || 'by-hand' }}${{ github.event.action == 'labeled' && github.event.label.name != 'recheck' && github.event.label.name != 'merge' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   review:
     if: >-
-      github.event.action != 'closed' &&
+      github.event_name == 'workflow_dispatch' ||
+      (vars.RATTLEYARD_LIVE == 'true' && github.event.action != 'closed' &&
       (github.event.action != 'labeled' || github.event.label.name == 'recheck' ||
-      github.event.label.name == 'merge')
+      github.event.label.name == 'merge'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -76,7 +90,8 @@ jobs:
       previous: ${{ steps.same.outputs.previous }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
       claude_limit: ${{ steps.limit.outputs.claude_limit }}
-      accepted: ${{ steps.limit.outputs.accepted }}
+      # Whoever starts it by hand accepts what a maintainer was asked to decide.
+      accepted: ${{ steps.limit.outputs.accepted || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,9 +103,27 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          APPS: ${{ inputs.apps }}
         run: |
           mkdir -p "$RUNNER_TEMP/submitted" out
           : > out/other-files.txt
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            IFS=', ' read -ra ids <<<"$APPS"
+            [ "$APPS" != all ] || mapfile -t ids < <(basename -s .toml registry/apps/*.toml)
+            for id in "${ids[@]}"; do
+              if ! [[ $id =~ ^[a-z0-9][a-z0-9-]*$ && -f registry/apps/$id.toml ]]; then
+                echo "::error::No app with the id ${id//[^A-Za-z0-9._-]/?} is in registry/apps."
+                exit 1
+              fi
+              cp "registry/apps/$id.toml" "$RUNNER_TEMP/submitted/"
+            done
+            if [ "${#ids[@]}" = 0 ]; then
+              echo "::error::Name at least one app, or all."
+              exit 1
+            fi
+            echo "apps=${#ids[@]}" >> "$GITHUB_OUTPUT"
+            exit
+          fi
           git fetch -q --depth=1 origin "$HEAD_SHA"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
             --jq '.[] | [.status, .filename] | @tsv' > "$RUNNER_TEMP/files.tsv"
@@ -159,7 +192,7 @@ jobs:
           fi
       - name: Decide whether Claude may read the source
         id: limit
-        if: steps.read.outputs.apps != '0'
+        if: steps.read.outputs.apps != '0' && github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -203,15 +236,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
-          RATTLEYARD_RECHECK: ${{ contains(github.event.pull_request.labels.*.name, 'recheck') }}
+          RATTLEYARD_RECHECK: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'recheck') }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: out/rattleyard-registry review registry out/review.json "$RUNNER_TEMP"/submitted/*.toml
       - name: Fetch the source reviews of earlier runs
         if: steps.read.outputs.apps != '0' && steps.same.outputs.previous == ''
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: bash .github/app-check/kept-reviews.sh "$PR" out/source-reviews
+          KEPT_FOR: ${{ github.event.pull_request.number || 'by-hand' }}
+        run: bash .github/app-check/kept-reviews.sh "$KEPT_FOR" out/source-reviews
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         if: steps.read.outputs.apps != '0' && steps.same.outputs.previous == ''
@@ -255,7 +288,7 @@ jobs:
       !cancelled() && needs.collect.result == 'success' &&
       needs.review.outputs.apps != '0' && needs.review.outputs.previous == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 120 || 45 }}
     permissions: {}
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -287,6 +320,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_LIMIT: ${{ needs.review.outputs.claude_limit }}
           MAINTAINER_ACCEPTS: ${{ needs.review.outputs.accepted }}
+          EACH_APP_ALONE: ${{ github.event_name == 'workflow_dispatch' }}
           SOURCE_REVIEWS: review/source-reviews
         run: |
           chmod +x review/rattleyard-app-check
@@ -294,10 +328,11 @@ jobs:
           review/rattleyard-app-check source checked.json files/source-files.json parts/source.json
       # An artifact, because GitHub gives pull_request_target runs a read-only
       # cache. The next run's review job fetches it (kept-reviews.sh).
+      # Also when it stopped halfway: what Claude read by then is paid for.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.review.outputs.claude_limit == ''
+        if: always() && needs.review.outputs.claude_limit == ''
         with:
-          name: source-reviews-${{ github.event.pull_request.number }}
+          name: source-reviews-${{ github.event.pull_request.number || 'by-hand' }}
           path: review/source-reviews
           retention-days: 30
           if-no-files-found: ignore
@@ -312,7 +347,7 @@ jobs:
     needs: review
     if: needs.review.outputs.apps != '0' && needs.review.outputs.previous == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions: {}
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -324,25 +359,13 @@ jobs:
         with:
           artifact-ids: ${{ needs.review.outputs.artifact }}
           path: review
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
-        with:
-          tool: cargo-deny@0.22.3
       - name: Fetch each app's source at its release tag
         run: bash .github/app-check/clone.sh review/review.json "$RUNNER_TEMP/src"
-      - name: List the crates each app's programs were built with
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq rpm2cpio cpio p7zip-full
-          bash .github/app-check/crates.sh review/review.json "$RUNNER_TEMP/crates"
       - name: Check the source
         run: |
           chmod +x review/rattleyard-app-check
           mkdir -p parts
-          review/rattleyard-app-check inspect review/review.json "$RUNNER_TEMP/src" "$RUNNER_TEMP/crates" \
-            "$GITHUB_WORKSPACE/.github/app-check/deny.toml" parts/inspect.json
+          review/rattleyard-app-check inspect review/review.json "$RUNNER_TEMP/src" parts/inspect.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         with:
@@ -431,8 +454,20 @@ jobs:
         with:
           artifact-ids: ${{ needs.sandbox.outputs.artifact }}
           path: parts/sandbox
+      - name: Write the summary of a run by hand
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p parts
+          chmod +x review/rattleyard-registry
+          review/rattleyard-registry summary review/review.json parts comment.md | tee verdict.txt
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -qx outcome=pass verdict.txt; then
+            echo "::error::Not every app is clear: see the summary of this run."
+            exit 1
+          fi
       - name: Comment
         id: verdict
+        if: github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -466,7 +501,7 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@comment.md" > /dev/null
           fi
       - name: Label
-        if: steps.verdict.outputs.outcome != 'none'
+        if: github.event_name != 'workflow_dispatch' && steps.verdict.outputs.outcome != 'none'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -479,13 +514,13 @@ jobs:
           label "waiting on maintainer" fbca04 "A maintainer's turn: the New app check could not decide, or the author answered"
           label "waiting on author" d93f0b "The author's turn: the New app check found something to fix, or a maintainer asked for changes"
           label "merge" 5319e7 "A maintainer wants it merged: Claude reviews the source, and it merges if the review is clean"
+          # A check that waits for VirusTotal does not run again on its own either.
           case "$OUTCOME" in
-            wait) exit 0 ;;
             fail) keep="waiting on author" ;;
             *) keep="waiting on maintainer" ;;
           esac
           current=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '[.[].name]')
-          # A re-run (the hourly recheck, or by hand) replays the push it was started by.
+          # A re-run replays the push it was started by.
           new_push=false
           [ "$ACTION" = synchronize ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ] && new_push=true
           if [ "$new_push" = false ] && jq -e 'index("waiting on author") != null' <<<"$current" > /dev/null; then

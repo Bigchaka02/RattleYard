@@ -7,7 +7,8 @@
 //! - `source` has Claude read what `collect` picked, once every other check of
 //!   the pull request is clear. With `SOURCE_REVIEWS` set to a folder, it keeps
 //!   each review Claude finishes there and reuses it for the same release
-//!   instead of paying for it again.
+//!   instead of paying for it again. With `EACH_APP_ALONE=true`, for a run by
+//!   hand, an app waits only for its own checks.
 //!
 //! All read the apps from the `review` job's `review.json` (`source` from the
 //! one `rattleyard-registry before-source` adds the free checks to) and find each one's
@@ -179,10 +180,16 @@ async fn review_all(review: &str, files: &str, out: &str) -> Result<(), String> 
     let reviews = std::env::var_os("SOURCE_REVIEWS")
         .filter(|d| !d.is_empty())
         .map(std::path::PathBuf::from);
+    let alone = std::env::var("EACH_APP_ALONE").is_ok_and(|v| v == "true");
     let mut parts = Vec::new();
     let apps = read_json::<Vec<App>>(review)?;
-    let held = held(apps.iter().flat_map(|a| &a.checks), accepted);
+    let together = held(apps.iter().flat_map(|a| &a.checks), accepted);
     for app in apps {
+        let held = if alone {
+            held(app.checks.iter(), accepted)
+        } else {
+            together
+        };
         let Some(target) = app.target else { continue };
         let check = match found.iter().find(|m| m.app == app.id) {
             None => Check::new(SOURCE, Outcome::Human, no_source(&target)),
@@ -199,7 +206,7 @@ async fn review_all(review: &str, files: &str, out: &str) -> Result<(), String> 
                         }
                         check
                     }
-                    (None, None) => Check::new(SOURCE, Outcome::Human, "Not reviewed: `ANTHROPIC_API_KEY` is not set."),
+                    (None, None) => Check::new(SOURCE, Outcome::Human, "Not run: `ANTHROPIC_API_KEY` is not set."),
                 }
             }
         };
