@@ -2,10 +2,11 @@
 
 RattleYard's catalog is meant for scripts and agents in two forms: a search API, and the whole registry as static JSON files. Neither needs a key or an account, and both allow any origin.
 
-**Neither is deployed.** `rattleyard.example` and `api.rattleyard.example` are placeholder addresses that do not work, and the catalogue is still empty.
+**Neither is deployed.** `rattleyard.example` and `api.rattleyard.example` are placeholder addresses that do not work, and no catalogue is published yet.
 
 - [REST API](#rest-api)
 - [Data files](#data-files)
+- [Rattle and proof fields](#rattle-and-proof-fields)
 - [Features](#features)
 
 ## REST API
@@ -43,6 +44,39 @@ The site build publishes the whole [registry](REGISTRY.md) as JSON and rebuilds 
 | `/api/v1/openapi.json` | OpenAPI description of the files and the API |
 
 Records carry `"schema": 1`. Within a schema version, fields are only added, never renamed or removed. The CLI gives the same records: add `--json` to `rattleyard search`, `info`, `list`, `features` or `compare`.
+
+## Rattle and proof fields
+
+Every app record has both.
+
+| Field | What it holds |
+|---|---|
+| `rattle` | How Rattle built the programs in the Linux x86-64 download: `native`, `mixed` (joined with C or Rust code) or `partly` (some programs are not Rattle's). `null`: not looked at |
+| `proof` | `status`, `label`, `note` and `evidence` |
+
+| `proof.status` | `proof.label` |
+|---|---|
+| `checked` | Proofs checked |
+| `partly` | Partly proved |
+| `skipped` | No proofs |
+| `unknown` | Proofs unknown |
+
+```json
+"rattle": "native",
+"proof": {
+  "status": "unknown",
+  "label": "Proofs unknown",
+  "note": "The project does not say whether this release was built with its proofs checked.",
+  "evidence": null
+}
+```
+
+- Show the `note` with the label. It says what the status does and does not mean, and may carry a remark from the claim.
+- `unknown` is not `skipped`. It also covers a claim about an earlier release, and then `evidence` is set.
+- `evidence` is the project's page that says so. RattleYard does not check proofs itself.
+- The feature `proofs-checked` follows the status: `checked` is `yes`, `partly` is `partial`, `skipped` is `no`, and `unknown` leaves the feature out. So `need=proofs-checked` also returns partly proved apps, after the checked ones.
+
+The records have no `rattle_percent`, `partly_rattle` or `advisories` fields, which Rustyard's have. The contract is [`site/openapi.json`](../site/openapi.json).
 
 ## Features
 

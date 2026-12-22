@@ -10,7 +10,7 @@ RattleYard speaks the [Model Context Protocol](https://modelcontextprotocol.io),
 | **Needs** | RattleYard installed | Nothing |
 | **Available** | Build RattleYard from source | Not deployed |
 
-The catalogue is still empty.
+No catalogue is published yet.
 
 ## Local MCP server
 
@@ -60,6 +60,10 @@ A read-only server at `/mcp` on the API, not deployed yet. `https://api.rattleya
 | `compare_apps` | 2 to 8 apps, by id, side by side on features. |
 
 It runs on the same Cloudflare Worker as the [REST API](API.md).
+
+## Rattle and proofs
+
+App records carry `rattle` (`native`, `mixed`, `partly` or `null`) and `proof` (`status`, `label`, `note`, `evidence`), as in the [REST API](API.md#rattle-and-proof-fields). `unknown` is not the same as `skipped`, and RattleYard does not check proofs itself. An install plan shows the proof note unless the status is `checked`. The local server refuses to install a Rattle app on a processor older than x86-64-v3.
 
 ## Features
 

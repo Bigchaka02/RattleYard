@@ -2,7 +2,7 @@
 
 The registry is the list of applications behind RattleYard: each one, the programs it replaces and how to install it. It is kept in this repository and changed through pull requests.
 
-It has no applications yet, and the workflows that publish it have not run.
+Nothing is published yet, and the first catalogue is being put together.
 
 ```
 registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ RattleYard app and command line
@@ -13,7 +13,7 @@ registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ 
 | Path | What it holds |
 |---|---|
 | `registry/apps` | One manifest per application |
-| `registry/claims` | What an application can do, and whether it was proved, with the project's words |
+| `registry/claims` | What an application can do, and whether its release was [proved](../CONTRIBUTING.md#proof-status), with the project's words |
 | `registry/features.toml` | The features claims can name |
 | `registry/incumbents.toml` | The programs that applications replace |
 | `registry/security.toml` | Pulled releases and accepted upstream changes |
@@ -38,9 +38,24 @@ Manifests are data only: unknown fields are rejected and there is no field for s
 
 - the repository exists and has an open-source license,
 - the newest release has a file for it, and file matching is unambiguous,
-- its programs were compiled by Rattle (being added, see [decision 0002](decisions/0002-recognise-rattle-from-the-program.md)).
+- the Linux x86-64 download has at least one program [compiled by Rattle](HOW-IT-WORKS.md#compiled-by-rattle),
+- claims are well formed. A proof claim names its release.
 
-A pull request that adds an app also goes through the [New app check](../CONTRIBUTING.md#how-a-new-app-is-checked), once launched. For what happens after an app is accepted, see the [security model](HOW-IT-WORKS.md#security).
+A pull request that adds an app also goes through the [New app check](../CONTRIBUTING.md#how-a-new-app-is-checked). For what happens after an app is accepted, see the [security model](HOW-IT-WORKS.md#security).
+
+## In the index
+
+For each application the index stores what was found in its Linux x86-64 download: the file's name and, for each program, `native`, `mixed` or neither. The language share, crate name and RustSec advisories that Rustyard's index carries are gone.
+
+## Commands
+
+```bash
+rattleyard-registry validate registry          # offline: manifests, features, claims
+rattleyard-registry check registry [<id>...]   # also GitHub and the download; lists out-of-date proof claims
+rattleyard-registry inspect <file>             # offline: did Rattle compile this program or archive?
+```
+
+Run them as `cargo run -p rattleyard-core --bin rattleyard-registry -- <command>`. `check` uses `GITHUB_TOKEN` if set.
 
 ## Reading the registry
 

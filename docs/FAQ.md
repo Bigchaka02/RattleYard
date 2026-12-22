@@ -7,6 +7,8 @@
 - [Why not build apps from source?](#why-not-build-apps-from-source)
 - [Is software from RattleYard safe?](#is-software-from-rattleyard-safe)
 - [Are the apps proved?](#are-the-apps-proved)
+- [What do the proof labels mean?](#what-do-the-proof-labels-mean)
+- [Why was an install refused on my computer?](#why-was-an-install-refused-on-my-computer)
 - [Does RattleYard collect any data?](#does-rattleyard-collect-any-data)
 - [Can AI agents use RattleYard?](#can-ai-agents-use-rattleyard)
 - [How do I get my app listed?](#how-do-i-get-my-app-listed)
@@ -17,7 +19,7 @@ A free, open-source app store and package manager for programs made with [Rattle
 
 ## Can I use it yet?
 
-Not really. Nothing is released and the catalogue is empty. You can [build it from source](INSTALL.md).
+Not really. Nothing is released and no catalogue is published. You can [build it from source](INSTALL.md).
 
 ## Is it made by Anthropic?
 
@@ -47,6 +49,23 @@ The first apps have not been through VirusTotal, a source review, a sandbox or a
 That depends on the release, and on what the project says. A program file does not record whether proofs were checked, so RattleYard shows the project's own claim with a link and a quote. No claim means unknown. RattleYard does not repeat the proofs.
 
 A proved build rules out undefined behaviour under the assumptions Rattle lists. It does not rule out bugs. With proofs skipped, even safe code can corrupt memory.
+
+## What do the proof labels mean?
+
+Rattle can check, while building a program, mathematical proofs about its code. A project can also skip that. The finished program does not show which happened, so the label reports what the project says.
+
+| Label | In plain words |
+|---|---|
+| Proofs checked | The project says this release was built with all its proofs checked. That rules out memory errors, as far as Rattle's own assumptions hold |
+| Partly proved | Part of the app was built without proofs, or is code in another language that proofs do not cover |
+| No proofs | The project says it skipped the proofs. Rattle's safety guarantees do not apply |
+| Proofs unknown | The project does not say, or what it said was about another release. It does not mean the proofs were skipped |
+
+No label means the app is free of bugs or safe to run. RattleYard has not repeated any proof.
+
+## Why was an install refused on my computer?
+
+Every Rattle program needs a processor with AVX2 and the rest of x86-64-v3: Intel since Haswell (2013), AMD since Excavator (2015) and every Ryzen. On an older one the program would crash, so RattleYard does not install it.
 
 ## Does RattleYard collect any data?
 

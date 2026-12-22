@@ -6,7 +6,7 @@ Details for working on RattleYard's code. Start with [CONTRIBUTING.md](../CONTRI
 
 | Path | What it is |
 | --- | --- |
-| `crates/core` | Registry, search, file matching and the install engine, plus `rattleyard-registry`, the tool that builds the index, and `rattleyard-site`, which builds the website. Shared by everything below. |
+| `crates/core` | Registry, search, file matching and the install engine, plus `rattleyard-registry`, the tool that builds the index, `rattleyard-site`, which builds the website, and `rattleyard-compat`, the install tests. Shared by most of what is below ([architecture](architecture/README.md)). |
 | `crates/rattleyard` | The CLI, the desktop app (iced) and the local MCP server |
 | `crates/api` | Everything the API answers: REST endpoints and the remote MCP server |
 | `crates/site-web` | What the website runs in the browser (search, filters, theme, downloads), compiled to WebAssembly |
@@ -70,4 +70,8 @@ Nothing has been released. The first release will be Linux x86-64.
 
 Every binary contains a registry index, so that a first start without a network shows the catalogue. `crates/core/build.rs` embeds the committed `registry/index.json`, which tests, development builds and builds from source use. To embed another one, set `RATTLEYARD_INDEX` to its absolute path when building.
 
-The committed index has no apps yet.
+At the end of step 2 the committed index has no apps; step 3 adds the first ones.
+
+## Detection tests
+
+`crates/core/src/rattle.rs` is tested against the first 480 bytes of real programs in `crates/core/tests/data/elf` (names starting `rust-` are programs Rattle did not compile) and a synthetic mixed program. To check a whole file by hand, use `rattleyard-registry inspect <file>`.

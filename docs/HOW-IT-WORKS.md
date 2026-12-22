@@ -2,7 +2,7 @@
 
 What happens between searching for an application and running it, and what RattleYard checks on the way. To install RattleYard itself, see [Install](INSTALL.md).
 
-Most of this code comes from Rustyard. Nothing is published or deployed yet: where this page speaks of the registry workflows, the website or the API, it describes what they do once launched. The rules specific to Rattle are being added. Only Linux x86-64 will ship first, though the code also handles Windows and macOS.
+Most of this code comes from Rustyard. Nothing is published or deployed yet: where this page speaks of the registry workflows, the website or the API, it describes what they are built to do. Only Linux x86-64 will ship first, though the code also handles Windows and macOS.
 
 - [From the registry to your computer](#from-the-registry-to-your-computer)
 - [Rattle programs](#rattle-programs)
@@ -24,18 +24,44 @@ registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one condi
    (declarative data)     releases, assets    attested          update, uninstall
 ```
 
-1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response.
-2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, reads the Linux x86-64 programs to see that [Rattle compiled them](#rattle-programs), checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response.
+2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. A Linux file with `linux-rattle` in its name is preferred over other builds of the same app. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place. A receipt records every file RattleYard created. Uninstall removes those files, and only if they are inside RattleYard's own directories.
 
 ## Rattle programs
 
-These rules are being added.
+### Compiled by Rattle
 
-- **Compiled by Rattle.** The registry looks at the released program, not at GitHub's language list ([decision 0002](decisions/0002-recognise-rattle-from-the-program.md)). This shows what compiled a program, not that it is safe.
-- **Processor.** Rattle programs need x86-64-v3. An install on an older processor is refused, because the program would crash ([decision 0004](decisions/0004-linux-x86-64-first.md)).
-- **Proof status.** A claim by the project, with a link and a quote, for one release. No claim means unknown. RattleYard does not repeat the proofs ([decision 0003](decisions/0003-proof-status-is-a-sourced-claim.md)).
-- **No Cargo.** RattleYard does not build apps from source ([decision 0005](decisions/0005-no-cargo.md)).
+The registry looks at the released program, not at GitHub's language list ([decision 0002](decisions/0002-recognise-rattle-from-the-program.md)). It downloads the file that Linux x86-64 installs, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Nothing is run. The answer is reused until the version or the files change.
+
+| Kind | Meaning | In records |
+|---|---|---|
+| Native | Every program was compiled and linked by Rattle | `native` |
+| Mixed | Every program was compiled by Rattle, at least one joined with C or Rust code | `mixed` |
+| Partly Rattle | Some programs are not Rattle's. Listed and labelled, and Molt never suggests it | `partly` |
+
+An app with no Linux x86-64 download, a download the registry cannot open, or no program that Rattle compiled is refused. An app already listed then keeps its previous release, and a maintainer is told. This shows what compiled a program, not that it is safe, and it could be forged.
+
+### Processor
+
+Rattle programs need an x86-64-v3 processor (AVX2 and related features): Intel since Haswell (2013), AMD since Excavator (2015) and every Ryzen. On Linux x86-64 without it, installing or updating a Rattle app is refused with that reason. There is no override ([decision 0004](decisions/0004-linux-x86-64-first.md)).
+
+### Proof status
+
+Each app shows one of four labels, from a [claim the project makes](../CONTRIBUTING.md#proof-status) about one release ([decision 0003](decisions/0003-proof-status-is-a-sourced-claim.md)).
+
+| Label | When |
+|---|---|
+| Proofs checked | The project says all proofs were checked for the offered release, and its programs are native |
+| Partly proved | The project says only part was proved, or some code is mixed or not Rattle's |
+| No proofs | The project says proofs were skipped |
+| Proofs unknown | No claim, a claim about another release, or programs not looked at yet |
+
+The label and its note appear in `rattleyard search` and `info`, on cards and app pages in the window and on the website, and in `--json`, the API and MCP. An install plan also shows the note unless the label is Proofs checked. For a file for another system, the plan says another compiler built it. For a package manager, it says the proofs are unknown. The label never blocks an install.
+
+### No Cargo
+
+RattleYard does not build apps from source. Manifests that name Cargo packages are refused ([decision 0005](decisions/0005-no-cargo.md)).
 
 ## Search
 
@@ -69,6 +95,7 @@ Search also reads features from the words, such as GPU rendering in "terminal wi
 
 - **Unknown is never "no".** An app with no claim for a needed feature is left out and counted: "21 more apps have no claim yet for Vim keybindings: unknown, not missing." Asking to include them lists them after the others.
 - Several needed features must all be there, and apps that fully have them come first. At most 10 at a time.
+- Proofs checked works as a feature too. `--need proofs-checked` also lists Partly proved apps, after the fully checked ones, and counts an out-of-date claim as unknown.
 - `--without` keeps apps with no claim. A feature cannot be both needed and left out.
 - A name that is not a feature is refused with the closest ids.
 - A claim limited to some systems counts only there: the app, the website and the CLI read claims for your system (or the one picked under "Works on"), the API and remote MCP server for `os`.
@@ -125,7 +152,7 @@ RattleYard never installs a package manager, and never asks you to. The Windows 
 
 **What happens after an application is accepted.** Projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage. The [checks](../CONTRIBUTING.md#how-a-new-app-is-checked) they rely on have not run yet: the first apps have not been through VirusTotal, a source review, a sandbox or an install test.
 
-- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. Once launched, a new project's later release without a Verified build is offered only when VirusTotal has found its files clean. Before installing one, RattleYard shows what it knows: stars, age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
+- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. A new project's later release without a Verified build is offered only when VirusTotal has found its files clean. Before installing one, RattleYard shows what it knows: stars, age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
 - **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file RattleYard downloads for the offered release is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. Otherwise it is labelled **Unverified build**, or **Large repo** for a repository with at least 10,000 stars that is more than a year old. Applications installed only through package managers have neither label.
 - **Upstream changes are held.** The registry records each repository's and owner's GitHub ids. If a repository is deleted and re-created, moves to another owner, or a file in a release is replaced under the same version, the application stays at the release the registry already offered, and the workflow opens an issue for a maintainer.
 - **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index. RattleYard refuses to install them and does not offer them as updates. If you already have one, My apps and `rattleyard list`, `install`, `update` and `sync` say so and why. RattleYard never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
@@ -226,7 +253,7 @@ index.json ──(Site workflow)──▶ rattleyard.example/api/v1/*.json ─�
 
 The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `crates/api`, which answers with `crates/core`'s own search and records, so the API ranks exactly like `rattleyard search`. It reads only `index.json`, holds it in memory, installs nothing and does not log queries.
 
-**How new registry data reaches agents.** Once launched, a registry change starts the Registry workflow, which publishes `index.json`; the Site workflow then rebuilds rattleyard.example, `/api/v1` included, so a pulled app disappears from every file. GitHub Pages caches files for up to 10 minutes, and the Worker checks for a new version at most every 10 minutes. It keeps its last good copy when the new one is missing, broken, too large or less than half the size. `rattleyard mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
+**How new registry data reaches agents.** Once it is all running, a registry change starts the Registry workflow, which publishes `index.json`; the Site workflow then rebuilds rattleyard.example, `/api/v1` included, so a pulled app disappears from every file. GitHub Pages caches files for up to 10 minutes, and the Worker checks for a new version at most every 10 minutes. It keeps its last good copy when the new one is missing, broken, too large or less than half the size. `rattleyard mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
 
 ## Where files go
 

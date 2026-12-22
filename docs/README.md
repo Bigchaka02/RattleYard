@@ -9,6 +9,7 @@ RattleYard is early and not launched. Pages that mention a website, an API addre
 | [Plan](plan/README.md) | Objective, steps with their status, what is left for launch |
 | [Changelog](changelog.md) | What changed, by date |
 | [Product](PRODUCT.md) | Who it is for, what it shows, its principles and brand |
+| [Architecture](architecture/README.md) | Crates, data flow, and where the Rattle-specific code is |
 
 ## Decisions
 

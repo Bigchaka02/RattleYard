@@ -11,8 +11,8 @@ RattleYard is an app store and package manager for programs made with [Rattle](h
 As of 22 December 2026:
 
 - Nothing is released, published or deployed. There are no downloads and no website.
-- The catalogue is still empty.
-- The code is [Rustyard](https://github.com/rustyardorg/rustyard) v0.48.1, renamed. The rules specific to Rattle are being added now.
+- The code is [Rustyard](https://github.com/rustyardorg/rustyard) v0.48.1, renamed, with Rattle's rules added: recognising Rattle programs, refusing processors that cannot run them, and proof labels.
+- The first catalogue is being put together.
 
 The [plan](docs/plan/README.md) has the steps and what is left.
 
@@ -28,7 +28,7 @@ cargo build --release -p rattleyard
 cargo build --release -p rattleyard --no-default-features
 ```
 
-The program is `target/release/rattleyard`. Run `target/release/rattleyard --help` for the commands. With the catalogue empty, searches find no apps, and there is no published catalogue to download yet. More in [Install](docs/INSTALL.md).
+The program is `target/release/rattleyard`. Run `target/release/rattleyard --help` for the commands. There is no published catalogue to download yet. More in [Install](docs/INSTALL.md).
 
 The first release will be for Linux x86-64. On Windows that means WSL2. macOS may come later, if at all.
 
@@ -57,9 +57,9 @@ Its manifest is data only, with no commands or scripts. See [Add an app](CONTRIB
 - Rattle is a research preview. It is not maintained and not security audited.
 - Rattle programs need an x86-64-v3 processor (AVX2). Nothing in a program checks this when it starts.
 - A build with proofs skipped gives no guarantees: even safe code can corrupt memory. A proved build rules out undefined behaviour under listed assumptions. It does not rule out bugs.
-- Whether a release was proved is the project's own claim, shown with a link and a quote. RattleYard does not repeat the proofs. With no claim, the status is unknown.
+- Each app is labelled **Proofs checked**, **Partly proved**, **No proofs** or **Proofs unknown**. This is the project's own claim about one release, with a link. RattleYard does not repeat the proofs. See [what the labels mean](docs/FAQ.md#what-do-the-proof-labels-mean).
 - A matching checksum shows you got the file the project released, not that it is safe.
-- The first apps have not been through VirusTotal, a source review, a sandbox or an install test. Those checks are meant to run once RattleYard is launched.
+- The first apps have not been through VirusTotal, a source review, a sandbox or an install test. Checks are to run before launch.
 
 ## Documentation
 

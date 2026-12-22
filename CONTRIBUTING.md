@@ -6,6 +6,7 @@ RattleYard has not launched. The repository is private and the workflows have no
 | --- | --- |
 | Add an app | [Add an app](#add-an-app) |
 | Say whether a release was proved | [Proof status](#proof-status) |
+| Check a program before submitting it | [Inspect your program](#inspect-your-program) |
 | Say what an app can do | [Say what an app can do](#say-what-an-app-can-do) |
 | Look up a manifest field | [Manifest reference](#manifest-reference) |
 | Change RattleYard's code | [Work on RattleYard](#work-on-rattleyard) |
@@ -18,12 +19,18 @@ RattleYard has not launched. The repository is private and the workflows have no
 | Rule | Detail |
 | --- | --- |
 | Open source | A public GitHub repository with an open-source license |
-| Linux download | A release with a Linux x86-64 download |
+| Linux download | A release with a Linux x86-64 download: a `.tar.gz`, `.tar.xz`, `.zip` or the program itself |
 | Built by Rattle | Every program it installs was compiled by Rattle, native or mixed with C or Rust code. If only some were, it is labelled **Partly Rattle** |
 | One app per repository | |
 | Data only | A manifest has no commands or scripts |
 
-Rattle is recognised from the released program, not from GitHub's language list ([decision 0002](docs/decisions/0002-recognise-rattle-from-the-program.md)). That check is being added.
+Rattle is recognised from the released program, not from GitHub's language list ([decision 0002](docs/decisions/0002-recognise-rattle-from-the-program.md)). The registry downloads the Linux x86-64 file and reads its programs without running them. It refuses an app when:
+
+- there is no Linux x86-64 download. A package manager package does not count,
+- the download is an AppImage, `.deb`, `.rpm` or another format it cannot open,
+- it finds no program in it, or none that Rattle compiled.
+
+An app that was already listed keeps its previous release when a new one fails this, and a maintainer is told. A `library` or `framework` is never installed, so it is not checked this way.
 
 Left out of the first catalogue on purpose:
 
@@ -45,34 +52,55 @@ Left out of the first catalogue on purpose:
 
    That is all most apps need. Description, license, stars, releases and download files come from GitHub.
 
-2. Check it:
+2. If the project says how its release was proved, add a [proof claim](#proof-status).
+
+3. Check it:
 
    ```bash
    GITHUB_TOKEN=... cargo run -p rattleyard-core --bin rattleyard-registry -- check registry <id>
    ```
 
-3. Open a pull request.
+4. Open a pull request.
 
 The tool also rejects unknown fields, an app that is already listed, more than one release file that could match a platform (fix that with an [`asset_pattern`](#platform-overrides)) and an app with no way to install it.
 
 RattleYard offers the latest stable release, the one GitHub marks as Latest. Pre-releases and drafts are never offered.
 
+### Inspect your program
+
+`inspect` says what the registry would find in a program or archive on your computer. It works offline and runs none of the programs.
+
+```bash
+cargo run -p rattleyard-core --bin rattleyard-registry -- inspect <file>
+```
+
+It takes a program, or a `.tar.gz`, `.tar.xz` or `.zip`, and prints one line per Linux program:
+
+| It says | Meaning |
+| --- | --- |
+| compiled and linked by Rattle | Native |
+| compiled by Rattle and joined with C or Rust code | Mixed. Proofs do not cover the other code |
+| not compiled by Rattle | |
+
+It fails when it finds no program that Rattle compiled. It accepts formats by content, so also check that your release file is one of those [the registry can open](#rules).
+
 ### How a new app is checked
 
-This check is inherited from Rustyard and is being adapted. It has not run for RattleYard. **The first apps have not been through VirusTotal, a source review, a sandbox or an install test.**
+The check is inherited from Rustyard and adapted to Rattle. It has not run for RattleYard, and its workflow is still being updated to match the code. **The first apps have not been through VirusTotal, a source review, a sandbox or an install test.**
 
-Once launched, a pull request that adds an app gets:
+A pull request that adds an app gets:
 
-| Check | What it looks at |
-| --- | --- |
-| Provenance | Where each release file came from |
-| Publisher | The age and track record of the account that owns the repository (new projects) |
-| VirusTotal | Each file (new projects) |
-| Red flags | Fixed rules over the source, such as credential stores named in code that sends data out |
-| Source review | When a maintainer adds the `merge` label, Claude reads the source at the release tag for signs of malware |
-| Sandbox run | The Linux x86-64 programs, run with no network and fake credentials |
+| Check | What it looks at | Can stop a listing |
+| --- | --- | --- |
+| Compiled by Rattle | The programs in the Linux x86-64 download. All native or mixed passes. If only some are Rattle's, a maintainer decides | Yes, when none is |
+| Provenance | Where each release file came from | No |
+| Publisher | The age and track record of the account that owns the repository (new projects) | No |
+| VirusTotal | Each file (new projects) | Yes |
+| Red flags | Fixed rules over the source, such as credential stores named in code that sends data out | No |
+| Source review | When a maintainer adds the `merge` label, Claude reads the source at the release tag for signs of malware | Yes |
+| Sandbox run | The Linux x86-64 programs, run with no network and fake credentials | No |
 
-Only signs of malware stop a listing. The other findings are noted for the reader and the maintainer. The checks read the source and download the files. None of them builds or proves the code. Rustyard's checks of Cargo dependencies are being removed, and a check that the programs were compiled by Rattle takes their place.
+What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds or proves the code.
 
 A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. A later release of a new project without a verified build is offered only once VirusTotal has found its files clean.
 
@@ -84,14 +112,49 @@ A verified build says where a file came from. It says nothing about proofs.
 
 ## Proof status
 
-An executable does not record whether its proofs were checked. So RattleYard shows what the project says, and nothing more ([decision 0003](docs/decisions/0003-proof-status-is-a-sourced-claim.md)).
+A program file does not record whether its proofs were checked. So RattleYard shows what the project says, and nothing more ([decision 0003](docs/decisions/0003-proof-status-is-a-sourced-claim.md)).
 
-- A claim needs a link and an exact quote from the project.
-- It describes one release. It says nothing about later ones.
-- No claim means "unknown". Never guess "yes" or "no".
-- RattleYard does not repeat the proofs.
+### The claim
 
-A proved build rules out undefined behaviour under the assumptions Rattle lists. It does not rule out bugs. The file format for this claim is being added.
+It goes in `registry/claims/<id>.toml`, next to any other claims of the app. For example, for `rattle-gz`:
+
+```toml
+[proofs-checked]
+state = "yes"
+version = "v0.3.0"
+source = "extracted"
+evidence = "https://github.com/babang1da/rattle-gz/blob/4b127cf4c39483db863986807f01e09c52ed793c/README.md"
+quote = "Release binaries are built by CI with every proof checked and ship with gz-linux-x86_64.build-log."
+```
+
+| Field | What to write |
+| --- | --- |
+| `state` | `yes`: the release was built with all its proofs checked. `partial`: only part of it was. `no`: proofs were skipped |
+| `version` | The release the claim is about, such as `v0.3.0`. Required |
+| `source`, `evidence`, `quote`, `checked`, `note`, `os` | As for [other claims](#write-a-claim). A claim with `os` counts only if it includes `linux`. A `note` is shown after RattleYard's own |
+
+Rules:
+
+- **Quote exactly**, word for word.
+- **For the release on offer.** A claim says nothing about a later release.
+- **Unknown rather than guess.** With nothing to quote, add no claim.
+- **The release, not the source.** Say `yes` only when the project says the release itself was built that way, not that the source can be proved.
+
+The drafting tool never writes this claim. A person decides.
+
+### What people see
+
+| Claim | Programs | Label |
+| --- | --- | --- |
+| `yes` | Native | Proofs checked |
+| `yes` | Mixed, or only partly Rattle's | Partly proved |
+| `partial` | Any | Partly proved |
+| `no` | Any | No proofs |
+| None | Any | Proofs unknown |
+
+A claim for another release than the one offered also gives **Proofs unknown**, with a note such as "Checked for v0.3.0; not looked at for v0.4.0 yet." So does a `yes` for programs that have not been looked at yet. `rattleyard-registry check` lists claims that are out of date.
+
+A proved build rules out undefined behaviour under the assumptions Rattle lists. It does not rule out bugs. RattleYard does not repeat the proofs. Proof status never blocks an install. It is also not the [Verified build](#verified-build) badge, which is about where a file came from.
 
 ## Say what an app can do
 
@@ -193,7 +256,7 @@ pacman = "example"
 homebrew = "example"
 ```
 
-The package fields are `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf` and `pacman`. There is no Cargo option ([decision 0005](docs/decisions/0005-no-cargo.md)). List a package only after checking, in that manager's own source, that it points to the app's repository. The same name is not enough.
+The package fields are `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf` and `pacman`. They do not replace the Linux x86-64 release download. There is no Cargo option ([decision 0005](docs/decisions/0005-no-cargo.md)). List a package only after checking, in that manager's own source, that it points to the app's repository. The same name is not enough.
 
 ### Alternatives
 
@@ -228,9 +291,9 @@ When RattleYard can't match an app's release files on its own, add `[install.lin
 | `type` | Means |
 |---|---|
 | `github-release` | Pick from the latest release; narrow it with `asset_pattern` |
-| `zip`, `tar.gz`, `tar.xz`, `binary`, `appimage`, `dmg`, `pkg`, `msi`, `exe`, `deb`, `rpm` | The same, but the file must be this format |
+| `zip`, `tar.gz`, `tar.xz`, `binary`, `appimage`, `dmg`, `pkg`, `msi`, `exe`, `deb`, `rpm` | The same, but the file must be this format. On Linux x86-64 only `zip`, `tar.gz`, `tar.xz` and `binary` pass the [Rattle check](#rules) |
 | `url`, or a format above with `url` | Download a fixed HTTPS URL; add `sha256` to pin it |
-| `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf`, `pacman` | Use that package manager, with `package` |
+| `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf`, `pacman` | Use that package manager, with `package`. On Linux this leaves nothing to check, so the app is refused |
 
 ```toml
 [install.linux]
@@ -297,7 +360,7 @@ bash .github/app-check/fits-main.sh <number> target/debug/rattleyard-registry
 
 The source review needs the `ANTHROPIC_API_KEY` secret and VirusTotal needs `VIRUSTOTAL_API_KEY`. Without them those checks have not run, and must not be read as passed.
 
-[`registry/security.toml`](registry/security.toml) pulls releases and accepts upstream changes. Once launched, a merge publishes a new index.
+[`registry/security.toml`](registry/security.toml) pulls releases and accepts upstream changes. Once the Registry workflow is publishing, a merge publishes a new index.
 
 ```toml
 [[block]]                    # never offer this
