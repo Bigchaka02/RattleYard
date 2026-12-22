@@ -3194,7 +3194,7 @@ checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
 
 [[package]]
 name = "rattleyard"
-version = "0.48.1"
+version = "0.0.0"
 dependencies = [
  "clap",
  "iced",
@@ -3209,7 +3209,7 @@ dependencies = [
 
 [[package]]
 name = "rattleyard-api"
-version = "0.48.1"
+version = "0.0.0"
 dependencies = [
  "percent-encoding",
  "rattleyard-core",
@@ -3235,7 +3235,7 @@ dependencies = [
 
 [[package]]
 name = "rattleyard-core"
-version = "0.48.1"
+version = "0.0.0"
 dependencies = [
  "base64",
  "dirs",
@@ -3258,7 +3258,7 @@ dependencies = [
 
 [[package]]
 name = "rattleyard-site-web"
-version = "0.48.1"
+version = "0.0.0"
 dependencies = [
  "js-sys",
  "rattleyard-core",
