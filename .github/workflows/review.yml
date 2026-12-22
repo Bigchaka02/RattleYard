@@ -143,6 +143,9 @@ jobs:
             [ "$status" = added ] || all_added=false
             [ "$status" != removed ] || continue
             git show "FETCH_HEAD:$f" | head -c 65536 > "$RUNNER_TEMP/submitted/${f##*/}"
+            # Its claims, for the rule about a build that leaves out proofs.
+            claims=$(basename "$f" .toml).claims
+            git show "FETCH_HEAD:registry/claims/${f##*/}" 2>/dev/null | head -c 65536 > "$RUNNER_TEMP/submitted/$claims" || true
           done < "$RUNNER_TEMP/files.tsv"
           ls "$RUNNER_TEMP/submitted"
           count=$(find "$RUNNER_TEMP/submitted" -name '*.toml' | wc -l)
@@ -160,7 +163,7 @@ jobs:
           input=$({
             echo "$only_new"
             cat out/other-files.txt
-            for f in "$RUNNER_TEMP"/submitted/*.toml; do
+            for f in "$RUNNER_TEMP"/submitted/*; do
               [ -e "$f" ] || continue
               echo "== ${f##*/}"
               cat "$f"

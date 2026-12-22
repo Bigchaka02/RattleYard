@@ -110,7 +110,8 @@ pub fn collect(root: &Path) -> Collected {
         .collect();
     for rel in paths {
         let name = rel.to_string_lossy().replace('\\', "/");
-        let Some(priority) = priority(&rel, &macro_dirs) else {
+        let script = is_script(root, &rel).then_some(Priority::Build);
+        let Some(priority) = priority(&rel, &macro_dirs).or(script) else {
             continue;
         };
         match std::fs::read(root.join(&rel)) {
@@ -171,12 +172,6 @@ pub fn collect(root: &Path) -> Collected {
 /// The programs and libraries among `paths` that are compiled already, told
 /// by how the file starts. A release should come from the source instead.
 pub fn compiled(root: &Path, paths: &[PathBuf]) -> Vec<String> {
-    let starts = |rel: &PathBuf| {
-        let mut start = Vec::new();
-        let file = std::fs::File::open(root.join(rel)).ok()?;
-        std::io::Read::read_to_end(&mut std::io::Read::take(file, 8), &mut start).ok()?;
-        Some(start)
-    };
     let kind = |start: &[u8]| match start {
         [0x7f, b'E', b'L', b'F', ..] => Some("Linux"),
         [b'M', b'Z', ..] => Some("Windows"),
@@ -187,9 +182,22 @@ pub fn compiled(root: &Path, paths: &[PathBuf]) -> Vec<String> {
     };
     paths
         .iter()
-        .filter_map(|p| Some((p, kind(&starts(p)?)?)))
+        .filter_map(|p| Some((p, kind(&start(&root.join(p))?)?)))
         .map(|(p, kind)| format!("{} ({kind})", p.to_string_lossy().replace('\\', "/")))
         .collect()
+}
+
+/// A script that has no extension to say so.
+pub fn is_script(root: &Path, rel: &Path) -> bool {
+    rel.extension().is_none() && start(&root.join(rel)).is_some_and(|s| s.starts_with(b"#!"))
+}
+
+/// The first bytes of a file.
+fn start(file: &Path) -> Option<Vec<u8>> {
+    let mut start = Vec::new();
+    let file = std::fs::File::open(file).ok()?;
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, 8), &mut start).ok()?;
+    Some(start)
 }
 
 /// Test code, which is not in the programs people install: read when it
@@ -283,7 +291,7 @@ pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
         .unwrap_or_default();
     let build = (name == "build.rs" && !rel.components().any(|c| c.as_os_str() == "src"))
         || name == "cargo.toml"
-        || name == "build"
+        || matches!(name.as_str(), "build" | "workspace")
         || name.ends_with(".bazel")
         || name == ".bazelrc"
         || name == "makefile"
@@ -416,18 +424,21 @@ mod tests {
             ("tools/test_pack.py", "import subprocess"),
             ("dist/app", "\x7fELF\x02\x01"),
             ("dist/notes.txt", "ELF"),
+            ("tools/release", "#!/bin/sh"),
+            ("tools/notes", "no script"),
         ]);
         let c = collect(&root);
         let read: Vec<_> = c.files().map(|f| (f.path.as_str(), &f.priority)).collect();
         assert_eq!(
             read,
             [
+                ("tools/release", &Priority::Build),
                 ("tools/pack.py", &Priority::Risky(std::cmp::Reverse(1))),
                 ("tools/test_pack.py", &Priority::Other)
             ]
         );
         assert_eq!(c.compiled, ["dist/app (Linux)"]);
-        let flags = crate::flags::check(&root);
+        let flags = crate::flags::check(&root, false);
         assert_eq!(flags.outcome, crate::Outcome::Human);
         assert!(
             flags.detail.contains("`dist/app (Linux)`: a compiled file"),

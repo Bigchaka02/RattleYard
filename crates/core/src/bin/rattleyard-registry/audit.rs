@@ -82,6 +82,12 @@ pub struct Target {
     /// What Linux x86-64 installs, which the sandbox runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub linux: Option<FileRef>,
+    /// The programs in it that the manifest names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub programs: Vec<String>,
+    /// The registry says that the app's proofs are checked.
+    #[serde(default)]
+    pub proofs_claimed: bool,
     /// Every file a platform installs, whose programs are compared with the source.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<FileRef>,
@@ -949,6 +955,8 @@ mod tests {
             tag: None,
             downloads: false,
             linux: None,
+            programs: Vec::new(),
+            proofs_claimed: false,
             files: Vec::new(),
         };
         let mut a = app("tool", &[Outcome::Human]);

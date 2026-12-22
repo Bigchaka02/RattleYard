@@ -44,7 +44,7 @@ fresh_home() {
   sudo chown -R sandbox "$to"
 }
 
-jq -c '.[] | select(.target.linux != null) | {id, file: .target.linux}' "$review" | while read -r app; do
+jq -c '.[] | select(.target.linux != null) | {id, file: .target.linux, names: .target.programs}' "$review" | while read -r app; do
   id=$(jq -r .id <<<"$app")
   [[ $id =~ ^[a-z0-9][a-z0-9-]*$ ]] || continue
   name=$(jq -r .file.name <<<"$app")
@@ -65,11 +65,19 @@ jq -c '.[] | select(.target.linux != null) | {id, file: .target.linux}' "$review
   chmod a+x "$dir/app/program" 2>/dev/null || true
   chmod a+rx "$work" "$dir"
 
-  mapfile -t programs < <(
+  mapfile -t found < <(
     find "$dir/app" -type f -print0 | sort -z | while IFS= read -r -d '' f; do
       grep -qE "^ELF 64-bit LSB .*(executable|interpreter).*$arch" <<<"$(file -b "$f")" && printf '%s\n' "${f#"$dir/app"}"
-    done | head -n 5
+    done
   )
+  # Those the manifest names, or the first five when it names none of them.
+  programs=()
+  while IFS= read -r wanted; do
+    for f in "${found[@]}"; do
+      [[ ${f##*/} != "$wanted"* ]] || programs+=("$f")
+    done
+  done < <(jq -r '.names[]?' <<<"$app")
+  [ "${#programs[@]}" -gt 0 ] || programs=("${found[@]:0:5}")
   echo "$id: ${#programs[@]} programs: ${programs[*]:-none}"
 
   n=0

@@ -45,6 +45,8 @@ struct Target {
     owner: String,
     repo: String,
     tag: Option<String>,
+    #[serde(default)]
+    proofs_claimed: bool,
 }
 
 /// The `verdict` job's `Part`.
@@ -160,7 +162,7 @@ fn inspect_all(review: &str, root: &Path, out: &str) -> Result<(), String> {
         let Some(target) = app.target else { continue };
         let src = root.join(&app.id);
         let check = if src.join(".git").exists() {
-            flags::check(&src)
+            flags::check(&src, target.proofs_claimed)
         } else {
             Check::new(FLAGS, Outcome::Human, no_source(&target))
         };

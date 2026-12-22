@@ -475,7 +475,8 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
         Outcome::Wait => "Still analysing: see the table below.".to_string(),
         Outcome::Human if !only_defender.is_empty() => format!(
             "Only Microsoft Defender flags {} ({} of {n} files). One engine alone is often wrong, \
-             so a maintainer decides.",
+             so a maintainer decides. The registry offers a flagged file only when an `[[accept]]` in \
+             `registry/security.toml` names its SHA-256.",
             only_defender.join(", "),
             only_defender.len()
         ),
@@ -606,6 +607,8 @@ pub fn review_one(
             tag: tag.map(str::to_string),
             downloads: !files.is_empty(),
             linux,
+            programs: app.manifest.binaries.clone(),
+            proofs_claimed: claims_proofs(dir, submitted),
             files: files
                 .iter()
                 .filter(|f| f.url.starts_with("https://"))
@@ -617,6 +620,17 @@ pub fn review_one(
                 .collect(),
         }),
     })
+}
+
+/// Whether the app's claims say that its proofs are checked: the claims file
+/// of a pull request, which the workflow puts beside the manifest, or the
+/// registry's.
+fn claims_proofs(dir: &Path, submitted: &Path) -> bool {
+    let listed = dir.join("claims").join(submitted.file_name().unwrap_or_default());
+    let text = std::fs::read_to_string(submitted.with_extension("claims")).or_else(|_| std::fs::read_to_string(listed));
+    let claims: toml::Table = text.unwrap_or_default().parse().unwrap_or_default();
+    let state = claims.get("proofs-checked").and_then(|c| c.get("state"));
+    state.and_then(|s| s.as_str()) == Some("yes")
 }
 
 /// VirusTotal's API, paced to its free limit.
@@ -663,6 +677,23 @@ mod tests {
     use super::*;
 
     const SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    #[test]
+    fn a_pull_requests_own_claim_about_proofs_counts_before_the_registrys() {
+        let dir = std::env::temp_dir().join(format!("rattleyard-claims-{}", std::process::id()));
+        let submitted = dir.join("submitted/tool.toml");
+        let write = |path: &str, state: &str| {
+            let to = dir.join(path);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::write(to, format!("[proofs-checked]\nstate = \"{state}\"\n")).unwrap();
+        };
+        assert!(!claims_proofs(&dir, &submitted), "no claim at all");
+        write("claims/tool.toml", "yes");
+        assert!(claims_proofs(&dir, &submitted));
+        write("submitted/tool.claims", "partial");
+        assert!(!claims_proofs(&dir, &submitted));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[derive(Default)]
     struct FakeVt {
