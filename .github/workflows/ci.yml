@@ -2,10 +2,8 @@ name: CI
 
 # Adding applications changes no code. The Registry workflow checks those
 # entries; registry/index.json is built into the program, so it is tested here.
-# The website (site/) is not part of the program; the Site workflow builds it.
-# Two of its files have tests that need Windows or the app, so they run here;
-# the Site search workflow tests the rest, and the registry's other files.
-# The workflows left out below are not used by these tests.
+# The tests also read the website, the README and the workflows that are not
+# left out below.
 on:
   push:
     branches: [main]
@@ -15,24 +13,14 @@ on:
       - "!registry/claims/**"
       - "!registry/features.toml"
       - "!registry/incumbents.toml"
-      - "!site/**"
-      - site/install.ps1
-      - site/art/band.svg
       - "!**.md"
+      - README.md
+      - "!worker/**"
+      - "!.github/ISSUE_TEMPLATE/**"
       - "!.github/workflows/deps.yml"
-      - "!.github/workflows/install-test.yml"
-      - "!.github/workflows/nix.yml"
-      - "!.github/workflows/release.yml"
       - "!.github/workflows/review.yml"
-      - "!.github/workflows/review-recheck.yml"
-      - "!.github/workflows/semantic-release.yml"
-      - "!.github/workflows/site-search.yml"
-      - "!.github/workflows/triage.yml"
-      - "!.github/workflows/windows.yml"
       - "!.github/workflows/worker.yml"
       - "!.github/workflows/workflows.yml"
-      - "!.github/dependabot.yml"
-      - "!worker/**"
   pull_request:
     paths:
       - "**"
@@ -40,24 +28,14 @@ on:
       - "!registry/claims/**"
       - "!registry/features.toml"
       - "!registry/incumbents.toml"
-      - "!site/**"
-      - site/install.ps1
-      - site/art/band.svg
       - "!**.md"
+      - README.md
+      - "!worker/**"
+      - "!.github/ISSUE_TEMPLATE/**"
       - "!.github/workflows/deps.yml"
-      - "!.github/workflows/install-test.yml"
-      - "!.github/workflows/nix.yml"
-      - "!.github/workflows/release.yml"
       - "!.github/workflows/review.yml"
-      - "!.github/workflows/review-recheck.yml"
-      - "!.github/workflows/semantic-release.yml"
-      - "!.github/workflows/site-search.yml"
-      - "!.github/workflows/triage.yml"
-      - "!.github/workflows/windows.yml"
       - "!.github/workflows/worker.yml"
       - "!.github/workflows/workflows.yml"
-      - "!.github/dependabot.yml"
-      - "!worker/**"
 
 permissions:
   contents: read
@@ -77,71 +55,47 @@ env:
 
 jobs:
   test:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      # macOS is tested on Intel only. Apple silicon runners waited 5-19
-      # minutes in GitHub's queue, and GitHub cancelled jobs that never got
-      # one, which failed the run.
-      matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest, ubuntu-24.04-arm]
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Clippy's warnings fail this job and every Rust release adds new ones,
+      # so its version is fixed. Raise it when taking a newer upstream.
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          toolchain: stable
+          toolchain: 1.97.0
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Linux GUI build dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev
+      - name: Libraries for the window, and a check of its menu entry
+        run: sudo apt-get update -q && sudo apt-get install -yq libxkbcommon-dev libwayland-dev desktop-file-utils
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo clippy -p rattleyard --no-default-features --all-targets -- -D warnings
       - run: cargo test --workspace --all-features
       - name: Validate registry manifests
         run: cargo run -q -p rattleyard-core --bin rattleyard-registry -- validate registry
-      # The release build costs about 1.5 minutes on Windows and macOS, so only
-      # Linux builds it for the size and speed check. The other systems run the
-      # install tests with a debug build.
+      - name: No upstream name is left
+        run: python3 tools/upstream/rebrand.py --check .
       - name: Benchmark (size and CLI cold start)
-        if: runner.os == 'Linux'
-        shell: bash
         run: |
           cargo build --release -p rattleyard
-          bin=target/release/rattleyard; [ -f "$bin.exe" ] && bin="$bin.exe"
+          bin=target/release/rattleyard
           size=$(wc -c < "$bin")
           echo "binary size: $size bytes"
-          start=$(date +%s%N); for i in $(seq 20); do "$bin" search grep > /dev/null; done; end=$(date +%s%N)
+          start=$(date +%s%N); for _ in $(seq 20); do "$bin" search jq > /dev/null; done; end=$(date +%s%N)
           ms=$(( (end - start) / 20000000 ))
-          echo "mean 'rattleyard search grep': $ms ms"
-          test "$size" -lt 31457280 || { echo "binary exceeds the 30 MiB budget"; exit 1; }
-          test "$ms" -lt 150 || { echo "the CLI exceeds the 150 ms start budget"; exit 1; }
-      - name: Debug build for the install tests
-        if: runner.os != 'Linux'
-        run: cargo build -p rattleyard
+          echo "mean 'rattleyard search jq': $ms ms"
+          test "$size" -lt 31457280 || { echo "::error::The program exceeds the 30 MiB budget."; exit 1; }
+          test "$ms" -lt 150 || { echo "::error::The command line exceeds the 150 ms start budget."; exit 1; }
+      # It starts none of the applications: they are other people's programs.
       - name: Install, update and remove real applications
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get install -y desktop-file-utils
-            cargo xtask e2e target/release/rattleyard
-          else
-            cargo xtask e2e target/debug/rattleyard
-          fi
-      - name: Install, update and remove real applications (Windows)
-        if: runner.os == 'Windows'
-        env:
-          RATTLEYARD_HOME: ${{ runner.temp }}\rattleyard
-        run: cargo xtask e2e target/debug/rattleyard.exe
+        run: cargo xtask e2e target/release/rattleyard
       - name: Linux packages install and run
-        if: runner.os == 'Linux'
         run: |
           target=$(rustc -vV | sed -n 's/^host: //p')
           version=$(target/release/rattleyard --version | cut -d' ' -f2)

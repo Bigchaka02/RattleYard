@@ -1,7 +1,7 @@
 name: Workflows
 
-# A tag can be moved to other code; a commit cannot. Dependabot keeps the
-# pinned commits current.
+# A tag can be moved to other code; a commit cannot. Nothing here raises the
+# pinned commits by itself: compare them with upstream's when taking a newer one.
 on:
   pull_request:
     paths: [".github/workflows/**"]

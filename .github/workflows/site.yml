@@ -1,5 +1,8 @@
 name: Site
 
+# Builds rattleyard.example from the published index and puts it on GitHub
+# Pages. Asleep until the repository variable RATTLEYARD_LIVE is "true". Before
+# that it runs by hand only, once the Registry workflow published an index.
 on:
   workflow_run:
     workflows: [Registry]
@@ -15,8 +18,9 @@ on:
 permissions:
   contents: read
 
+# A run that is asleep has a group of its own, so it never replaces one by hand.
 concurrency:
-  group: site
+  group: site-${{ (vars.RATTLEYARD_LIVE == 'true' || github.event_name == 'workflow_dispatch') && 'publish' || github.run_id }}
 
 # Build and deploy are separate jobs. In one job, deploy-pages sometimes looked
 # for the artifact a fraction of a second after the upload and found none
@@ -30,7 +34,10 @@ jobs:
   # run adds a line per new star at the time it sees it, and drops the newest
   # lines when stars are taken back.
   stars:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.RATTLEYARD_LIVE == 'true' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -69,7 +76,8 @@ jobs:
 
   build:
     needs: stars
-    if: ${{ !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    # Without the stars too, but not when that job was asleep.
+    if: ${{ !cancelled() && needs.stars.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,5 +142,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - name: Say what GitHub Pages needs
+        if: github.event.repository.private
+        run: echo "::warning::The website was built but not put online, because GitHub Pages needs a public repository or a paid plan."
       - id: deploy
+        if: ${{ !github.event.repository.private }}
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

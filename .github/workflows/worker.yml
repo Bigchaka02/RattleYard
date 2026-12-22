@@ -2,6 +2,9 @@ name: Worker
 
 # Registry data needs no deploy: the Worker fetches index.json
 # from rattleyard.example at run time.
+#
+# Asleep until the repository variable RATTLEYARD_LIVE is "true". Before that it
+# runs by hand only. It deploys from main once CLOUDFLARE_API_TOKEN is set.
 on:
   push:
     branches: [main]
@@ -16,6 +19,7 @@ on:
       - "crates/api/**"
       - "crates/core/**"
       - ".github/workflows/worker.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,14 +35,17 @@ env:
 
 jobs:
   test:
+    if: vars.RATTLEYARD_LIVE == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Clippy's warnings fail this job and every Rust release adds new ones,
+      # so its version is fixed. Raise it when taking a newer upstream.
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          toolchain: stable
+          toolchain: 1.97.0
           targets: wasm32-unknown-unknown
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -72,7 +79,7 @@ jobs:
 
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: worker-deploy
