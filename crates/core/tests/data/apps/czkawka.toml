@@ -9,7 +9,6 @@ winget = "qarmin.czkawka.cli"
 scoop = "czkawka"
 homebrew = "czkawka"
 apt = "czkawka-cli"
-cargo = "czkawka_cli"
 
 [install.windows]
 type = "binary"
