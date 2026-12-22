@@ -6,28 +6,29 @@ Details for working on RattleYard's code. Start with [CONTRIBUTING.md](../CONTRI
 
 | Path | What it is |
 | --- | --- |
-| `crates/core` | Registry, search, file matching and the install engine, plus `rattleyard-registry`, the tool CI uses to build the index, and `rattleyard-site`, which builds rattleyard.example. Shared by everything below. |
+| `crates/core` | Registry, search, file matching and the install engine, plus `rattleyard-registry`, the tool that builds the index, and `rattleyard-site`, which builds the website. Shared by everything below. |
 | `crates/rattleyard` | The CLI, the desktop app (iced) and the local MCP server |
-| `crates/api` | Everything api.rattleyard.example answers: REST endpoints and the remote MCP server |
-| `crates/site-web` | What rattleyard.example runs in the browser (search, filters, theme, downloads), compiled to WebAssembly |
-| `crates/app-check` | The source review in the New app check: cargo-deny, and Claude reading a submitted app's source |
+| `crates/api` | Everything the API answers: REST endpoints and the remote MCP server |
+| `crates/site-web` | What the website runs in the browser (search, filters, theme, downloads), compiled to WebAssembly |
+| `crates/app-check` | The New app check: rules over a submitted app's source, and Claude reading it |
 | `crates/xtask` | Project tasks, below |
 | `worker` | The Cloudflare Worker around `crates/api` ([worker/README.md](../worker/README.md)) |
 | `registry` | App manifests, the programs they replace, and pulled releases |
-| `site` | rattleyard.example's stylesheet, pictures, fonts, the OpenAPI file and `theme.js`, which sets a picked theme before the page is drawn |
-| `packaging` | The `.deb` and `.rpm` builds ([packaging/README.md](../packaging/README.md)) |
+| `site` | The website's stylesheet, pictures, fonts, the OpenAPI file and `theme.js`, which sets a picked theme before the page is drawn |
+| `packaging` | The `.deb` and `.rpm` builds. [packaging/README.md](../packaging/README.md) is carried over and describes channels RattleYard does not have |
+| `tools` | `upstream/rebrand.py`, the [import from Rustyard](guides/upstream-sync.md), and `brand`, which draws the artwork |
 
 `cargo xtask` tasks:
 
-- `set-version <version>`: semantic-release runs it for each release.
+- `set-version <version>`: writes a new version number.
 - `packages`: builds the `.deb` and `.rpm` ([packaging/README.md](../packaging/README.md#linux-packages)).
-- `e2e <path-to-rattleyard>`: installs, updates and removes real apps with a built RattleYard. Set `RATTLEYARD_HOME` to keep it away from your own installs.
+- `e2e <path-to-rattleyard>`: installs, updates and removes real apps with a built RattleYard. It needs a published catalogue with those apps, so it does not pass yet. Set `RATTLEYARD_HOME` to keep it away from your own installs.
 - `macos-app`: builds the macOS app bundle, below.
 - `site-web`: builds the website's browser code as WebAssembly: `site` for every page, and `home`, with the search, for the front page.
 
 ## The API and WebAssembly
 
-`crates/core/src/api.rs` defines the JSON that `--json`, `rattleyard mcp`, rattleyard.example/api/v1 and the Worker return. Other people's programs read it, so within `api::SCHEMA` fields are only added, never renamed or removed. Update `site/openapi.json` in the same change.
+`crates/core/src/api.rs` defines the JSON that `--json`, `rattleyard mcp`, the website's data files and the Worker return. Other people's programs read it, so within `api::SCHEMA` fields are only added, never renamed or removed. Update `site/openapi.json` in the same change.
 
 The Worker compiles `crates/core` to WebAssembly, so core must keep building with no network client and no processes:
 
@@ -35,13 +36,13 @@ The Worker compiles `crates/core` to WebAssembly, so core must keep building wit
 cargo check -p rattleyard-core --lib --no-default-features --target wasm32-unknown-unknown
 ```
 
-The Worker workflow checks it.
+The Worker workflow is there to check it.
 
 ## Dependencies
 
 | Crate | Why |
 | --- | --- |
-| `iced` | The native UI. It draws with the GPU (wgpu) and falls back to software rendering (tiny-skia); the GPU costs about 200 MB, mostly driver memory ([PERFORMANCE.md](PERFORMANCE.md)). |
+| `iced` | The native UI. It draws with the GPU (wgpu) and falls back to software rendering (tiny-skia) ([PERFORMANCE.md](PERFORMANCE.md)). |
 | `reqwest` with rustls | HTTPS |
 | `serde`, `serde_json`, `toml` | Index, manifests, receipts |
 | `clap` | The CLI |
@@ -57,29 +58,16 @@ Tokio is not a direct dependency: background work in the app runs on short-lived
 
 ## macOS app bundle
 
-```
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-cargo build --release -p rattleyard --target aarch64-apple-darwin
-cargo build --release -p rattleyard --target x86_64-apple-darwin
-cargo xtask macos-app v0.3.1 target/aarch64-apple-darwin/release/rattleyard target/x86_64-apple-darwin/release/rattleyard dist
-```
-
-The bundle is universal and ad-hoc signed. To sign it with a Developer ID, set `MACOS_SIGN_IDENTITY` to that identity in your keychain. The task then also notarizes and staples it when it has credentials: `NOTARY_PROFILE` (from `xcrun notarytool store-credentials`), or an App Store Connect API key in `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`.
-
-The Release workflow takes these from the `MACOS_CERTIFICATE_P12` (base64), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` secrets, and ad-hoc signs when they are missing.
+macOS does not ship. The task is kept for upstream merges: `cargo xtask macos-app` builds a universal bundle, ad-hoc signed unless `MACOS_SIGN_IDENTITY` is set.
 
 ## Releases
 
-Every merge to `main` runs semantic-release on the squash-merged pull request titles ([CONTRIBUTING.md](../CONTRIBUTING.md#pull-request-titles)). It commits the new version to `Cargo.toml`, `Cargo.lock` and `server.json`, tags it, builds, signs and publishes the binaries, attaches the `.deb` and `.rpm`, updates the Homebrew cask, publishes `rattleyard-bin` to the AUR, submits the version to WinGet and publishes `server.json` to the official MCP Registry.
+Nothing has been released. The first release will be Linux x86-64.
+
+`.github/workflows/release.yml` is carried over from Rustyard and builds for more systems than will ship. It is to be replaced by a short Linux x86-64 one. Rustyard's automatic versioning (semantic-release) is not here.
 
 ### The embedded index
 
 Every binary contains a registry index, so that a first start without a network shows the catalogue. `crates/core/build.rs` embeds the committed `registry/index.json`, which tests, development builds and builds from source use. To embed another one, set `RATTLEYARD_INDEX` to its absolute path when building.
 
-The Release workflow downloads the published index once and gives it to every build, so all binaries of a release embed the same one. It first checks that:
-
-- the Registry workflow on `main` built it (`gh attestation verify`),
-- it is newer than the committed index and lists at least as many apps,
-- the version being released can read it. RattleYard would not start with an index it cannot read.
-
-If the download or a check fails, the release embeds the committed index and the run shows a warning.
+The committed index has no apps yet.

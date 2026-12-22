@@ -1,40 +1,61 @@
 # FAQ
 
 - [What is RattleYard?](#what-is-rattleyard)
-- [How is it different from `cargo install`?](#how-is-it-different-from-cargo-install)
+- [Can I use it yet?](#can-i-use-it-yet)
+- [Is it made by Anthropic?](#is-it-made-by-anthropic)
+- [Which systems does it run on?](#which-systems-does-it-run-on)
+- [Why not build apps from source?](#why-not-build-apps-from-source)
 - [Is software from RattleYard safe?](#is-software-from-rattleyard-safe)
+- [Are the apps proved?](#are-the-apps-proved)
 - [Does RattleYard collect any data?](#does-rattleyard-collect-any-data)
 - [Can AI agents use RattleYard?](#can-ai-agents-use-rattleyard)
 - [How do I get my app listed?](#how-do-i-get-my-app-listed)
 
 ## What is RattleYard?
 
-A free, open-source app store for applications written in Rattle. It runs on Windows, macOS and Linux as a desktop app and a command-line tool, and helps you find Rattle alternatives to programs you already use.
+A free, open-source app store and package manager for programs made with [Rattle](https://github.com/anthropics/rattle), as a desktop app and a command-line tool. It helps you find what can replace a program you already use. It is a fork of [Rustyard](https://github.com/rustyardorg/rustyard).
 
-## How is it different from `cargo install`?
+## Can I use it yet?
 
-`cargo install` compiles a crate from source and needs a Rust toolchain. RattleYard installs the prebuilt release files that projects publish, checks them against a checksum, and handles GUI apps, `.app` bundles, AppImages and Start menu entries. It uses Cargo only as a last resort when no prebuilt file fits. It also finds apps by the program they replace, which crates.io search does not.
+Not really. Nothing is released and the catalogue is empty. You can [build it from source](INSTALL.md).
+
+## Is it made by Anthropic?
+
+No. RattleYard is unofficial. It is not affiliated with or endorsed by Anthropic or by Rustyard's makers.
+
+## Which systems does it run on?
+
+Linux x86-64 will ship first. On Windows that means WSL2. macOS may come later, if at all. Rattle programs need an x86-64-v3 processor (AVX2).
+
+## Why not build apps from source?
+
+A Rattle project may also build with `rustc`, but that gives a different program from the one that was proved. So RattleYard installs the files projects release, and does not use Cargo.
 
 ## Is software from RattleYard safe?
 
-RattleYard checks where software comes from, not what it does. Being open source or written in Rattle does not make software safe.
+RattleYard checks where software comes from, not what it does. Being open source or written in Rattle does not make software safe. Rattle itself is a research preview that is not security audited.
 
-- Downloads only over HTTPS, from sources in the reviewed registry.
-- Each download is checked against a publisher checksum, a SHA-256 pinned in the registry, or GitHub's upload digest, and RattleYard shows which one before you approve. A mismatch deletes the download and installs nothing.
+- Downloads come only over HTTPS, from sources in the registry.
+- A download is checked against a publisher checksum, a SHA-256 pinned in the registry, or GitHub's upload digest, and RattleYard shows which before you approve. A mismatch deletes the download and installs nothing. With no checksum, you are told it is unverified.
 - Archives are unpacked with protection against path traversal and symlink tricks.
-- Nothing is installed without your confirmation, and RattleYard never changes or removes a program it did not install, unless you choose to let it manage an app your package manager installed.
-- The registry index is validated on download and older copies are refused.
+- RattleYard never changes or removes a program it did not install, unless you choose to let it manage an app your package manager installed.
 
-The full model is in [How RattleYard works](HOW-IT-WORKS.md#security). To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
+The first apps have not been through VirusTotal, a source review, a sandbox or an install test. The full model is in [How RattleYard works](HOW-IT-WORKS.md#security). To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
+
+## Are the apps proved?
+
+That depends on the release, and on what the project says. A program file does not record whether proofs were checked, so RattleYard shows the project's own claim with a link and a quote. No claim means unknown. RattleYard does not repeat the proofs.
+
+A proved build rules out undefined behaviour under the assumptions Rattle lists. It does not rule out bugs. With proofs skipped, even safe code can corrupt memory.
 
 ## Does RattleYard collect any data?
 
-No. There is no account, no telemetry and no background service. RattleYard fetches the registry index, checks for new versions, and downloads the files you choose to install. The API at api.rattleyard.example does not log queries.
+No. There is no account, no telemetry and no background service. RattleYard fetches the registry index and app logos, checks for new versions, and downloads the files you choose to install. The API is built not to log queries.
 
 ## Can AI agents use RattleYard?
 
-Yes. Claude Code, Codex and Cursor can use the local MCP server (`rattleyard mcp`) to search and install apps with your approval. claude.ai, ChatGPT and other web agents can use the read-only remote MCP server at `https://api.rattleyard.example/mcp`. Scripts can use the REST API or the JSON data files. See [MCP server](MCP.md) and [REST API and data files](API.md).
+The code has a local [MCP server](MCP.md) (`rattleyard mcp`) that searches and installs with your approval. A read-only remote server and a [REST API](API.md) are written but not deployed.
 
 ## How do I get my app listed?
 
-Add a four-line file to `registry/apps` and open a pull request: [Add an app](../CONTRIBUTING.md#add-an-app). Every app page on rattleyard.example links to your repository with a ★ Star on GitHub button.
+See [Add an app](../CONTRIBUTING.md#add-an-app). Pull requests open once the repository is public.

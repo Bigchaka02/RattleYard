@@ -1,45 +1,47 @@
 # The registry
 
-The registry is the database behind RattleYard: every listed application, the programs each one replaces, and how to install it on each platform. It is open data, maintained in this repository through pull requests.
+The registry is the list of applications behind RattleYard: each one, the programs it replaces and how to install it. It is kept in this repository and changed through pull requests.
+
+It has no applications yet, and the workflows that publish it have not run.
 
 ```
-registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ RattleYard app and CLI
-  one file per app        validates, resolves    attested       rattleyard.example/api/v1/*.json
-                          releases and assets                   api.rattleyard.example
+registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ RattleYard app and command line
+  one file per app        validates, resolves    attested       data files and API
+                          releases and assets
 ```
+
+| Path | What it holds |
+|---|---|
+| `registry/apps` | One manifest per application |
+| `registry/claims` | What an application can do, and whether it was proved, with the project's words |
+| `registry/features.toml` | The features claims can name |
+| `registry/incumbents.toml` | The programs that applications replace |
+| `registry/security.toml` | Pulled releases and accepted upstream changes |
+| `registry/index.json` | The index built into the program |
 
 ## Manifests
 
-Each application is a short TOML manifest in [`registry/apps`](../registry/apps):
+Each application is a short TOML file:
 
 ```toml
-name = "ripgrep"
-repository = "https://github.com/BurntSushi/ripgrep"
-alternatives_to = ["grep", "ag", "ack"]
+name = "Example"
+repository = "https://github.com/owner/example"
+alternatives_to = ["jq"]
 category = "terminal"
-binaries = ["rg"]
-
-[packages]
-winget = "BurntSushi.ripgrep.MSVC"
-homebrew = "ripgrep"
-apt = "ripgrep"
-cargo = "ripgrep"
 ```
 
-The first four lines are all most apps need: description, license, releases and download files come from GitHub. Every field is described in the [manifest reference](../CONTRIBUTING.md#manifest-reference), and [Add an app](../CONTRIBUTING.md#add-an-app) walks through a pull request.
+Description, license, releases and download files come from GitHub. Every field is in the [manifest reference](../CONTRIBUTING.md#manifest-reference), and [Add an app](../CONTRIBUTING.md#add-an-app) has the rules.
 
-## What CI checks
+## What is checked
 
-Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that:
+Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app the tool checks that:
 
-- the repository exists and is open source,
-- Rattle is its largest or second-largest language,
-- each of the six target platforms resolves to exactly one file in the newest release.
+- the repository exists and has an open-source license,
+- the newest release has a file for it, and file matching is unambiguous,
+- its programs were compiled by Rattle (being added, see [decision 0002](decisions/0002-recognise-rattle-from-the-program.md)).
 
-When a new app is submitted from a smaller or younger repository, CI scans every file RattleYard would download on VirusTotal. Such apps are labelled New project, with what is known about the file shown before installing.
-
-The result is one compact `index.json` with a GitHub build-provenance attestation. See [What CI rejects](../CONTRIBUTING.md#what-ci-rejects) and, for what happens after an app is accepted, the [security model](HOW-IT-WORKS.md#security).
+A pull request that adds an app also goes through the [New app check](../CONTRIBUTING.md#how-a-new-app-is-checked), once launched. For what happens after an app is accepted, see the [security model](HOW-IT-WORKS.md#security).
 
 ## Reading the registry
 
-The index and per-app records are published as [JSON data files](API.md#data-files) and through the [REST API](API.md#rest-api) and [MCP server](MCP.md).
+The index and one record per app are meant to be published as [JSON data files](API.md#data-files), through the [REST API](API.md#rest-api) and the [MCP server](MCP.md).

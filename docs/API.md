@@ -1,6 +1,8 @@
 # REST API and data files
 
-RattleYard's catalog is open to scripts and agents in two forms: a search API, and the whole registry as static JSON files. Neither needs a key or an account, and both allow any origin.
+RattleYard's catalog is meant for scripts and agents in two forms: a search API, and the whole registry as static JSON files. Neither needs a key or an account, and both allow any origin.
+
+**Neither is deployed.** `rattleyard.example` and `api.rattleyard.example` are placeholder addresses that do not work, and the catalogue is still empty.
 
 - [REST API](#rest-api)
 - [Data files](#data-files)
@@ -8,7 +10,7 @@ RattleYard's catalog is open to scripts and agents in two forms: a search API, a
 
 ## REST API
 
-A public, read-only JSON API at `https://api.rattleyard.example`. CORS is open to any origin and queries are not logged. It runs the same search code as the `rattleyard` CLI, so results rank the same.
+A public, read-only JSON API, at the placeholder `https://api.rattleyard.example`. CORS is open to any origin and queries are not logged. It runs the same search code as the `rattleyard` CLI, so results rank the same.
 
 | Endpoint | Returns |
 |---|---|
@@ -20,34 +22,27 @@ A public, read-only JSON API at `https://api.rattleyard.example`. CORS is open t
 | `GET /v1/compare?apps=&features=` | 2 to 8 apps [side by side](#compare-apps) on features. |
 | `POST /mcp` | The [remote MCP server](MCP.md#remote-mcp-server). |
 
-```console
-$ curl -s 'https://api.rattleyard.example/v1/search?q=vscode&limit=2'
-{"items":[{"id":"zed","name":"Zed","alternative_to":{"name":"VS Code","relation":"partial"},
-  "latest_version":"v1.33.0","install":"rattleyard install zed", ...},
-  {"id":"lapce","name":"Lapce","alternative_to":{"name":"VS Code","relation":"partial"}, ...}]}
-```
-
-The contract is [`openapi.json`](https://rattleyard.example/api/v1/openapi.json) (OpenAPI 3.1). Errors are JSON (`{"error": "..."}`). The limit is 60 requests a minute per IP address.
+The contract is [`site/openapi.json`](../site/openapi.json) (OpenAPI 3.1). Errors are JSON (`{"error": "..."}`). The limit is 60 requests a minute per IP address.
 
 The API is a Cloudflare Worker written in Rust and compiled to WebAssembly. [`worker/README.md`](../worker/README.md) covers how it is built, run and deployed.
 
 ## Data files
 
-The whole [registry](REGISTRY.md) is published as JSON on rattleyard.example and rebuilt after every change. No rate limit.
+The site build publishes the whole [registry](REGISTRY.md) as JSON and rebuilds it after every change. No rate limit.
 
 | File | Contents |
 |---|---|
-| [`/api/v1/apps.json`](https://rattleyard.example/api/v1/apps.json) | Every application |
-| `/api/v1/apps/{id}.json` | One application with its release files, SHA-256 digests and compatibility tests (`tested`) |
-| [`/api/v1/incumbents.json`](https://rattleyard.example/api/v1/incumbents.json) | Programs that have a Rattle alternative, such as VS Code, grep and Postman |
-| [`/api/v1/categories.json`](https://rattleyard.example/api/v1/categories.json) | Categories and app counts |
-| [`/api/v1/features.json`](https://rattleyard.example/api/v1/features.json) | [Features](#features) apps can have, with how many apps are known to have each |
-| [`/api/v1/index.json`](https://rattleyard.example/api/v1/index.json) | The registry index RattleYard itself reads |
-| [`/badge/apps.json`](https://rattleyard.example/badge/apps.json) | The number of apps, as a [shields.io endpoint](https://shields.io/badges/endpoint-badge) |
-| [`/badge.svg`](https://rattleyard.example/badge.svg) | The **Listed on RattleYard** badge for app READMEs |
-| [`/api/v1/openapi.json`](https://rattleyard.example/api/v1/openapi.json) | OpenAPI description of the files and the API |
+| `/api/v1/apps.json` | Every application |
+| `/api/v1/apps/{id}.json` | One application with its release files, SHA-256 digests and install checks (`tested`) |
+| `/api/v1/incumbents.json` | Programs that have a Rattle alternative |
+| `/api/v1/categories.json` | Categories and app counts |
+| `/api/v1/features.json` | [Features](#features) apps can have, with how many apps are known to have each |
+| `/api/v1/index.json` | The registry index RattleYard itself reads |
+| `/badge/apps.json` | The number of apps, as a [shields.io endpoint](https://shields.io/badges/endpoint-badge) |
+| `/badge.svg` | The **Listed on RattleYard** badge for app READMEs |
+| `/api/v1/openapi.json` | OpenAPI description of the files and the API |
 
-Records carry `"schema": 1`. Within a schema version, fields are only added, never renamed or removed. The CLI gives the same records: add `--json` to `rattleyard search`, `info`, `list`, `features` or `compare`. More at [rattleyard.example/agents](https://rattleyard.example/agents/).
+Records carry `"schema": 1`. Within a schema version, fields are only added, never renamed or removed. The CLI gives the same records: add `--json` to `rattleyard search`, `info`, `list`, `features` or `compare`.
 
 ## Features
 
@@ -88,21 +83,13 @@ The response adds `features`, what the search understood:
 
 `read`, `read_without`, `need` and `without` hold `{id, name}`. When the words or `need` name a feature, each item has `coverage`: the ids of the features asked for, each in one of `has`, `partly` (in part or with a plugin), `lacks` (known not to have it), `planned` (does not have it yet but plans to) and `unknown` (no claim yet). Otherwise `coverage` is `null`.
 
-```console
-$ curl -s 'https://api.rattleyard.example/v1/search?q=editor&need=vi%20mode&limit=2'
-{"items":[{"id":"zed","name":"Zed", ...,
-   "coverage":{"has":["vim-keybindings"],"partly":[],"lacks":[],"planned":[],"unknown":[]}},
-  {"id":"warp", ...}],
- "features":{"read":[],"read_without":[],"need":[{"id":"vim-keybindings","name":"Vim keybindings"}],
-   "without":[],"include_unknown":false,"unknown_left_out":21}, ...}
-```
-
 ### Read words as features
 
 `/v1/resolve?q=` reads words the way search does, without searching: the features they name, those they ask to leave out, and the other words. Use it to show a user what their words were taken to mean before searching with `need`. `text` is another name for `q`. It is at most 200 characters, and an empty one gives empty lists. A query that is exactly a program's name ("visual studio code", "grep") names no features.
 
-```console
-$ curl -s 'https://api.rattleyard.example/v1/resolve?q=terminal%20with%20gpu%20rendering%20and%20vi%20mode%20without%20ai'
+For `q=terminal with gpu rendering and vi mode without ai`:
+
+```json
 {"features":[{"id":"gpu-rendering","name":"GPU rendering","words":"gpu rendering"},
    {"id":"vim-keybindings","name":"Vim keybindings","words":"vi mode"}],
  "without":[{"id":"ai-assistant","name":"AI assistant","words":"ai"}],
@@ -111,11 +98,11 @@ $ curl -s 'https://api.rattleyard.example/v1/resolve?q=terminal%20with%20gpu%20r
 
 ### Compare apps
 
-`/v1/compare?apps=zed,helix&features=vi%20mode` puts 2 to 8 apps, by id, side by side. `features` takes up to 30 ids, names or aliases; without it, every feature any of the apps has a claim for is compared. Each feature has one cell per app, in the order of `apps`, with its `state`, the systems it holds on in `os`, and its `evidence` in the same form as `feature_evidence`. A `null` state means unknown: no claim yet, which is not the same as `no`. A claim's `evidence.checked` is `null` until a person has checked it. An app id RattleYard does not know gives a 404 that names it.
+`/v1/compare?apps=<id>,<id>&features=vi%20mode` puts 2 to 8 apps, by id, side by side. `features` takes up to 30 ids, names or aliases; without it, every feature any of the apps has a claim for is compared. Each feature has one cell per app, in the order of `apps`, with its `state`, the systems it holds on in `os`, and its `evidence` in the same form as `feature_evidence`. A `null` state means unknown: no claim yet, which is not the same as `no`. A claim's `evidence.checked` is `null` until a person has checked it. An app id RattleYard does not know gives a 404 that names it.
 
 ```json
-{"apps":[{"id":"zed","name":"Zed","page":"https://rattleyard.example/apps/zed/"}, ...],
+{"apps":[{"id":"example","name":"Example","page":"https://rattleyard.example/apps/example/"}, ...],
  "features":[{"id":"vim-keybindings","name":"Vim keybindings","cells":[
-   {"app":"zed","state":"yes","os":[],"evidence":{"source":"extracted","quote":"Zed includes a Vim emulation layer.","checked":null, ...}},
-   {"app":"helix","state":"partial","os":[], ...}]}]}
+   {"app":"example","state":"yes","os":[],"evidence":{"source":"extracted","quote":"...","checked":null, ...}},
+   ...]}]}
 ```

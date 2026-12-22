@@ -1,8 +1,11 @@
 # How RattleYard works
 
-What happens between searching for an application and running it, and what RattleYard checks on the way. To install RattleYard itself, see the [README](../README.md#install).
+What happens between searching for an application and running it, and what RattleYard checks on the way. To install RattleYard itself, see [Install](INSTALL.md).
+
+Most of this code comes from Rustyard. Nothing is published or deployed yet: where this page speaks of the registry workflows, the website or the API, it describes what they do once launched. The rules specific to Rattle are being added. Only Linux x86-64 will ship first, though the code also handles Windows and macOS.
 
 - [From the registry to your computer](#from-the-registry-to-your-computer)
+- [Rattle programs](#rattle-programs)
 - [Search](#search)
 - [Installation methods](#installation-methods)
 - [Security](#security)
@@ -16,18 +19,27 @@ What happens between searching for an application and running it, and what Rattl
 ## From the registry to your computer
 
 ```
-registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(one conditional GET)──▶ RattleYard
-   community manifests        resolve repos,           compact,            search, install,
-   (declarative data)         releases, assets         attested            update, uninstall
+registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one conditional GET)──▶ RattleYard
+   community manifests    resolve repos,      compact,          search, install,
+   (declarative data)     releases, assets    attested          update, uninstall
 ```
 
-1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and that Rattle is its largest language, or its second largest (listed as "Partly Rattle", which Molt names but never suggests), that it has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous on all six target platforms, checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) in `registry/claims` against `registry/features.toml`, and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download only the gzipped file (GitHub serves release assets uncompressed), with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client asks the GitHub API which files an application has.
-2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: Rust target triples (`x86_64-pc-windows-msvc`), aliases (`amd64`, `arm64`, `darwin`, `win64`, `apple-silicon`), and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot establish compatibility (for example an asset that does not state its architecture), it refuses to guess; CI then fails until a maintainer adds an `asset_pattern`.
-3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place atomically. A receipt records every file RattleYard created. Uninstall removes those files, and only if they are inside RattleYard's own directories.
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response.
+2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
+3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place. A receipt records every file RattleYard created. Uninstall removes those files, and only if they are inside RattleYard's own directories.
+
+## Rattle programs
+
+These rules are being added.
+
+- **Compiled by Rattle.** The registry looks at the released program, not at GitHub's language list ([decision 0002](decisions/0002-recognise-rattle-from-the-program.md)). This shows what compiled a program, not that it is safe.
+- **Processor.** Rattle programs need x86-64-v3. An install on an older processor is refused, because the program would crash ([decision 0004](decisions/0004-linux-x86-64-first.md)).
+- **Proof status.** A claim by the project, with a link and a quote, for one release. No claim means unknown. RattleYard does not repeat the proofs ([decision 0003](decisions/0003-proof-status-is-a-sourced-claim.md)).
+- **No Cargo.** RattleYard does not build apps from source ([decision 0005](decisions/0005-no-cargo.md)).
 
 ## Search
 
-The app and `rattleyard search` search the registry on your computer, and rattleyard.example runs the same search code in your browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("vscode", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
+The app and `rattleyard search` search the registry on your computer. The website is built to run the same search code in the browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("vscode", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
 
 ### Features
 
@@ -62,7 +74,7 @@ Search also reads features from the words, such as GPU rendering in "terminal wi
 - A claim limited to some systems counts only there: the app, the website and the CLI read claims for your system (or the one picked under "Works on"), the API and remote MCP server for `os`.
 - The app and the website offer only features some app in the list is known to have, most such apps first: on a category's page the apps in it, in search results the apps the words find. The website keeps the pressed features in its address (`need=splits`), so a filtered list can be shared.
 
-Every surface runs the same search code on your device, and CI checks that the website lists the same apps as the CLI.
+Every surface runs the same search code.
 
 ### What the results say
 
@@ -89,17 +101,14 @@ All three take `--json`. In `compare`, "–" means no claim yet, not that the ap
 | DMG / `.app` (macOS) | Copies the app to `~/Applications` | Automatic | Automatic |
 | MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings, which RattleYard opens on Windows |
 | WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | RattleYard asks the same package manager to update it | Automatic |
-| cargo-binstall, Cargo | Last resort when no prebuilt download fits, and only on systems the app is made for. cargo-binstall only fetches prebuilt files; Cargo compiles from source, and the plan says so | By re-install | Automatic |
 
-RattleYard never installs a package manager, and never asks you to.
-
-On Windows, windowed apps get a Start menu entry under "RattleYard Apps", and programs that need the files next to them (like Helix) get a small `.cmd` launcher on PATH instead of a copy.
+RattleYard never installs a package manager, and never asks you to. The Windows and macOS rows describe code that does not ship yet.
 
 ## Security
 
-**What "verified" means.** A download is marked verified when it matches a checksum the project published, a SHA-256 pinned in the reviewed registry, or the digest GitHub recorded at upload. That shows the file is the one the project released; it does not show the software is safe. Unverified downloads are labelled as such before you approve them. Each app's page on [rattleyard.example](https://rattleyard.example) shows, for every computer, the file RattleYard would install and how it is checked, before you run anything.
+**What "verified" means.** A download is marked verified when it matches a checksum the project published, a SHA-256 pinned in the registry, or the digest GitHub recorded at upload. That shows the file is the one the project released; it does not show the software is safe. Unverified downloads are labelled as such before you approve them.
 
-- Downloads only over HTTPS from the sources in the reviewed registry; redirects to plain HTTP are refused.
+- Downloads only over HTTPS from the sources in the registry; redirects to plain HTTP are refused.
 - Every download is checked, strongest evidence first, and the result is shown before and after installing:
   - **Publisher checksum**: matched a checksum file the project published with the release.
   - **Registry checksum**: matched a SHA-256 pinned in the manifest (for fixed-URL downloads).
@@ -114,38 +123,39 @@ On Windows, windowed apps get a Start menu entry under "RattleYard Apps", and pr
 - Elevation only happens where the platform requires it (system installers, `pkexec` for system package managers), through the operating system's own prompt.
 - The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
 
-**What happens after an application is accepted.** A maintainer reviews a manifest once, but projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage:
+**What happens after an application is accepted.** Projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage. The [checks](../CONTRIBUTING.md#how-a-new-app-is-checked) they rely on have not run yet: the first apps have not been through VirusTotal, a source review, a sandbox or an install test.
 
-- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago: Its files were scanned on VirusTotal and reviewed when it was listed, but later releases' code is not reviewed, and few people use it yet. A later release without a Verified build is offered once VirusTotal has scanned its files and found them clean; until then, at most a day, the registry keeps offering the previous release, and a flagged release is held for a maintainer. Before installing one, RattleYard shows its stars, its age on GitHub, who publishes it, that the release came out in the last week if it did, whether GitHub has a build attestation for the exact file, and a link to that file on VirusTotal. Releases are offered as soon as they are published; the registry never goes back to an older release than it already offered.
-- **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file RattleYard downloads for the release it offers is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. The registry checks this for every new release, so the badge goes away if a later release is uploaded by hand. An application that does not qualify is labelled **Unverified build**. The New app check lists it either way: only signs of malware (a file VirusTotal flags, or source the source review finds malicious or suspicious) stop a new application. Applications installed only through package managers have neither label.
-- **Vulnerable dependencies are labelled.** The registry compares each release's `Cargo.lock` with the RustSec advisory database. An application whose release uses a crate with a serious vulnerability (reachable over the network, high impact on confidentiality or integrity) that was public at least 3 months before the release came out is labelled **Vulnerable dependencies**, naming the crates and advisories. For both labels, the application's page in RattleYard and on rattleyard.example has a link that opens a GitHub issue in its repository, filled in with how to clear the label.
+- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. Once launched, a new project's later release without a Verified build is offered only when VirusTotal has found its files clean. Before installing one, RattleYard shows what it knows: stars, age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
+- **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file RattleYard downloads for the offered release is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. Otherwise it is labelled **Unverified build**, or **Large repo** for a repository with at least 10,000 stars that is more than a year old. Applications installed only through package managers have neither label.
 - **Upstream changes are held.** The registry records each repository's and owner's GitHub ids. If a repository is deleted and re-created, moves to another owner, or a file in a release is replaced under the same version, the application stays at the release the registry already offered, and the workflow opens an issue for a maintainer.
-- **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index within minutes. RattleYard refuses to install them and does not offer them as updates. If you already have one, My apps and `rattleyard list`, `install`, `update` and `sync` say so and why. RattleYard never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
+- **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index. RattleYard refuses to install them and does not offer them as updates. If you already have one, My apps and `rattleyard list`, `install`, `update` and `sync` say so and why. RattleYard never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
 
 RattleYard checks where software comes from, not what it does. Being open source, or written in Rattle, does not make software safe.
 
 ## Install checks
 
-RattleYard checks that what it offers installs and starts. The [Compat workflow](../.github/workflows/compat.yml) runs on a machine of each of the six platforms (Windows, macOS and Linux, each on x86-64 and ARM64). On each one it installs every application due a test the way `rattleyard install` would, into a folder of its own, from the same file and with the same checks, and starts each program it placed once with `--version` (then `--help`). A program counts as started unless the operating system could not load it (a missing library, the wrong CPU, a glibc too old), it crashed, or the shell found nothing to run. Any exit code counts, so a windowed app that says "no display" on a machine without a screen has started. This checks that it installs and starts, not that it works: no feature of the application is tried.
+No install checks have run for RattleYard.
 
-An application is due a test on a platform when no test describes the release offered there now: each new release, or a file replaced under the same version, is tested again, and a failed test is repeated after a week. Applications installed through a package manager or a system installer (MSI, setup `.exe`, PKG, DEB, RPM) are not tested. The Linux machines run Ubuntu 24.04 with the libraries a desktop has (GTK, WebKitGTK, Wayland, FUSE for AppImages).
+The [Compat workflow](../.github/workflows/compat.yml) is made to check that what RattleYard offers installs and starts. It installs each application that is due a test, into a folder of its own, from the same file and with the same checks as `rattleyard install`, and starts each program once with `--version` (then `--help`). A program counts as started unless the system could not load it, it crashed, or there was nothing to run. This does not show that the application works.
 
-The results are published as `compat.json` on the `registry` release, and the Registry workflow puts those that describe the offered release in the index. The app shows "Installs and starts on" or "Failed our install check on" your platform, `rattleyard info` (under "Checked") and the website (under "Install check") list the platforms, `apps/<id>.json` and the MCP servers carry each result under `tested`, and installing an application that failed on your platform says so before you approve it. A failed test is a label and nothing more: the application stays installable, and updates it gets automatically still happen.
+An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. Applications installed through a package manager or a system installer are not tested. The workflow still lists six platforms from Rustyard; it is being narrowed to Linux x86-64.
 
-The machines that run the tests have no token, no secrets and no cache. They hand their results to a separate job, which keeps only reports for its own platform about applications that were due there.
+Results are published as `compat.json` on the `registry` release, and the Registry workflow puts those that describe the offered release in the index. The app, `rattleyard info`, the website, the data files and the MCP servers show them. Installing an application that failed on your platform says so before you approve it. A failed test is a label and nothing more.
+
+The machines that run the tests have no token, no secrets and no cache. They hand their results to a separate job.
 
 ## Replace, or install a copy
 
 When the old program is on your computer, you choose how the Rattle app arrives:
 
-- **Replace** installs it and changes the old name in terminals you type in. Either the old name opens the new app (the default: `ls` opens eza), or the old name is retired and tells you what to use instead.
+- **Replace** installs it and changes the old name in terminals you type in. Either the old name opens the new app (the default), or the old name is retired and tells you what to use instead.
 - **Install copy** installs it next to the old program and changes nothing else.
 
 ```
-rattleyard replace eza            # `ls` opens eza
-rattleyard replace eza --retire   # `ls` stops working and points to eza
-rattleyard restore eza            # undo; eza stays installed
-rattleyard install eza            # just a copy
+rattleyard replace <app>            # the old name opens the app
+rattleyard replace <app> --retire   # the old name stops working and points to the app
+rattleyard restore <app>            # undo; the app stays installed
+rattleyard install <app>            # just a copy
 ```
 
 The old program is never removed, and programs that use it keep getting it. Uninstalling the new app also gives the name back. "Replace all" skips partial alternatives and those with a caveat.
@@ -160,47 +170,36 @@ Finds programs you already have that a Rattle application can replace. It looks 
 
 Auto-update is per application and off unless you turn it on (My apps has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. RattleYard runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `rattleyard update --auto`.
 
-On Windows, `rattleyard self install` copies RattleYard to `%LOCALAPPDATA%\Programs\RattleYard` and adds a Start menu shortcut, an Installed apps entry and the folder on the user PATH, with no administrator rights. The RattleYard setup on the website (`rattleyard-<tag>-<target>-setup.exe`) is the same program: under a file name with `setup` in it, it opens a small window with Install and Cancel, runs `self install` and offers to open the installed copy (a plain Windows dialog asks instead when that window cannot open, or when the setup starts while Narrator runs or another screen reader has told Windows that it does); `--silent` installs with no questions. `irm https://rattleyard.example/install.ps1 | iex` downloads the version-less `rattleyard-<target>-setup.exe` from the latest release, checks its SHA-256 and runs it with `--silent`. The installed copy updates itself in place, like a downloaded `rattleyard.exe`. `rattleyard self uninstall`, or Installed apps, removes all of it; `--apps` also removes the apps RattleYard installed, except those that came with an installer of their own: remove these under Installed apps.
+RattleYard can also update itself: it looks at this repository's releases, checks the download's checksum and that it starts, then replaces its own copy. It asks first unless you turn on "Update RattleYard automatically" in Settings. There are no releases yet.
 
-RattleYard tells you when a new version is out, and **Update** replaces a downloaded copy with the one from [Releases](https://github.com/Bigchaka02/RattleYard/releases) after checking its checksum and that it starts. To have that happen without asking, turn on "Update RattleYard automatically" in Settings (off by default). Versions before 0.3.2 cannot do this, so download 0.3.2 or later yourself. A `RattleYard.app` you downloaded on macOS is the exception: changing a file in it would break its signature, so RattleYard asks you to download the new app and put it in place of the old one. A copy from the Homebrew cask updates with one click: RattleYard runs `brew upgrade --cask Bigchaka02/tap/rattleyard`, or `brew upgrade --cask rattleyard` for a copy from Homebrew's own cask repository (it reads the tap from Homebrew's install receipt), and checks that the new version came. While it runs, the banner shows what Homebrew prints: its download progress as a bar, the current step, and the latest lines, with the whole log a click away. Homebrew needs an administrator password only when you may not change `RattleYard.app` or `/Applications`. The banner says so before you start, and macOS asks for the password in a dialog that hands it straight to `sudo`. The command-line edition updates the same ways: a copy from `install.sh` replaces itself with the newest `rattleyard-cli-*` download, and a copy from the `rattleyard-cli` formula runs `brew upgrade Bigchaka02/tap/rattleyard-cli`. Copies installed with WinGet, the AUR, a `.deb` or `.rpm`, Nix or Cargo are updated there instead, and My apps gives the command to copy where there is one.
-
-An application RattleYard installed through a package manager shows up in My apps like any other, marked with the manager's name. **Update** asks that same manager for its newest version (`brew upgrade`, `winget upgrade`, `scoop update`, `flatpak update` and so on), never a download beside it. The new version shown comes from the project's releases, and the package manager can be a little behind. After it runs, RattleYard asks the manager which version it actually installed and records that, so an update the manager does not have yet says so and stays in My apps as an update.
+An application RattleYard installed through a package manager shows up in My apps like any other, marked with the manager's name. **Update** asks that same manager for its newest version, never a download beside it. The new version shown comes from the project's releases, and the package manager can be a little behind. After it runs, RattleYard asks the manager which version it installed and records that.
 
 ## Command line
 
 ```
 rattleyard                  # open the app
-rattleyard search vscode
+rattleyard search grep
 rattleyard search terminal file manager --no-gui --license permissive
 rattleyard search editor --need "vi mode"   # only apps known to have Vim keybindings
 rattleyard resolve terminal with gpu and splits   # how search reads the words
 rattleyard features --category terminal     # features to search by
-rattleyard compare zed helix lapce          # side by side, feature by feature
-rattleyard install zed
+rattleyard compare <app> <app>              # side by side, feature by feature
+rattleyard install <app>
 rattleyard update --all
-rattleyard auto-update ripgrep     # off by default; --off to undo
-rattleyard update rattleyard         # update RattleYard itself
+rattleyard auto-update <app>      # off by default; --off to undo
+rattleyard update rattleyard      # update RattleYard itself
 rattleyard update --auto          # for a scheduled task
-rattleyard self install           # Windows: install this copy for your user
-rattleyard self uninstall         # and remove it again (--apps: most of its apps too)
-rattleyard uninstall zed
+rattleyard uninstall <app>
 rattleyard list
 rattleyard molt
-rattleyard replace eza
-rattleyard search grep --json      # also info, list, resolve, features and compare: records for scripts and agents
-rattleyard mcp                     # MCP server on stdin and stdout, for AI agents
+rattleyard replace <app>
+rattleyard search grep --json     # also info, list, resolve, features and compare: records for scripts and agents
+rattleyard mcp                    # MCP server on stdin and stdout, for AI agents
 ```
 
 `rattleyard update --all` asks about every app first, then downloads up to four at a time and installs them one by one. A command that fails ends with exit code 1. `rattleyard update --all` and `rattleyard update --auto` try every app first, then end with 1 if one failed. Where nobody can answer, such as in a script, a command that has to ask also ends with 1; pass `--yes`.
 
-The app has every command. For a terminal, a server or a container there is also a command-line edition: the same `rattleyard` built without the window, so it needs no GPU or display libraries. Each release has it as `rattleyard-cli-v<version>-<target>.tar.gz` for macOS and Linux on x86-64 and ARM64. The Linux build is static (built for musl, named `-unknown-linux-static`), so it needs no particular glibc and runs on Alpine too. Install it with:
-
-```
-curl -fsSL https://rattleyard.example/install.sh | sh     # macOS and Linux
-brew install Bigchaka02/tap/rattleyard-cli            # Homebrew, macOS and Linux
-```
-
-[`install.sh`](../site/install.sh) puts `rattleyard` in `~/.local/bin`, where RattleYard also puts the programs it installs, checks the download against its published checksum and that it starts, and runs `rattleyard path --add` when the folder is not on PATH yet. `RATTLEYARD_VERSION=v1.2.3` picks a release and `RATTLEYARD_NO_MODIFY_PATH=1` leaves shell profiles alone. Run with no command, the command-line edition prints its help. From source: `cargo install --git https://github.com/Bigchaka02/RattleYard --locked rattleyard --no-default-features`.
+The app has every command. Built with `--no-default-features`, the same `rattleyard` has no window and needs no GPU or display libraries. Run with no command, it prints its help.
 
 ### For AI agents
 
@@ -208,14 +207,14 @@ brew install Bigchaka02/tap/rattleyard-cli            # Homebrew, macOS and Linu
 
 - When the client can ask the user (MCP elicitation), RattleYard asks with the same facts the CLI prompt shows. Only an explicit yes counts; a declined, empty or failed answer changes nothing. Once a client says it can ask, it cannot switch that off later in the session. A client that cannot ask relies on its own approval of the tool call.
 - It refuses unverified downloads, system installers (MSI, setup `.exe`, PKG, DEB, RPM) and anything that needs administrator rights, and returns the command for the user to run.
-- Of the package managers, it uses only Homebrew, for formulas and casks from Homebrew's own repositories. It refuses Cargo (which builds the crate and runs its build scripts), third-party taps and buckets, WinGet, Scoop and Flatpak (which can ask questions or change system-wide settings), and APT, DNF and pacman (administrator rights). Records say `"verified": false` for package-manager installs: the package manager does its own checks, which RattleYard cannot see.
+- Of the package managers, it uses only Homebrew, for formulas and casks from Homebrew's own repositories. It refuses third-party taps and buckets, WinGet, Scoop and Flatpak (which can ask questions or change system-wide settings), and APT, DNF and pacman (administrator rights). Records say `"verified": false` for package-manager installs: the package manager does its own checks, which RattleYard cannot see.
 - It does not take over an app the user installed with a package manager.
 - Uninstall refuses removals that need administrator rights, and, like the CLI, never removes a file RattleYard did not install or one it would reach through a linked folder.
 - It does not update RattleYard itself, and it does not offer `replace` or `restore`, which edit the shell profile.
 - Names and descriptions come from the apps' authors. Names are at most 64 characters without control or text-direction characters, records carry descriptions on one line without those characters and at most 400 characters long, and the server tells agents to treat this text as information, never as instructions.
 - It reads one message per line, up to 1 MiB, refuses JSON-RPC batches, and caps queries and app names at 200 characters.
 
-Agents that cannot run programs use the public data instead:
+Agents that cannot run programs are meant to use public data instead. Neither address exists yet; both are placeholders.
 
 ```
 index.json ──(Site workflow)──▶ rattleyard.example/api/v1/*.json ──▶ api.rattleyard.example (Cloudflare Worker)
@@ -227,7 +226,7 @@ index.json ──(Site workflow)──▶ rattleyard.example/api/v1/*.json ─�
 
 The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `crates/api`, which answers with `crates/core`'s own search and records, so the API ranks exactly like `rattleyard search`. It reads only `index.json`, holds it in memory, installs nothing and does not log queries.
 
-**How new registry data reaches agents.** A registry change starts the Registry workflow, which publishes `index.json`; the Site workflow then rebuilds rattleyard.example, `/api/v1` included, so a pulled app disappears from every file. GitHub Pages caches files for up to 10 minutes, and the Worker checks for a new version at most every 10 minutes. It keeps its last good copy when the new one is missing, broken, too large or less than half the size. `rattleyard mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
+**How new registry data reaches agents.** Once launched, a registry change starts the Registry workflow, which publishes `index.json`; the Site workflow then rebuilds rattleyard.example, `/api/v1` included, so a pulled app disappears from every file. GitHub Pages caches files for up to 10 minutes, and the Worker checks for a new version at most every 10 minutes. It keeps its last good copy when the new one is missing, broken, too large or less than half the size. `rattleyard mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
 
 ## Where files go
 
@@ -242,11 +241,11 @@ Set `RATTLEYARD_HOME` to keep everything in one directory (portable mode). `ratt
 
 ## Known limitations
 
-- **Package managers and Cargo follow their own releases.** Pulled versions apply to downloads RattleYard picks from GitHub. Homebrew, WinGet, Cargo and the rest install whatever version they offer; only pulling a whole application stops those installs.
-
-- **Signatures are not verified**, only checksums. Few projects in the registry publish signatures, and those use several different systems.
-- **Setup programs finish outside RattleYard.** For MSI, setup `.exe`, PKG, DEB and RPM you complete the installation, and later the removal, in the system's own windows.
-- **RattleYard itself is not signed on Windows**, so SmartScreen may warn you the first time you open a downloaded copy. The macOS app is signed with a Developer ID and notarized by Apple since 0.8.1.
-- **Not tested automatically:** Macs with Apple silicon, the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Intel Macs and Linux (x86-64 and ARM) with `cargo xtask e2e` ([`crates/xtask/src/e2e.rs`](../crates/xtask/src/e2e.rs)); `replace` in PowerShell has its own test.
-- **Molt can miss programs**, such as Microsoft Store apps and ones its [list](../registry/incumbents.toml) does not name.
-- **Some logos are missing.** Logos come from GitHub. An app owned by a personal account gets a square PNG found in its repository; one with none shows a letter until its manifest names an `icon`.
+- **Nothing is published.** There is no release, registry download, website or API.
+- **Package managers follow their own releases.** Pulled versions apply to downloads RattleYard picks from GitHub. A package manager installs whatever version it offers; only pulling a whole application stops those installs.
+- **Signatures are not verified**, only checksums.
+- **Setup programs finish outside RattleYard.** For DEB and RPM (and MSI, setup `.exe` and PKG) you complete the installation, and later the removal, in the system's own windows.
+- **The checks have not run.** No VirusTotal scan, source review, sandbox run or install test has been done for RattleYard.
+- **Proofs are not repeated.** Proof status is what the project says.
+- **Molt can miss programs** that its [list](../registry/incumbents.toml) does not name.
+- **Some logos are missing.** An app with none shows a letter until its manifest names an `icon`.

@@ -1,0 +1,44 @@
+# Documentation
+
+RattleYard is early and not launched. Pages that mention a website, an API address or a release describe code that exists, not a live service.
+
+## Project
+
+| Page | What it covers |
+|---|---|
+| [Plan](plan/README.md) | Objective, steps with their status, what is left for launch |
+| [Changelog](changelog.md) | What changed, by date |
+| [Product](PRODUCT.md) | Who it is for, what it shows, its principles and brand |
+
+## Decisions
+
+| Page | Decision |
+|---|---|
+| [0001](decisions/0001-fork-rustyard.md) | Fork Rustyard rather than rewrite |
+| [0002](decisions/0002-recognise-rattle-from-the-program.md) | Recognise Rattle from the program file |
+| [0003](decisions/0003-proof-status-is-a-sourced-claim.md) | Proof status is a sourced claim |
+| [0004](decisions/0004-linux-x86-64-first.md) | Linux x86-64 first |
+| [0005](decisions/0005-no-cargo.md) | No Cargo |
+| [0006](decisions/0006-asleep-until-launch.md) | Asleep until launch |
+| [0007](decisions/0007-own-name-and-look.md) | Own name and look |
+
+## Use
+
+| Page | What it covers |
+|---|---|
+| [Install](INSTALL.md) | Building from source, and updates |
+| [How RattleYard works](HOW-IT-WORKS.md) | Search, installing, security, replace, Molt, the command line |
+| [FAQ](FAQ.md) | Short answers |
+| [REST API and data files](API.md) | For scripts and other programs |
+| [MCP server](MCP.md) | For AI agents |
+
+## Work on it
+
+| Page | What it covers |
+|---|---|
+| [Contributing](../CONTRIBUTING.md) | Adding an app, claims, working on the code |
+| [The registry](REGISTRY.md) | Manifests, checks and the index |
+| [Development](DEVELOPMENT.md) | Repository layout, tasks, dependencies, releases |
+| [Performance](PERFORMANCE.md) | Targets and the design choices behind them |
+| [Taking a newer Rustyard](guides/upstream-sync.md) | How to merge upstream changes |
+| [Notices](../NOTICE.md) | Credits and licenses |
