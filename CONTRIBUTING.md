@@ -105,9 +105,11 @@ A pull request that adds an app is checked in this order:
 | Sandbox run | The Linux x86-64 programs, run with no network and fake credentials | No |
 | Source review | Claude reads the source at the release tag for signs of malware | Yes |
 
+On VirusTotal a file is **clean** when Microsoft Defender finds nothing and at most two other engines flag it. It is **flagged** when Defender flags it or more than two other engines do. In this check, a file that only Defender flags goes to a maintainer, and any other flagged file fails. The registry also refuses a flagged release, so listing one that only Defender flags needs an [`[[accept]]`](#maintainers) with the app and version.
+
 What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds or proves the code.
 
-A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. After an app is listed, each new release of it is offered only once VirusTotal has scanned its Linux x86-64 file and it is clean ([decision 0008](docs/decisions/0008-scan-every-new-release.md)).
+A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. After an app is listed, each new release of it is offered only once VirusTotal has scanned its Linux x86-64 file and it is clean, as above ([decision 0008](docs/decisions/0008-scan-every-new-release.md)).
 
 ### Verified build
 

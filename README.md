@@ -30,7 +30,7 @@ The [plan](docs/plan/README.md) has the steps and what is left.
 | rablog | Static blog from Markdown | Hugo (in part), Jekyll (in part) | No proofs |
 | ratshade | Renders 3D model files to pictures | MeshLab (in part) | Proofs checked |
 | rattle-mermaid | Mermaid diagrams to SVG and PNG | Mermaid CLI (in part) | No proofs |
-| rattle-plot | Charts from text | Matplotlib (in part) | Proofs unknown |
+| plot (`rattle-plot`) | Charts from text | Matplotlib (in part) | Proofs unknown |
 | rattletape | Animated terminal pictures | VHS (in part) | Proofs unknown |
 | rjq | JSON filter that runs jq programs | jq | Proofs checked |
 | spex | Cleans up pixel art and makes sprite sheets | Aseprite (in part) | Proofs checked |

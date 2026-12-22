@@ -18,6 +18,8 @@ Every new release of every app is scanned before it is offered. The registry ask
 | Never seen | The file is uploaded and the answer is unknown. The previous release stays on offer; a first listing waits |
 | Clean | The release goes on |
 
+**Clean** means Microsoft Defender finds nothing and at most two other engines flag the file. **Flagged** means Defender flags it, or more than two other engines do. New programs often get one or two false alarms, so a rule that refused on any single engine would hold back harmless releases.
+
 An unchanged release is not asked about again. Without a key, a build for publishing fails; other builds say so and go on.
 
 Status: built, in `crates/core/src/bin/rattleyard-registry/compiled.rs`. It has not run for RattleYard.

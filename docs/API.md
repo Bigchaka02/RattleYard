@@ -52,7 +52,7 @@ Every app record has both. They describe the Linux x86-64 file only.
 | Field | What it holds |
 |---|---|
 | `rattle` | How Rattle built the programs in the Linux x86-64 download: `native`, `mixed` (joined with C or Rust code) or `partly` (some programs are not Rattle's). `null`: not looked at |
-| `proof` | `status`, `label`, `note` and `evidence` |
+| `proof` | `status`, `label`, `note` and `evidence`. `null` for libraries and frameworks |
 
 | `proof.status` | `proof.label` |
 |---|---|

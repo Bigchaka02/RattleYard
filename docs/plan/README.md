@@ -12,8 +12,8 @@ Status as of 22 December 2026.
 |---|---|---|
 | 1. Foundation | Rustyard imported by script and renamed, now at v0.49.1 | Done |
 | 2. Rattle rules | Recognising Rattle programs, the processor check, proof status, no Cargo | Done |
-| 3. First catalogue and command line | Real apps that install, replace and uninstall | Done |
-| 4. Safety and automation | The checks as workflows, adapted to Rattle and asleep until launch | Not started |
+| 3. First catalogue and command line | Real apps that install, replace and uninstall | Done, including the move to Rustyard 0.49.1 |
+| 4. Safety and automation | The checks as workflows, adapted to Rattle and asleep until launch | In progress |
 | 5. Window, website, API and MCP | Every surface says what is true of RattleYard | Not started |
 | 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | In progress |
 | 7. Launch | Needs the owner | Not started |

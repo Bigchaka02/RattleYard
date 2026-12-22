@@ -63,7 +63,7 @@ It runs on the same Cloudflare Worker as the [REST API](API.md).
 
 ## Rattle and proofs
 
-App records carry `rattle` (`native`, `mixed`, `partly` or `null`) and `proof` (`status`, `label`, `note`, `evidence`), as in the [REST API](API.md#rattle-and-proof-fields). `unknown` is not the same as `skipped`, and RattleYard does not check proofs itself. An install plan shows the proof note unless the status is `checked`. The local server refuses to install a Rattle app on a processor older than x86-64-v3.
+App records carry `rattle` (`native`, `mixed`, `partly` or `null`) and `proof` (`status`, `label`, `note`, `evidence`; `null` for libraries and frameworks), as in the [REST API](API.md#rattle-and-proof-fields). `unknown` is not the same as `skipped`, and RattleYard does not check proofs itself. An install plan shows the proof note unless the status is `checked`. The local server refuses to install a Rattle app on a processor older than x86-64-v3.
 
 ## Features
 

@@ -35,6 +35,11 @@ The merge of v0.49.1:
 | Conflict | Files | What to do |
 |---|---|---|
 | Both sides changed the same lines | `crates/app-check/src/main.rs`, `rattleyard-registry.rs`, `rattleyard-registry/audit.rs`, `rattleyard-registry/new_projects.rs`, `gui/alternatives.rs` | Resolve by hand |
-| "modify/delete": deleted on `upstream`, changed by us | The eleven pages and `e2e.rs` that the script had just started to leave out | Keep ours: `git add <path>`. This happens once, when a path is first left out |
+| "modify/delete": deleted on `upstream`, changed by us | Twelve files (eleven pages and `e2e.rs`) that the script had just started to leave out | Keep ours: `git add <path>`. This happens once, when a path is first left out |
 
-The merge was committed about four minutes after the import. That does not count preparing the script.
+Preparing the script took a few minutes. From the import to the merge commit took about 4½ minutes. Five files conflicted on changed lines, in nine places. The twelve "modify/delete" conflicts were a one-time cost. Two tests needed small repairs afterwards.
+
+Check two things by hand after a merge:
+
+- New upstream tests in `crates/rattleyard/tests/unreadable_cli.rs` use Cargo. Convert them to Homebrew.
+- The renaming can also change enum names that end up in saved files, such as `InstalledBy`. A `PATCHES` entry keeps the saved name.

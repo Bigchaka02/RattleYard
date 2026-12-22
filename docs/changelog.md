@@ -24,7 +24,9 @@ What changed, by date. Nothing has been released.
 
 ### First catalogue (step 3)
 
-- Added 15 apps with proof claims (13 once `rattle-plot`'s is removed), and a first index made by hand without GitHub's API.
+- Added 15 apps and a first index made by hand without GitHub's API.
+- 13 of the 15 apps have a proof claim: 9 checked, 1 partly, 3 no proofs. The other 2 have none, so their proofs are unknown.
+- Better evidence for the claims of `strictpatch`, `pcapinfo` and `plotlet`. `plotlet`'s names the SHA-256 of the released file.
 - Unknown star counts are hidden; `stars` in app records can be `null`.
 - Examples and featured apps are Rattle's own: jq, gzip, Hugo, Mermaid CLI.
 - A catalogue that cannot be refreshed is reported calmly.
