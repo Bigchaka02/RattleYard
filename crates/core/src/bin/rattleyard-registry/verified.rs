@@ -1,8 +1,10 @@
 //! The Verified build badge. An app has it when every file RattleYard
 //! downloads for its offered release passes the New app check's Provenance
 //! rule: GitHub attests its build, or GitHub Actions uploaded it from a tag
-//! on the repository's default branch. Every release is checked again, so
-//! the badge follows the app rather than the day it was listed.
+//! on the repository's default branch. A workflow that only passes on a
+//! program somebody committed built nothing, so a file or a program in it
+//! that is in the repository too gets no badge. Every release is checked
+//! again, so the badge follows the app rather than the day it was listed.
 
 use super::release_files::offered_files;
 use super::resolve::Resolved;
@@ -20,6 +22,8 @@ pub const BUDGET: u32 = 250;
 pub trait Proof {
     fn attested(&mut self, owner: &str, repo: &str, sha256: &str) -> Result<bool, String>;
     fn tag_on_branch(&mut self, owner: &str, repo: &str, branch: &str, tag: &str) -> Result<bool, String>;
+    /// The size of every file in the repository at the tag.
+    fn file_sizes(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Vec<u64>, String>;
 }
 
 pub struct GitHub;
@@ -30,6 +34,9 @@ impl Proof for GitHub {
     }
     fn tag_on_branch(&mut self, owner: &str, repo: &str, branch: &str, tag: &str) -> Result<bool, String> {
         github::tag_on_branch(owner, repo, branch, tag).map_err(|e| e.to_string())
+    }
+    fn file_sizes(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Vec<u64>, String> {
+        github::file_sizes(owner, repo, tag).map_err(|e| e.to_string())
     }
 }
 
@@ -107,8 +114,21 @@ fn look_up(r: &Resolved, proof: &mut dyn Proof, budget: &mut u32) -> Option<bool
             return Some(false);
         }
     }
-    Some(true)
+    spend()?;
+    let committed = proof.file_sizes(owner, repo, tag).ok()?;
+    let programs = app.meta.rattle.iter().flat_map(|d| &d.programs).map(|p| p.size);
+    let ours = offered_files(&app.manifest, &app.meta.assets)
+        .into_iter()
+        .map(|f| f.size);
+    Some(
+        !programs
+            .chain(ours)
+            .any(|size| size > SMALL && committed.contains(&size)),
+    )
 }
+
+/// Files up to this size can be as long as another one by chance.
+const SMALL: u64 = 64 * 1024;
 
 #[cfg(test)]
 mod tests {
@@ -128,6 +148,7 @@ mod tests {
         on_branch: bool,
         calls: u32,
         fails: bool,
+        committed: Vec<u64>,
     }
 
     impl Proof for Fake {
@@ -144,6 +165,10 @@ mod tests {
                 return Err("rate limited".into());
             }
             Ok(self.on_branch)
+        }
+        fn file_sizes(&mut self, _: &str, _: &str, _: &str) -> Result<Vec<u64>, String> {
+            self.calls += 1;
+            Ok(self.committed.clone())
         }
     }
 
@@ -184,13 +209,39 @@ mod tests {
     }
 
     #[test]
-    fn files_uploaded_by_actions_from_the_default_branch_are_verified_with_one_request() {
+    fn files_uploaded_by_actions_from_the_default_branch_are_verified() {
         let mut gh = Fake {
             on_branch: true,
             ..Fake::default()
         };
         assert_eq!(run(&mut resolved("v1", &[LINUX, WINDOWS]), &[], &mut gh, 9), Some(true));
-        assert_eq!(gh.calls, 1);
+        assert_eq!(gh.calls, 2);
+    }
+
+    #[test]
+    fn a_program_that_was_committed_was_not_built_by_the_workflow() {
+        use rattleyard_core::rattle::{Build, Download, Program};
+        let badge = |committed: u64| {
+            let mut r = resolved("v1", &[LINUX, WINDOWS]);
+            r.app.meta.assets[0].size = 500_000;
+            r.app.meta.rattle = Some(Download {
+                file: LINUX.into(),
+                programs: vec![Program {
+                    name: "tool".into(),
+                    build: Some(Build::Native),
+                    size: 1_163_344,
+                }],
+            });
+            let mut gh = Fake {
+                on_branch: true,
+                committed: vec![1, committed],
+                ..Fake::default()
+            };
+            run(&mut r, &[], &mut gh, 9)
+        };
+        assert_eq!(badge(1_163_344), Some(false), "the program in the archive");
+        assert_eq!(badge(500_000), Some(false), "the archive itself");
+        assert_eq!(badge(1_163_345), Some(true));
     }
 
     #[test]

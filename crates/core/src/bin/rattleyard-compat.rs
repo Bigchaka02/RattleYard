@@ -30,7 +30,7 @@ use rattleyard_core::manifest::Source;
 use rattleyard_core::paths::Paths;
 use rattleyard_core::platform::{Os, Platform};
 use rattleyard_core::policy::{now_secs, rfc3339};
-use rattleyard_core::rattle::{self, Program};
+use rattleyard_core::rattle::Program;
 use rattleyard_core::registry::{App, Index};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -278,10 +278,8 @@ fn built(executables: &[PathBuf]) -> Vec<Program> {
         .iter()
         .take(compat::PROGRAMS_MAX)
         .filter_map(|p| {
-            Some(Program {
-                name: p.file_name()?.to_string_lossy().into_owned(),
-                build: rattle::detect(&fs::read(p).ok()?),
-            })
+            let name = p.file_name()?.to_string_lossy().into_owned();
+            Some(Program::read(name, &fs::read(p).ok()?))
         })
         .collect()
 }

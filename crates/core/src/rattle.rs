@@ -130,6 +130,24 @@ pub struct Program {
     /// `None`: not compiled by Rattle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<Build>,
+    /// In bytes. 0: not recorded.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub size: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+impl Program {
+    /// The program `name`, whose file holds `bytes`.
+    pub fn read(name: String, bytes: &[u8]) -> Program {
+        Program {
+            name,
+            build: detect(bytes),
+            size: bytes.len() as u64,
+        }
+    }
 }
 
 /// What the registry builder found in the file an app installs on Linux
@@ -198,6 +216,7 @@ impl Download {
         let program = |name: &str, build| Program {
             name: name.into(),
             build,
+            size: 0,
         };
         Download {
             file: "tool-x86_64-linux.tar.gz".into(),

@@ -247,6 +247,9 @@ pub fn root_names(owner: &str, name: &str) -> Result<Vec<String>> {
 struct Tree {
     #[serde(default)]
     tree: Vec<TreeEntry>,
+    /// GitHub left some files out.
+    #[serde(default)]
+    truncated: bool,
 }
 
 #[derive(Deserialize)]
@@ -254,6 +257,24 @@ struct TreeEntry {
     path: String,
     #[serde(rename = "type")]
     kind: String,
+    #[serde(default)]
+    size: u64,
+}
+
+/// The size of every file at `tag`.
+pub fn file_sizes(owner: &str, name: &str, tag: &str) -> Result<Vec<u64>> {
+    let path = format!("/repos/{owner}/{name}/git/trees/{}?recursive=1", path_segment(tag));
+    match api::<Tree>(&path)? {
+        Some(t) if !t.truncated => Ok(t
+            .tree
+            .into_iter()
+            .filter(|e| e.kind == "blob")
+            .map(|e| e.size)
+            .collect()),
+        _ => Err(crate::Error::new(format!(
+            "{owner}/{name}: no complete list of the files at {tag}"
+        ))),
+    }
 }
 
 /// Paths of the files on `branch`, as many as GitHub lists in one answer

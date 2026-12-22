@@ -348,6 +348,7 @@ mod tests {
         Program {
             name: name.into(),
             build,
+            size: 0,
         }
     }
 

@@ -269,8 +269,7 @@ fn read(app: &App, file: &Fetched) -> Result<Download, Why> {
                 clean(&name, 64)
             )));
         }
-        let build = rattle::detect(&read_program(&path).map_err(unknown)?);
-        programs.push(Program { name, build });
+        programs.push(Program::read(name, &read_program(&path).map_err(unknown)?));
     }
     let found = Download {
         file: file.name.clone(),
@@ -390,10 +389,7 @@ fn programs_of(file: &Path) -> Result<Vec<Program>, String> {
 fn program(name: String, path: &Path) -> Result<Option<Program>, String> {
     let bytes = read_program(path)?;
     let library = name.ends_with(".so") || name.contains(".so.") || name.ends_with(".o");
-    Ok((bytes.starts_with(b"\x7fELF") && !library).then(|| Program {
-        name,
-        build: rattle::detect(&bytes),
-    }))
+    Ok((bytes.starts_with(b"\x7fELF") && !library).then(|| Program::read(name, &bytes)))
 }
 
 /// A folder of its own, removed when done.
