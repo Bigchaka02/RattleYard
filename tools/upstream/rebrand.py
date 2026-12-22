@@ -31,10 +31,6 @@ LEAVE_OUT = [
     "docs/plans/", "docs/assets/", "docs/readme/button-*",
     "registry/apps/", "registry/claims/", "registry/security.toml",
     ".github/dependabot.yml", ".github/DISCUSSION_TEMPLATE/",
-    ".github/workflows/link-worker.yml", ".github/workflows/nix.yml",
-    ".github/workflows/semantic-release.yml", ".github/workflows/triage.yml",
-    ".github/workflows/windows.yml", ".github/workflows/install-test.yml",
-    ".github/workflows/review-recheck.yml",
     # Rustyard's and Rust's brand images.
     "crates/rustyard/assets/logo-*", "crates/rustyard/assets/rust-logo.*",
     "crates/rustyard/assets/rustyard.ico", "crates/rustyard/assets/art/band.svg",
@@ -48,10 +44,12 @@ LEAVE_OUT = [
     "crates/app-check/src/build.rs", "crates/app-check/src/deny.rs", "crates/app-check/src/patches.rs",
     ".github/app-check/crates.sh", ".github/app-check/deny.toml",
     # App requests and votes: a service that Rustyard runs and RattleYard does not.
-    "votes-worker/", ".github/workflows/votes-worker.yml",
+    "votes-worker/",
     "crates/core/src/failed_search.rs", "crates/core/src/bin/rustyard-site/requests.rs",
     # Written anew for RattleYard and kept up by hand: see the guide on what to read upstream.
-    "CONTRIBUTING.md", "docs/*.md", "packaging/README.md", "crates/xtask/src/e2e.rs",
+    # The scripts that the workflows call, in .github and .github/app-check, still come from there.
+    "CONTRIBUTING.md", "docs/*.md", "packaging/README.md", "worker/README.md", "crates/xtask/src/e2e.rs",
+    ".github/workflows/", ".github/ISSUE_TEMPLATE/", ".github/pull_request_template.md", ".github/SECURITY.md",
     # Only Rustyard's own pages show these.
     "docs/readme/icon-book.svg", "docs/readme/icon-shield.svg", "docs/readme/icon-truck.svg",
 ]
@@ -80,8 +78,24 @@ SAMPLE_META = ["rust_percent", "partial_rust", "crate_name", "advisories"]
 # be there. Written in upstream's words; the renaming below comes after.
 PATCHES = [
     ("Cargo.toml", 'exclude = ["worker", "link-worker", "votes-worker"]', 'exclude = ["worker"]'),
-    (".github/workflows/deps.yml", "          - { manifest: link-worker/Cargo.toml, arguments: --locked }\n", ""),
-    (".github/workflows/deps.yml", '          - { manifest: votes-worker/Cargo.toml, arguments: "" }\n', ""),
+    # The New app check that a maintainer starts by hand reuses reviews too.
+    (".github/app-check/kept-reviews.sh", """artifact with any name. Only runs of review.yml for `pull_request_target`,
+# which always run main's workflow, are trusted.
+#
+# usage: kept-reviews.sh <pull request number> <out-dir>
+""", """artifact with any name. Only runs of review.yml that used main's workflow
+# are trusted: all for `pull_request_target`, and those by hand on main.
+#
+# usage: kept-reviews.sh <pull request number | by-hand> <out-dir>
+"""),
+    (".github/app-check/kept-reviews.sh", r"""jq -r '"\(.event) \(.path)"') || continue
+  [ "$origin" = "pull_request_target .github/workflows/review.yml" ] || continue
+""", r"""jq -r '"\(.event) \(.path | split("@")[0]) \(.head_branch)"') || continue
+  case "$origin" in
+    "pull_request_target .github/workflows/review.yml "* | "workflow_dispatch .github/workflows/review.yml main") ;;
+    *) continue ;;
+  esac
+"""),
     # The page of the App requests. WORDS takes it out of the calls.
     ("crates/core/src/lib.rs", "pub mod failed_search;\n", ""),
     ("crates/core/src/bin/rustyard-site.rs", '#[path = "rustyard-site/requests.rs"]\nmod requests;\n', ""),
@@ -111,12 +125,6 @@ pub(super) fn requests() -> Requests {
 .requests strong { font-size: 18px; }
 .requests .votes { color: var(--body); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-''', ""),
-    (".github/workflows/site.yml", '''          if curl --fail --silent --show-error --max-time 20 -o requests.json https://rustyard.store/votes/v1/requests; then
-            export RUSTYARD_REQUESTS=$PWD/requests.json
-          else
-            echo "::warning::App requests could not be read, so their page says so"
-          fi
 ''', ""),
     # The name a receipt keeps, which would become "rattle-yard".
     ("crates/core/src/receipts.rs", "pub enum InstalledBy {\n    Rustyard,", 'pub enum InstalledBy {\n    #[serde(rename = "rustyard")]\n    Rustyard,'),
