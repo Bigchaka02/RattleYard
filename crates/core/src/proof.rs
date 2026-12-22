@@ -4,10 +4,9 @@
 //! project says, as a claim on the feature [`FEATURE`]. RattleYard does not
 //! run proofs itself, and the wording here never says that it did.
 
-use crate::assets::{self, Filter, Resolution};
 use crate::features::{Claim, State};
-use crate::manifest::{self, Source};
-use crate::platform::{Arch, Os, Platform};
+use crate::manifest;
+use crate::platform::{Os, Platform};
 use crate::rattle::Kind;
 use crate::receipts::Receipt;
 use crate::registry::App;
@@ -58,7 +57,7 @@ impl Status {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Proof {
     pub status: Status,
-    pub label: &'static str,
+    pub label: String,
     pub note: String,
     /// The project's page that says so.
     pub evidence: Option<String>,
@@ -135,13 +134,7 @@ fn judge(app: &App) -> Proof {
         (State::No, _) => Status::Skipped,
         (State::Plugin | State::Planned, _) => Status::Unknown,
     };
-    // Its files for other systems came out of another compiler.
-    let elsewhere = kind.is_some() && runs_elsewhere(app);
-    let note = [
-        Some(status.note()),
-        c.note.as_deref(),
-        elsewhere.then_some("This is about its Linux x86-64 download only: Rattle compiles for no other system."),
-    ];
+    let note = [Some(status.note()), c.note.as_deref()];
     Proof {
         by_project: matches!(
             (c.state, status),
@@ -155,40 +148,15 @@ fn judge(app: &App) -> Proof {
     }
 }
 
-/// Whether the app has a file or package for anything but Linux x86-64.
-fn runs_elsewhere(app: &App) -> bool {
-    let arm = Platform {
-        os: Os::Linux,
-        arch: Arch::Aarch64,
-    };
-    let filter = match app.manifest.install.get(&Os::Linux).map(|o| (o, o.source())) {
-        Some((_, Ok(Source::Url(_) | Source::Package(_)))) => None,
-        Some((o, Ok(Source::Release(format)))) => Some(Filter {
-            pattern: o.asset_pattern.as_deref(),
-            arches: &o.arches,
-            format,
-            allow_deb: true,
-            allow_rpm: true,
-        }),
-        _ => Some(Filter {
-            allow_deb: true,
-            allow_rpm: true,
-            ..Filter::default()
-        }),
-    };
-    app.meta.platforms.iter().any(|os| *os != Os::Linux)
-        || filter.is_some_and(|f| !matches!(assets::resolve(&app.meta.assets, arm, f), Resolution::NoMatch(_)))
-}
-
 /// [`of`] as someone on `platform` sees it on the app, with its label. `None`
-/// on any system but Linux x86-64, whose file it is about. For another file
+/// on any system but Linux x86-64, the only one its programs run on. For another file
 /// than the one `installed` came from, the label names the release: "Proofs
 /// checked in 0.3.0".
 pub fn shown(app: &App, platform: Platform, installed: Option<&Receipt>) -> Option<(String, Proof)> {
     let proof = of(app).filter(|_| platform.runs_what_rattle_makes())?;
     let label = match (installed, app.meta.latest_version.as_deref()) {
         (Some(r), Some(v)) if !came_from_it(app, r) => format!("{} in {}", proof.label, version::display(v)),
-        _ => proof.label.to_string(),
+        _ => proof.label.clone(),
     };
     Some((label, proof))
 }
@@ -213,7 +181,7 @@ fn came_from_it(app: &App, r: &Receipt) -> bool {
 fn proof(status: Status, note: String, claim: Option<&Claim>) -> Proof {
     Proof {
         status,
-        label: status.label(),
+        label: status.label().into(),
         note,
         evidence: claim.map(|c| c.evidence.clone()),
         by_project: false,
@@ -234,6 +202,7 @@ pub fn state(app: &App) -> Option<State> {
 mod tests {
     use super::*;
     use crate::features::{Source, state_of};
+    use crate::platform::Arch;
     use crate::rattle::Download;
     use crate::registry::{Index, sample};
 
@@ -273,7 +242,11 @@ mod tests {
         ] {
             let app = app(state, kind);
             let p = of(&app).unwrap();
-            assert_eq!((p.status, p.label), (status, status.label()), "{state:?} {kind:?}");
+            assert_eq!(
+                (p.status, p.label.as_str()),
+                (status, status.label()),
+                "{state:?} {kind:?}"
+            );
             assert_eq!(p.evidence.is_some(), state.is_some());
             assert_eq!(state_of(&app, FEATURE, None), super::state(&app));
             if status != Status::Unknown {
@@ -281,15 +254,13 @@ mod tests {
                 assert!(p.note.ends_with(" The parser is not covered."), "{}", p.note);
             }
         }
-        let mut app = app(Some(State::Yes), native);
+        let app = app(Some(State::Yes), native);
         assert!(
             of(&app)
                 .unwrap()
                 .note
                 .contains("RattleYard has not repeated the check.")
         );
-        app.meta.platforms.push(Os::Macos);
-        assert!(of(&app).unwrap().note.ends_with("Rattle compiles for no other system."));
     }
 
     const LINUX: Platform = Platform {
@@ -299,8 +270,8 @@ mod tests {
 
     #[test]
     fn proofs_say_nothing_about_another_system() {
-        let mut app = app(Some(State::Yes), Some(Kind::Native));
-        app.meta.assets.clear();
+        let app = app(Some(State::Yes), Some(Kind::Native));
+        assert_eq!(app.meta.features[0].on(), [Os::Linux], "for the API too");
         assert_eq!(state_of(&app, FEATURE, Some(Os::Linux)), Some(State::Yes));
         assert_eq!(state_of(&app, FEATURE, Some(Os::Macos)), None);
         let arm = Platform {
@@ -311,18 +282,6 @@ mod tests {
         let mut library = app.clone();
         library.manifest.kind = manifest::Kind::Library;
         assert_eq!((of(&library), shown(&library, LINUX, None)), (None, None), "no program");
-        assert!(!of(&app).unwrap().note.contains("only"), "{}", of(&app).unwrap().note);
-        app.manifest.install.clear();
-        app.meta.assets.push(crate::assets::Asset {
-            name: "tool-aarch64-linux.tar.gz".into(),
-            url: "https://github.com/a/b/releases/download/v0.3.0/tool-aarch64-linux.tar.gz".into(),
-            size: 1,
-            digest: None,
-        });
-        assert!(
-            of(&app).unwrap().note.contains("Linux x86-64 download only"),
-            "ARM64 Linux counts too"
-        );
     }
 
     #[test]

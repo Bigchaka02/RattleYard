@@ -163,12 +163,20 @@ impl Claim {
 }
 
 impl Claim {
+    /// The systems it holds on; none stands for all. Proofs are about Linux
+    /// only: Rattle compiles for nothing else.
+    pub fn on(&self) -> Vec<Os> {
+        match self.feature == proof::FEATURE {
+            true => vec![Os::Linux],
+            false => self.os.clone(),
+        }
+    }
+
     /// Whether the claim speaks for `os`. With no system given, every claim
-    /// does. Proofs are about Linux only: Rattle compiles for nothing else.
+    /// does.
     pub fn holds_on(&self, os: Option<Os>) -> bool {
-        os.is_none_or(|os| {
-            (self.os.is_empty() || self.os.contains(&os)) && (self.feature != proof::FEATURE || os == Os::Linux)
-        })
+        let on = self.on();
+        os.is_none_or(|os| on.is_empty() || on.contains(&os))
     }
 }
 

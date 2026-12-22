@@ -1322,8 +1322,12 @@ fn print_json<T: serde::Serialize>(value: &T) -> Result<()> {
 pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
     let installed = receipts::load(&ctx.paths, a.id());
     let plan = install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked);
+    let mut detail = api::detail(&ctx.index, a);
+    // As `info` prints it: about the installed copy, and only where it runs.
+    detail.app.proof =
+        proof::shown(a, ctx.host.platform, installed.as_ref()).map(|(label, proof)| proof::Proof { label, ..proof });
     api::LocalDetail {
-        app: api::detail(&ctx.index, a),
+        app: detail,
         this_computer: api::OnThisComputer {
             installed: installed.map(|r| r.version),
             unavailable: plan.as_ref().err().map(|e| e.to_string()),

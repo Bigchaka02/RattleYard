@@ -1,4 +1,5 @@
 use super::*;
+use crate::platform::Arch;
 use crate::proof;
 use std::sync::{Arc, OnceLock};
 
@@ -406,29 +407,15 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
         p.notes.push(test.note());
     }
     let mut p = adopt_if_present(p, &|m, pkg| m.has_installed(pkg));
-    p.notes.extend(proof_note(app, host, &p));
+    p.notes.extend(proof_note(app, &p));
     refuse_pulled(app, p, blocked)
 }
 
-/// What the proofs say about the file this plan installs, unless all of them
-/// were checked. The app's own status is about its Linux x86-64 download, so
-/// any other file gets none of it.
-fn proof_note(app: &App, host: &Host, p: &Plan) -> Option<String> {
+/// What the proofs say about what this plan installs, unless all of them were
+/// checked. A download is the one file the registry looked at; a package is
+/// not.
+fn proof_note(app: &App, p: &Plan) -> Option<String> {
     match &p.action {
-        Action::Download { .. } if !host.platform.runs_what_rattle_makes() => app.rattle().map(|_| {
-            format!(
-                "Rattle compiles only for Linux x86-64, so another compiler built this file for {}. Whatever Rattle proves \
-                 about the app does not cover it.",
-                host.platform
-            )
-        }),
-        // A .deb on Debian, say, where the registry looked at the .tar.gz.
-        Action::Download { file_name, .. } if app.meta.rattle.as_ref().is_some_and(|d| d.file != *file_name) => {
-            Some(format!(
-                "Proofs unknown: RattleYard has not looked at {file_name}, only at {}.",
-                app.meta.rattle.as_ref().map_or("", |d| d.file.as_str())
-            ))
-        }
         Action::Download { .. } => proof::of(app)
             .filter(|p| p.status != proof::Status::Checked)
             .map(|p| p.line()),
@@ -504,9 +491,9 @@ pub fn plan_for(
                 manager.label()
             );
         }
-        refuse_old_processor(app, host)?;
+        refuse_where_it_cannot_run(app, host)?;
         let mut p = package(app, *manager, pkg, true, Vec::new());
-        p.notes.extend(proof_note(app, host, &p));
+        p.notes.extend(proof_note(app, &p));
         // A pulled application is not updated through its package manager either.
         return refuse_pulled(app, p, blocked);
     }
@@ -526,10 +513,25 @@ pub fn plan_for(
     Ok(p)
 }
 
-/// A Rattle program on a processor without x86-64-v3 dies with "Illegal
-/// instruction", at the start or in the middle of its work.
-fn refuse_old_processor(app: &App, host: &Host) -> Result<()> {
-    if host.platform.runs_what_rattle_makes() && !host.runs_rattle && app.rattle().is_some() {
+/// Rattle compiles for Linux x86-64 and nothing else. On a processor without
+/// x86-64-v3 its programs die with "Illegal instruction", at the start or in
+/// the middle of their work.
+fn refuse_where_it_cannot_run(app: &App, host: &Host) -> Result<()> {
+    if app.rattle().is_none() {
+        return Ok(());
+    }
+    if !host.platform.runs_what_rattle_makes() {
+        let wsl = match (host.platform.os, host.platform.arch) {
+            (Os::Windows, Arch::X86_64) => " On Windows, install RattleYard inside WSL2, which runs Linux programs.",
+            _ => "",
+        };
+        bail!(
+            "{} does not run on {}: Rattle programs run on Linux x86-64 only.{wsl}",
+            app.manifest.name,
+            host.platform
+        );
+    }
+    if !host.runs_rattle {
         bail!(
             "{} cannot run on this computer: every Rattle program needs a processor with AVX2 and the rest of x86-64-v3, \
              which Intel has had since Haswell (2013) and AMD since Excavator (2015) and in every Ryzen.",
@@ -540,7 +542,7 @@ fn refuse_old_processor(app: &App, host: &Host) -> Result<()> {
 }
 
 pub(super) fn plan_with(app: &App, host: &Host, config: &Config, offers: Offers) -> Result<Plan> {
-    refuse_old_processor(app, host)?;
+    refuse_where_it_cannot_run(app, host)?;
     if app.manifest.kind != Kind::Application {
         bail!(
             "{} is a {}, not an application, so there is nothing to install.",

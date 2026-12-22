@@ -2,13 +2,16 @@
 
 use rattleyard_core::assets::{self, Filter, Format, Resolution};
 use rattleyard_core::github;
-use rattleyard_core::manifest::{Manifest, Source};
+use rattleyard_core::manifest::{Kind, Manifest, Source};
 use rattleyard_core::pkgmgr::Manager;
 use rattleyard_core::platform::{Os, Platform};
 use rattleyard_core::virustotal;
 
 /// The files of `release` that the index keeps, the systems they install on,
-/// and one line per target for the log.
+/// and one line per target for the log. Of an application that is what Linux
+/// x86-64 installs, its checksums and its signature: Rattle compiles for
+/// nothing else, so a file for another system came out of another compiler,
+/// and nobody here reads, scans or runs it.
 pub(super) struct Files {
     pub(super) assets: Vec<assets::Asset>,
     pub(super) platforms: Vec<Os>,
@@ -50,15 +53,15 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
         })
         .cloned()
         .collect();
-    let mut extra = Vec::new();
-    for a in &assets_kept {
-        for c in assets::checksum_candidates(&all_assets, &a.name) {
-            extra.push(c.clone());
-        }
-        if let Some(s) = assets::signature_for(&all_assets, &a.name) {
-            extra.push(s.clone());
-        }
-    }
+    let checks_of = |a: &assets::Asset| {
+        let mut checks: Vec<_> = assets::checksum_candidates(&all_assets, &a.name)
+            .into_iter()
+            .cloned()
+            .collect();
+        checks.extend(assets::signature_for(&all_assets, &a.name).cloned());
+        checks
+    };
+    let extra: Vec<_> = assets_kept.iter().flat_map(&checks_of).collect();
     for e in extra {
         if !assets_kept.contains(&e) {
             assets_kept.push(e);
@@ -75,10 +78,12 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
         }
     }
 
+    let application = m.kind == Kind::Application;
     let mut platforms = Vec::new();
-    for os in Os::ALL {
+    for os in Os::ALL.into_iter().filter(|os| !application || *os == Os::Linux) {
         let mut ok = false;
-        for target in Platform::TARGETS.iter().filter(|p| p.os == os) {
+        let looked_at = |p: &&Platform| p.os == os && (!application || p.runs_what_rattle_makes());
+        for target in Platform::TARGETS.iter().filter(looked_at) {
             let line = match m.install.get(&os).map(|o| (o, o.source())) {
                 Some((_, Ok(Source::Package(mgr)))) => {
                     ok = true;
@@ -132,6 +137,16 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
         if ok || via_package {
             platforms.push(os);
         }
+    }
+
+    if application {
+        assets_kept = linux_file(m, &assets_kept)
+            .map(|file| {
+                let mut kept = checks_of(&file);
+                kept.insert(0, file);
+                kept
+            })
+            .unwrap_or_default();
     }
 
     Ok(Files {
@@ -265,7 +280,23 @@ mod tests {
             "pay-respects-0.9.0-1.x86_64.rpm",
             "pay-respects-0.9.0-1.aarch64.rpm",
         ];
-        let release = github::Release {
+        let m = Manifest::parse(
+            "name = \"pay-respects\"\nrepository = \"https://github.com/iffse/pay-respects\"\ncategory = \"terminal\"\n",
+            "pay-respects",
+        )
+        .unwrap();
+        let found = files(&m, Some(&release(&names))).unwrap();
+        assert_eq!(found.platforms, [Os::Linux]);
+        assert_eq!(
+            found.lines,
+            [
+                "Linux x86-64: pay-respects_0.9.0-1_amd64.deb (Debian, Ubuntu), pay-respects-0.9.0-1.x86_64.rpm (Fedora, openSUSE)"
+            ]
+        );
+    }
+
+    fn release(names: &[&str]) -> github::Release {
+        github::Release {
             tag_name: "v0.9.0".into(),
             published_at: Some(OLD.into()),
             draft: false,
@@ -280,18 +311,41 @@ mod tests {
                     uploader: None,
                 })
                 .collect(),
+        }
+    }
+
+    #[test]
+    fn an_application_keeps_only_the_file_that_was_looked_at() {
+        let release = release(&[
+            TAR,
+            &format!("{TAR}.sha256"),
+            "SHA256SUMS",
+            "tool-x86_64.AppImage",
+            "tool_0.9.0_amd64.deb",
+            "tool-aarch64-unknown-linux-musl.tar.gz",
+            "tool-x86_64-pc-windows-msvc.zip",
+            // Which of these a Mac should get does not matter any more.
+            "tool-one-macos.zip",
+            "tool-two-macos.zip",
+        ]);
+        let manifest = |kind| {
+            let text =
+                format!("name = \"tool\"\nrepository = \"https://github.com/a/tool\"\ncategory = \"terminal\"\n{kind}");
+            Manifest::parse(&text, "tool").unwrap()
         };
-        let m = Manifest::parse(
-            "name = \"pay-respects\"\nrepository = \"https://github.com/iffse/pay-respects\"\ncategory = \"terminal\"\n",
-            "pay-respects",
-        )
-        .unwrap();
-        let found = files(&m, Some(&release)).unwrap();
-        assert_eq!(found.platforms, [Os::Windows, Os::Linux]);
-        assert!(found.lines.contains(
-            &"Linux x86-64: pay-respects_0.9.0-1_amd64.deb (Debian, Ubuntu), pay-respects-0.9.0-1.x86_64.rpm (Fedora, openSUSE)"
-                .to_string()
-        ));
+        let found = files(&manifest(""), Some(&release)).unwrap();
+        let kept: Vec<_> = found.assets.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(kept, [TAR, &format!("{TAR}.sha256"), "SHA256SUMS"]);
+        assert_eq!(
+            (found.platforms, found.lines),
+            (vec![Os::Linux], vec![format!("Linux x86-64: {TAR}")])
+        );
+
+        let library = files(&manifest("kind = \"library\"\n"), Some(&release));
+        assert!(
+            library.is_err_and(|e| e.contains("ambiguous on macOS")),
+            "as before for a library"
+        );
     }
 
     fn offered(names: &[&str]) -> Vec<String> {

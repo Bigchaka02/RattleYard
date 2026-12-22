@@ -1,10 +1,9 @@
-//! Extra checks on a new project: how each release's files were made, and
-//! whether VirusTotal has scanned them before the project is first listed.
+//! Extra checks on a new project: how each release's files were made.
 
 use super::build::same_manifest;
 use super::reconcile::{Alerts, release_blocked, with_repo_facts};
 use super::release_files::offered_files;
-use super::{review, verified};
+use super::verified;
 use rattleyard_core::policy::Policy;
 use rattleyard_core::registry::App;
 use rattleyard_core::virustotal;
@@ -85,108 +84,9 @@ pub(super) fn hold_weaker_releases(
     }
 }
 
-/// VirusTotal requests one build may spend. The free key allows 4 a minute
-/// and 500 a day; releases and listings past it wait for a later build.
-pub(super) const SCAN_BUDGET: u32 = 72;
-
-/// A new project without the Verified build badge is listed only once
-/// VirusTotal has scanned its files: nothing shows they were built from the
-/// source the New app check read. This looks at the files for every system;
-/// `compiled` has the one for Linux x86-64 scanned in each later release.
-pub(super) fn leave_out_unscanned_listings(
-    apps: &mut Vec<App>,
-    before: &BTreeMap<String, App>,
-    policy: &Policy,
-    alerts: &mut Alerts,
-    vt: &mut dyn review::Scanner,
-    budget: &mut u32,
-    waiting: &mut Vec<String>,
-) {
-    apps.retain(|app| {
-        let version = app.meta.latest_version.as_deref().unwrap_or_default();
-        before.contains_key(app.id())
-            || !app.new_project()
-            || app.meta.verified_build == Some(true)
-            || policy.accepts_version(app.id(), version)
-            || scanned_for_listing(app, vt, alerts, budget, waiting)
-    });
-}
-
 fn same_offer(prev: &App, fresh: &App) -> bool {
     prev.meta.latest_version == fresh.meta.latest_version
         && (!same_manifest(prev, &fresh.manifest) || verified::same_files(prev, fresh))
-}
-
-fn scanned_for_listing(
-    app: &App,
-    vt: &mut dyn review::Scanner,
-    alerts: &mut Alerts,
-    budget: &mut u32,
-    waiting: &mut Vec<String>,
-) -> bool {
-    let id = app.id();
-    let version = app.meta.latest_version.as_deref().unwrap_or_default();
-    let scans = scan_offered(app, vt, budget);
-    if !scans.flagged.is_empty() && !scans.only_defender {
-        alerts.add(
-            id,
-            format!(
-                "Held: VirusTotal flags {version}'s {}. If that is a mistake, add \
-                 `[[accept]] app = \"{id}\" version = \"{version}\"` to security.toml",
-                scans.flagged.join(", ")
-            ),
-        );
-        alerts.add(id, "Left out: there is no previous entry to keep.".into());
-        return false;
-    }
-    if !scans.unscanned.is_empty() {
-        let why = format!(
-            "{id}: left out until VirusTotal has scanned {version}'s {}",
-            scans.unscanned.join(", ")
-        );
-        println!("{why}");
-        waiting.push(why);
-        return false;
-    }
-    true
-}
-
-struct Scans {
-    flagged: Vec<String>,
-    only_defender: bool,
-    unscanned: Vec<String>,
-}
-
-fn scan_offered(app: &App, vt: &mut dyn review::Scanner, budget: &mut u32) -> Scans {
-    let mut flagged = Vec::new();
-    let mut only_defender = true;
-    let mut unscanned = Vec::new();
-    for f in review::files(&app.manifest, &app.meta.assets) {
-        if *budget == 0 {
-            unscanned.push(f.name);
-            continue;
-        }
-        let verdict = review::scan_file(&f, vt, 0).1;
-        let requests = if matches!(verdict, review::Verdict::Done(_)) {
-            1
-        } else {
-            2
-        };
-        *budget = budget.saturating_sub(requests);
-        match verdict {
-            review::Verdict::Done(scan) if scan.clean() => {}
-            review::Verdict::Done(scan) => {
-                only_defender &= scan.defender && scan.flagged == 1;
-                flagged.push(format!("{} ({} of {} engines)", f.name, scan.flagged, scan.engines));
-            }
-            review::Verdict::Pending | review::Verdict::Failed(_) => unscanned.push(f.name),
-        }
-    }
-    Scans {
-        flagged,
-        only_defender,
-        unscanned,
-    }
 }
 
 fn describe(p: Provenance) -> &'static str {
@@ -348,21 +248,6 @@ mod tests {
         assert!(upload("someones-app[bot]").is_empty());
     }
 
-    struct Vt(virustotal::Lookup);
-
-    impl review::Scanner for Vt {
-        fn lookup(&mut self, _: &str) -> Result<virustotal::Lookup, String> {
-            Ok(self.0.clone())
-        }
-        fn download(&mut self, _: &str) -> Result<Vec<u8>, String> {
-            Ok(b"file".to_vec())
-        }
-        fn upload(&mut self, _: &str, _: &[u8]) -> Result<(), String> {
-            Ok(())
-        }
-        fn wait(&mut self) {}
-    }
-
     fn sha_of(n: u32) -> String {
         format!("{n:064x}")
     }
@@ -371,126 +256,6 @@ mod tests {
         let mut r = release(tag, NEW);
         r.assets[0].digest = Some(format!("sha256:{sha}"));
         r
-    }
-
-    fn clean(sha: &str) -> virustotal::Lookup {
-        virustotal::Lookup::Done(virustotal::Scan {
-            sha256: sha.into(),
-            flagged: 0,
-            engines: 60,
-            defender: false,
-            flagged_by: Vec::new(),
-        })
-    }
-
-    fn first_listing(answer: virustotal::Lookup, policy: &Policy, before: &BTreeMap<String, App>) -> (bool, Alerts) {
-        let mut fresh = new_project(&[TAR]);
-        fresh.meta.latest_version = Some("v2".into());
-        let mut apps = vec![fresh];
-        let mut alerts = Alerts::default();
-        let mut waiting = Vec::new();
-        leave_out_unscanned_listings(
-            &mut apps,
-            before,
-            policy,
-            &mut alerts,
-            &mut Vt(answer),
-            &mut SCAN_BUDGET.clone(),
-            &mut waiting,
-        );
-        let ends = [!apps.is_empty(), !alerts.0.is_empty(), !waiting.is_empty()];
-        assert_eq!(
-            ends.iter().filter(|e| **e).count(),
-            1,
-            "listed, refused or waiting: {ends:?}"
-        );
-        (!apps.is_empty(), alerts)
-    }
-
-    fn flagged_by(defender: bool, flagged: u32) -> virustotal::Lookup {
-        virustotal::Lookup::Done(virustotal::Scan {
-            sha256: SHA.into(),
-            flagged,
-            engines: 60,
-            defender,
-            flagged_by: Vec::new(),
-        })
-    }
-
-    #[test]
-    fn a_new_app_is_listed_once_its_release_is_scanned_clean() {
-        let none = BTreeMap::new();
-        let policy = Policy::default();
-        assert!(first_listing(clean(SHA), &policy, &none).0);
-
-        let (listed, alerts) = first_listing(virustotal::Lookup::Unknown, &policy, &none);
-        assert!(!listed);
-        assert!(alerts.0.is_empty(), "{:?}", alerts.0);
-
-        let (listed, alerts) = first_listing(flagged_by(true, 5), &policy, &none);
-        assert!(!listed);
-        assert!(alerts.0["tool"][1].starts_with("Left out"), "{:?}", alerts.0);
-
-        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nversion = \"v2\"\n").unwrap();
-        assert!(first_listing(flagged_by(true, 5), &accepted, &none).0);
-    }
-
-    #[test]
-    fn a_new_app_only_defender_flags_was_already_decided_by_a_maintainer() {
-        let (listed, alerts) = first_listing(flagged_by(true, 1), &Policy::default(), &BTreeMap::new());
-        assert!(listed);
-        assert!(alerts.0.is_empty(), "{:?}", alerts.0);
-    }
-
-    #[test]
-    fn a_new_release_of_a_listed_app_is_not_scanned() {
-        struct NoScans;
-        impl review::Scanner for NoScans {
-            fn lookup(&mut self, sha: &str) -> Result<virustotal::Lookup, String> {
-                panic!("looked up {sha}")
-            }
-            fn download(&mut self, url: &str) -> Result<Vec<u8>, String> {
-                panic!("downloaded {url}")
-            }
-            fn upload(&mut self, name: &str, _: &[u8]) -> Result<(), String> {
-                panic!("uploaded {name}")
-            }
-            fn wait(&mut self) {}
-        }
-        let before = BTreeMap::from([("tool".to_string(), new_project(&[TAR]))]);
-        let mut fresh = new_project(&[TAR]);
-        fresh.meta.latest_version = Some("v2".into());
-        fresh.meta.assets[0].digest = Some(format!("sha256:{}", sha_of(2)));
-        let mut apps = vec![fresh.clone()];
-        let mut alerts = Alerts::default();
-        leave_out_unscanned_listings(
-            &mut apps,
-            &before,
-            &Policy::default(),
-            &mut alerts,
-            &mut NoScans,
-            &mut SCAN_BUDGET.clone(),
-            &mut Vec::new(),
-        );
-        assert_eq!(apps, [fresh]);
-        assert!(alerts.0.is_empty(), "{:?}", alerts.0);
-    }
-
-    #[test]
-    fn a_new_app_with_a_verified_build_is_listed_without_a_scan() {
-        let mut fresh = new_project(&[TAR]);
-        fresh.meta.verified_build = Some(true);
-        let mut apps = vec![fresh];
-        leave_out_unscanned_listings(
-            &mut apps,
-            &BTreeMap::new(),
-            &Policy::default(),
-            &mut Alerts::default(),
-            &mut Vt(virustotal::Lookup::Unknown),
-            &mut SCAN_BUDGET.clone(),
-            &mut Vec::new(),
-        );
-        assert_eq!(apps.len(), 1);
     }
 
     #[test]

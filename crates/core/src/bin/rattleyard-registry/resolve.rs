@@ -353,7 +353,10 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
                 if app.meta.platforms.is_empty() && app.manifest.kind == Kind::Application {
                     failed.push((
                         id,
-                        format!("{}: no installation method on any platform", app.manifest.id),
+                        format!(
+                            "{}: no download for Linux x86-64, the only system Rattle compiles for",
+                            app.manifest.id
+                        ),
                     ));
                     continue;
                 }

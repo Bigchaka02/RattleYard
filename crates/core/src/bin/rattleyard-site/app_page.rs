@@ -243,7 +243,7 @@ pub(super) fn callouts(app: &App) -> String {
         let _ = writeln!(
             out,
             "<p class=\"callout {class}\"><strong>{}.</strong> {}{source}</p>",
-            esc(proof.label),
+            esc(&proof.label),
             esc(&proof.note)
         );
     }

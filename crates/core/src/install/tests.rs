@@ -704,7 +704,7 @@ fn crates_are_not_offered_for_other_systems() {
 }
 
 #[test]
-fn a_rattle_program_is_refused_on_a_processor_it_would_crash_on() {
+fn a_rattle_program_is_refused_where_it_cannot_run() {
     use crate::rattle::{Download, Kind};
     let mut old = host(Os::Linux, &[Manager::Apt]);
     old.runs_rattle = false;
@@ -721,6 +721,11 @@ fn a_rattle_program_is_refused_on_a_processor_it_would_crash_on() {
             "{e}"
         );
         assert!(plan(&a, &host(Os::Linux, &[]), &Config::default(), &[]).is_ok());
+        for (os, wsl) in [(Os::Windows, true), (Os::Macos, false)] {
+            let e = plan(&a, &host(os, &[]), &Config::default(), &[]).unwrap_err().0;
+            assert!(e.contains("Rattle programs run on Linux x86-64 only."), "{e}");
+            assert_eq!(e.contains("WSL2"), wsl, "{e}");
+        }
     }
 }
 
@@ -747,23 +752,6 @@ fn a_plan_says_what_is_known_of_the_proofs_of_its_own_file() {
     assert!(notes(&a, &linux).is_empty(), "nothing to warn of");
     a.meta.features[0].state = State::No;
     assert!(notes(&a, &linux)[0].starts_with("No proofs: The project says"));
-    // The same app on a Mac is another compiler's build.
-    a.meta.assets.push(Asset {
-        name: "tool-x86_64-apple-darwin.tar.gz".into(),
-        url: "https://github.com/a/tool/releases/download/v2.0.0/tool-x86_64-apple-darwin.tar.gz".into(),
-        size: 10,
-        digest: None,
-    });
-    let mac = notes(&a, &host(Os::Macos, &[]));
-    assert!(mac[0].starts_with("Rattle compiles only for Linux x86-64"), "{mac:?}");
-    // Another file than the one the registry looked at.
-    a.meta.features[0].state = State::Yes;
-    a.meta.rattle.as_mut().unwrap().file = "tool_amd64.deb".into();
-    let other = notes(&a, &linux);
-    assert!(
-        other[0].starts_with("Proofs unknown: RattleYard has not looked at "),
-        "{other:?}"
-    );
     // An update through a package manager.
     let apt = receipt(Method::Package {
         manager: Manager::Apt,

@@ -3,7 +3,7 @@
 
 use super::BuildOptions;
 use super::json::write_json;
-use super::new_projects::{SCAN_BUDGET, check_attestations, hold_weaker_releases, leave_out_unscanned_listings};
+use super::new_projects::{check_attestations, hold_weaker_releases};
 use super::new_releases::with_new_releases;
 use super::reconcile::{Alerts, keep_failed, reconcile, release_blocked};
 use super::resolve::resolve_each;
@@ -16,6 +16,10 @@ use rattleyard_core::{assets, compat, github, proof, self_update};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+
+/// VirusTotal requests one build may spend. The free key allows 4 a minute
+/// and 500 a day; releases past it wait for a later build.
+const SCAN_BUDGET: u32 = 72;
 
 /// Split off the applications that `previous` already has with the same
 /// manifest and a release that is not blocked. The rest must be looked up.
@@ -127,7 +131,6 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     });
     let marked = compiled::mark(resolved, &before, &policy, &mut compiled::get, scans);
     let mut resolved = marked.resolved;
-    let mut waiting = marked.waiting;
     apps.extend(marked.kept);
     failed.extend(marked.failed);
     apps.extend(keep_failed(failed, &before, &policy, &mut alerts)?);
@@ -141,17 +144,6 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         github::attested(owner, repo, sha).map_err(|e| e.to_string())
     });
     hold_weaker_releases(&mut apps, &before, &policy, &mut alerts);
-    if let Some(vt) = &mut vt {
-        leave_out_unscanned_listings(
-            &mut apps,
-            &before,
-            &policy,
-            &mut alerts,
-            vt,
-            &mut scan_budget,
-            &mut waiting,
-        );
-    }
     let rattleyard = github::latest_release(self_update::OWNER, self_update::REPO)
         .map_err(|e| vec![format!("RattleYard's own release: {e}")])?
         .map(|r| self_update::Release {
@@ -175,11 +167,11 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         features,
     };
     index.validate().map_err(|e| vec![e.to_string()])?;
-    let marked = Published {
+    let published = Published {
         index: &index,
         scanned: publish,
     };
-    let json = serde_json::to_string(&marked).map_err(|e| vec![e.to_string()])?;
+    let json = serde_json::to_string(&published).map_err(|e| vec![e.to_string()])?;
     std::fs::write(out, json + "\n").map_err(|e| vec![format!("{}: {e}", out.display())])?;
     println!("wrote {} applications to {}", index.apps.len(), out.display());
     // For a maintainer to look at when there is time: no issue is opened.
@@ -188,7 +180,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         print!("Claims about the proofs of an older release:\n{stale}");
     }
     write_beside(out, "stale-claims.md", &stale)?;
-    let waiting: String = waiting.iter().map(|w| format!("- {w}\n")).collect();
+    let waiting: String = marked.waiting.iter().map(|w| format!("- {w}\n")).collect();
     write_beside(out, "waiting.md", &waiting)?;
     let alerts_file = out.with_file_name("alerts.md");
     if alerts.0.is_empty() {

@@ -175,7 +175,7 @@ pub(super) fn proof_mark(app: &App) -> String {
     format!(
         r#"<span class="state {class}" title="{}">{}</span>"#,
         esc(&proof.note),
-        esc(proof.label)
+        esc(&proof.label)
     )
 }
 

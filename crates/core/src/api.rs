@@ -397,7 +397,7 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
                 id: c.feature.clone(),
                 name: clean(index.feature_name(&c.feature), 64),
                 state,
-                os: c.os.clone(),
+                os: c.on(),
             })
             .collect(),
     }
@@ -644,7 +644,7 @@ pub fn compare(index: &Index, apps: &[&App], features: &[&Feature]) -> Compariso
                         Cell {
                             app: a.id().to_string(),
                             state: claim.map(|(_, state)| state),
-                            os: claim.map(|(c, _)| c.os.clone()).unwrap_or_default(),
+                            os: claim.map(|(c, _)| c.on()).unwrap_or_default(),
                             evidence: claim.map(|(c, _)| evidence(c)),
                         }
                     })

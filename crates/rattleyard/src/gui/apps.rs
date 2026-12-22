@@ -1954,7 +1954,7 @@ impl RattleYard {
                 proof::Status::Skipped => "None",
                 proof::Status::Unknown => "Unknown",
             };
-            let about = match label.strip_prefix(proof.label) {
+            let about = match label.strip_prefix(proof.label.as_str()) {
                 // " in 0.3.0", when another file is installed.
                 Some(release) if !release.is_empty() => release.trim().to_string(),
                 _ if proof.by_project => "says the project".into(),
@@ -2643,7 +2643,7 @@ mod tests {
             width,
             logo,
             meta,
-            proof::of(app).map(|p| (p.label.into(), p)),
+            proof::of(app).map(|p| (p.label.clone(), p)),
             Vec::new(),
         )
     }
