@@ -3,7 +3,7 @@
 //!
 //! Nothing here reaches the network or a real package manager. The child's
 //! PATH is one folder with a stub in it, and the registry URL is plain HTTP,
-//! which RattleYard refuses before it connects, so the bundled index is used.
+//! which RattleYard refuses before it connects, so the index in its cache is used.
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -65,6 +65,7 @@ impl Home {
         std::fs::create_dir_all(home.stubs()).unwrap();
         std::fs::create_dir_all(home.0.join("receipts")).unwrap();
         home.write("config.toml", OFFLINE);
+        rattleyard_core::registry::cache_sample(&rattleyard_core::paths::Paths::under(home.0.clone()));
         home.add_stub(manager);
         home
     }

@@ -49,6 +49,27 @@ pub fn bundled() -> String {
     json
 }
 
+/// Upstream's index of December 2026, a known catalogue for tests. Read when
+/// called, so no program carries it.
+#[doc(hidden)]
+pub fn sample() -> String {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/sample-index.json");
+    std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{file}: {e}"))
+}
+
+/// Makes [`sample`] what [`load`] finds under `paths`, for tests that start
+/// the whole app: a cached download newer than any snapshot.
+#[doc(hidden)]
+pub fn cache_sample(paths: &Paths) {
+    let file = cache_file(paths, DEFAULT_URL);
+    if !file.exists() {
+        let mut index = Index::parse(sample().as_bytes()).unwrap();
+        index.generated_at = "2098-01-01T00:00:00Z".into();
+        std::fs::create_dir_all(&paths.cache).unwrap();
+        std::fs::write(file, serde_json::to_vec(&index).unwrap()).unwrap();
+    }
+}
+
 /// Popular swaps the app and the website show first, by incumbent id. Each
 /// shows only if the registry still lists an alternative for it.
 pub const FEATURED: [&str; 4] = ["vscode", "grep", "tmux", "bash"];
@@ -1082,11 +1103,16 @@ mod tests {
     fn bundled_index_is_valid() {
         let index = Index::parse(bundled().as_bytes()).unwrap();
         assert_eq!(index.generated_at, BUNDLED_GENERATED_AT);
-        assert!(!index.apps.is_empty());
         let mut ids: Vec<_> = index.apps.iter().map(|a| a.id()).collect();
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), index.apps.len(), "duplicate ids");
+    }
+
+    #[test]
+    #[ignore = "the catalogue is empty until the first real apps are added"]
+    fn bundled_index_has_apps() {
+        assert!(!Index::parse(bundled().as_bytes()).unwrap().apps.is_empty());
     }
 
     #[test]

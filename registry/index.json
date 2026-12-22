@@ -1,0 +1,4937 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-22T00:00:00Z",
+  "apps": [],
+  "incumbents": [
+    {
+      "id": "vscode",
+      "name": "VS Code",
+      "aliases": [
+        "Visual Studio Code",
+        "code"
+      ],
+      "commands": [
+        "code"
+      ],
+      "apps": [
+        "Visual Studio Code"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "aliases": [
+        "Cursor AI",
+        "Cursor editor"
+      ],
+      "commands": [
+        "cursor"
+      ],
+      "apps": [
+        "Cursor"
+      ]
+    },
+    {
+      "id": "vim",
+      "name": "Vim",
+      "aliases": [
+        "neovim",
+        "nvim",
+        "vi"
+      ],
+      "commands": [
+        "nvim",
+        "vim"
+      ]
+    },
+    {
+      "id": "grep",
+      "name": "grep",
+      "aliases": [],
+      "commands": [
+        "grep"
+      ]
+    },
+    {
+      "id": "ag",
+      "name": "The Silver Searcher",
+      "aliases": [
+        "ag",
+        "silver searcher"
+      ],
+      "commands": [
+        "ag"
+      ]
+    },
+    {
+      "id": "ack",
+      "name": "ack",
+      "aliases": [],
+      "commands": [
+        "ack"
+      ]
+    },
+    {
+      "id": "ls",
+      "name": "ls",
+      "aliases": [],
+      "commands": [
+        "ls"
+      ]
+    },
+    {
+      "id": "cat",
+      "name": "cat",
+      "aliases": [],
+      "commands": [
+        "cat"
+      ]
+    },
+    {
+      "id": "find",
+      "name": "find",
+      "aliases": [],
+      "commands": [
+        "find"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "sed",
+      "name": "sed",
+      "aliases": [],
+      "commands": [
+        "sed"
+      ]
+    },
+    {
+      "id": "du",
+      "name": "du",
+      "aliases": [],
+      "commands": [
+        "du"
+      ]
+    },
+    {
+      "id": "top",
+      "name": "top / htop",
+      "aliases": [
+        "top",
+        "htop",
+        "btop"
+      ],
+      "commands": [
+        "htop",
+        "top"
+      ]
+    },
+    {
+      "id": "ps",
+      "name": "ps",
+      "aliases": [],
+      "commands": [
+        "ps"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "diff",
+      "name": "diff",
+      "aliases": [],
+      "commands": [
+        "diff"
+      ]
+    },
+    {
+      "id": "cloc",
+      "name": "cloc",
+      "aliases": [],
+      "commands": [
+        "cloc"
+      ]
+    },
+    {
+      "id": "time",
+      "name": "time",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "cd",
+      "name": "cd",
+      "aliases": [
+        "autojump",
+        "z"
+      ],
+      "commands": [
+        "autojump"
+      ]
+    },
+    {
+      "id": "man",
+      "name": "man pages",
+      "aliases": [
+        "man",
+        "tldr"
+      ],
+      "commands": [
+        "man"
+      ]
+    },
+    {
+      "id": "curl",
+      "name": "curl",
+      "aliases": [],
+      "commands": [
+        "curl"
+      ]
+    },
+    {
+      "id": "httpie",
+      "name": "HTTPie",
+      "aliases": [
+        "http"
+      ],
+      "commands": [
+        "http"
+      ]
+    },
+    {
+      "id": "make",
+      "name": "make",
+      "aliases": [
+        "gnu make"
+      ],
+      "commands": [
+        "make"
+      ]
+    },
+    {
+      "id": "bash",
+      "name": "Bash",
+      "aliases": [],
+      "commands": [
+        "bash"
+      ]
+    },
+    {
+      "id": "zsh",
+      "name": "Zsh",
+      "aliases": [],
+      "commands": [
+        "zsh"
+      ]
+    },
+    {
+      "id": "powershell",
+      "name": "PowerShell",
+      "aliases": [
+        "pwsh"
+      ],
+      "commands": [
+        "pwsh"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "tmux",
+      "name": "tmux",
+      "aliases": [],
+      "commands": [
+        "tmux"
+      ]
+    },
+    {
+      "id": "screen",
+      "name": "GNU Screen",
+      "aliases": [
+        "screen"
+      ],
+      "commands": [
+        "screen"
+      ]
+    },
+    {
+      "id": "git",
+      "name": "Git",
+      "aliases": [],
+      "commands": [
+        "git"
+      ]
+    },
+    {
+      "id": "lazygit",
+      "name": "lazygit",
+      "aliases": [],
+      "commands": [
+        "lazygit"
+      ]
+    },
+    {
+      "id": "ranger",
+      "name": "ranger",
+      "aliases": [],
+      "commands": [
+        "ranger"
+      ]
+    },
+    {
+      "id": "midnight-commander",
+      "name": "Midnight Commander",
+      "aliases": [
+        "mc",
+        "GNU Midnight Commander"
+      ],
+      "commands": [
+        "mc"
+      ]
+    },
+    {
+      "id": "vifm",
+      "name": "Vifm",
+      "aliases": [],
+      "commands": [
+        "vifm"
+      ]
+    },
+    {
+      "id": "lf",
+      "name": "lf",
+      "aliases": [],
+      "commands": [
+        "lf"
+      ]
+    },
+    {
+      "id": "nnn",
+      "name": "nnn",
+      "aliases": [],
+      "commands": [
+        "nnn"
+      ]
+    },
+    {
+      "id": "latex",
+      "name": "LaTeX",
+      "aliases": [
+        "tex",
+        "pdflatex",
+        "xelatex"
+      ],
+      "commands": [
+        "pdflatex",
+        "xelatex"
+      ]
+    },
+    {
+      "id": "pip",
+      "name": "pip",
+      "aliases": [
+        "pipx",
+        "pip-tools",
+        "virtualenv"
+      ],
+      "commands": [
+        "pip",
+        "pip3",
+        "pipx"
+      ]
+    },
+    {
+      "id": "poetry",
+      "name": "Poetry",
+      "aliases": [],
+      "commands": [
+        "poetry"
+      ]
+    },
+    {
+      "id": "flake8",
+      "name": "Flake8",
+      "aliases": [
+        "pylint"
+      ],
+      "commands": [
+        "flake8",
+        "pylint"
+      ]
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "aliases": [
+        "isort"
+      ],
+      "commands": [
+        "black"
+      ]
+    },
+    {
+      "id": "node",
+      "name": "Node.js",
+      "aliases": [
+        "nodejs",
+        "node"
+      ],
+      "commands": [
+        "node"
+      ]
+    },
+    {
+      "id": "elasticsearch",
+      "name": "Elasticsearch",
+      "aliases": [
+        "elastic",
+        "opensearch",
+        "algolia"
+      ],
+      "commands": [
+        "elasticsearch"
+      ],
+      "maker": "Elastic"
+    },
+    {
+      "id": "terminal",
+      "name": "Terminal emulator",
+      "aliases": [
+        "iterm",
+        "iterm2",
+        "windows terminal",
+        "gnome-terminal",
+        "konsole",
+        "kitty"
+      ],
+      "commands": [
+        "gnome-terminal",
+        "konsole"
+      ],
+      "apps": [
+        "iTerm",
+        "iTerm2",
+        "kitty"
+      ]
+    },
+    {
+      "id": "oh-my-posh",
+      "name": "Oh My Posh",
+      "aliases": [
+        "powerlevel10k",
+        "oh my zsh",
+        "prompt"
+      ],
+      "commands": [
+        "oh-my-posh"
+      ]
+    },
+    {
+      "id": "electron",
+      "name": "Electron",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "pandas",
+      "name": "pandas",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "tree",
+      "name": "tree",
+      "aliases": [],
+      "commands": [
+        "tree"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "ncdu",
+      "name": "ncdu",
+      "aliases": [],
+      "commands": [
+        "ncdu"
+      ]
+    },
+    {
+      "id": "tar",
+      "name": "tar",
+      "aliases": [
+        "GNU tar"
+      ],
+      "commands": [
+        "tar"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "zip",
+      "name": "zip / unzip",
+      "aliases": [
+        "Info-ZIP",
+        "unzip"
+      ],
+      "commands": [
+        "zip",
+        "unzip"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "entr",
+      "name": "entr",
+      "aliases": [],
+      "commands": [
+        "entr"
+      ]
+    },
+    {
+      "id": "fdupes",
+      "name": "fdupes",
+      "aliases": [],
+      "commands": [
+        "fdupes"
+      ]
+    },
+    {
+      "id": "dupeguru",
+      "name": "dupeGuru",
+      "aliases": [],
+      "commands": [
+        "dupeguru"
+      ],
+      "apps": [
+        "dupeGuru"
+      ]
+    },
+    {
+      "id": "eslint",
+      "name": "ESLint",
+      "aliases": [],
+      "commands": [
+        "eslint"
+      ]
+    },
+    {
+      "id": "prettier",
+      "name": "Prettier",
+      "aliases": [],
+      "commands": [
+        "prettier"
+      ]
+    },
+    {
+      "id": "nvm",
+      "name": "nvm",
+      "aliases": [
+        "Node Version Manager",
+        "nvm-windows"
+      ],
+      "commands": [
+        "nvm"
+      ]
+    },
+    {
+      "id": "conda",
+      "name": "Conda",
+      "aliases": [
+        "Anaconda",
+        "Miniconda"
+      ],
+      "commands": [
+        "conda"
+      ]
+    },
+    {
+      "id": "pyright",
+      "name": "Pyright",
+      "aliases": [],
+      "commands": [
+        "pyright"
+      ]
+    },
+    {
+      "id": "mypy",
+      "name": "mypy",
+      "aliases": [],
+      "commands": [
+        "mypy"
+      ]
+    },
+    {
+      "id": "direnv",
+      "name": "direnv",
+      "aliases": [],
+      "commands": [
+        "direnv"
+      ]
+    },
+    {
+      "id": "teamviewer",
+      "name": "TeamViewer",
+      "aliases": [
+        "AnyDesk",
+        "remote desktop"
+      ],
+      "commands": [
+        "teamviewer"
+      ],
+      "apps": [
+        "TeamViewer",
+        "AnyDesk"
+      ]
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "aliases": [],
+      "commands": [
+        "spotify"
+      ],
+      "apps": [
+        "Spotify"
+      ]
+    },
+    {
+      "id": "irfanview",
+      "name": "IrfanView",
+      "aliases": [
+        "image viewer",
+        "Windows Photos"
+      ],
+      "commands": [
+        "i_view64",
+        "i_view32"
+      ],
+      "apps": [
+        "IrfanView",
+        "IrfanView 64"
+      ]
+    },
+    {
+      "id": "flameshot",
+      "name": "Flameshot",
+      "aliases": [
+        "screenshot"
+      ],
+      "commands": [
+        "flameshot"
+      ],
+      "apps": [
+        "Flameshot"
+      ]
+    },
+    {
+      "id": "textexpander",
+      "name": "TextExpander",
+      "aliases": [
+        "AutoHotkey hotstrings",
+        "text expander"
+      ],
+      "commands": [
+        "textexpander"
+      ],
+      "apps": [
+        "TextExpander"
+      ]
+    },
+    {
+      "id": "hexchat",
+      "name": "HexChat",
+      "aliases": [
+        "IRC client",
+        "irssi"
+      ],
+      "commands": [
+        "hexchat",
+        "irssi"
+      ],
+      "apps": [
+        "HexChat"
+      ]
+    },
+    {
+      "id": "mutt",
+      "name": "Mutt",
+      "aliases": [
+        "NeoMutt",
+        "email client"
+      ],
+      "commands": [
+        "mutt",
+        "neomutt"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "thunderbird",
+      "name": "Thunderbird",
+      "aliases": [
+        "Mozilla Thunderbird",
+        "email client"
+      ],
+      "commands": [
+        "thunderbird"
+      ],
+      "apps": [
+        "Thunderbird"
+      ]
+    },
+    {
+      "id": "element",
+      "name": "Element",
+      "aliases": [
+        "Matrix client"
+      ],
+      "commands": [
+        "element-desktop"
+      ],
+      "apps": [
+        "Element"
+      ]
+    },
+    {
+      "id": "nmap",
+      "name": "Nmap",
+      "aliases": [
+        "port scanner"
+      ],
+      "commands": [
+        "nmap"
+      ],
+      "apps": [
+        "Zenmap",
+        "Nmap - Zenmap GUI"
+      ]
+    },
+    {
+      "id": "traceroute",
+      "name": "traceroute",
+      "aliases": [
+        "tracert",
+        "tracepath"
+      ],
+      "commands": [
+        "traceroute",
+        "tracert"
+      ]
+    },
+    {
+      "id": "mtr",
+      "name": "mtr",
+      "aliases": [
+        "My Traceroute",
+        "WinMTR"
+      ],
+      "commands": [
+        "mtr"
+      ],
+      "apps": [
+        "WinMTR"
+      ]
+    },
+    {
+      "id": "ping",
+      "name": "ping",
+      "aliases": [],
+      "commands": [
+        "ping"
+      ]
+    },
+    {
+      "id": "nethogs",
+      "name": "nethogs",
+      "aliases": [],
+      "commands": [
+        "nethogs"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "iftop",
+      "name": "iftop",
+      "aliases": [],
+      "commands": [
+        "iftop"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "wireshark",
+      "name": "Wireshark",
+      "aliases": [
+        "tshark",
+        "packet capture"
+      ],
+      "commands": [
+        "wireshark",
+        "tshark"
+      ],
+      "apps": [
+        "Wireshark"
+      ]
+    },
+    {
+      "id": "ngrok",
+      "name": "ngrok",
+      "aliases": [
+        "frp",
+        "localtunnel",
+        "tunnel"
+      ],
+      "commands": [
+        "ngrok",
+        "frpc"
+      ]
+    },
+    {
+      "id": "ab",
+      "name": "ApacheBench",
+      "aliases": [
+        "ab",
+        "wrk",
+        "hey",
+        "load testing"
+      ],
+      "commands": [
+        "ab",
+        "wrk",
+        "hey"
+      ]
+    },
+    {
+      "id": "http-server",
+      "name": "http-server",
+      "aliases": [
+        "python -m http.server",
+        "file server"
+      ],
+      "commands": [
+        "http-server"
+      ]
+    },
+    {
+      "id": "magic-wormhole",
+      "name": "magic-wormhole",
+      "aliases": [
+        "wormhole",
+        "file transfer"
+      ],
+      "commands": [
+        "wormhole"
+      ]
+    },
+    {
+      "id": "netcat",
+      "name": "netcat",
+      "aliases": [
+        "nc",
+        "ncat"
+      ],
+      "commands": [
+        "nc",
+        "ncat"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "nano",
+      "name": "nano",
+      "aliases": [
+        "GNU nano",
+        "Notepad"
+      ],
+      "commands": [
+        "nano"
+      ]
+    },
+    {
+      "id": "onenote",
+      "name": "OneNote",
+      "aliases": [
+        "Microsoft OneNote"
+      ],
+      "commands": [
+        "onenote"
+      ],
+      "apps": [
+        "OneNote",
+        "Microsoft OneNote"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "typora",
+      "name": "Typora",
+      "aliases": [
+        "markdown editor"
+      ],
+      "commands": [
+        "typora"
+      ],
+      "apps": [
+        "Typora"
+      ]
+    },
+    {
+      "id": "obs-studio",
+      "name": "OBS Studio",
+      "aliases": [
+        "OBS"
+      ],
+      "commands": [
+        "obs"
+      ],
+      "apps": [
+        "OBS Studio",
+        "OBS"
+      ]
+    },
+    {
+      "id": "nvidia-app",
+      "name": "NVIDIA App",
+      "aliases": [
+        "GeForce Experience",
+        "ShadowPlay",
+        "NVIDIA Instant Replay"
+      ],
+      "commands": [],
+      "apps": [
+        "NVIDIA App",
+        "GeForce Experience"
+      ]
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "aliases": [],
+      "commands": [
+        "obsidian"
+      ],
+      "apps": [
+        "Obsidian"
+      ]
+    },
+    {
+      "id": "df",
+      "name": "df",
+      "aliases": [],
+      "commands": [
+        "df"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "watch",
+      "name": "watch",
+      "aliases": [],
+      "commands": [
+        "watch"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "nvtop",
+      "name": "nvtop",
+      "aliases": [
+        "radeontop",
+        "GPU monitor"
+      ],
+      "commands": [
+        "nvtop",
+        "radeontop"
+      ]
+    },
+    {
+      "id": "lsmod",
+      "name": "lsmod / modprobe",
+      "aliases": [],
+      "commands": [
+        "lsmod"
+      ],
+      "os": [
+        "linux"
+      ]
+    },
+    {
+      "id": "logstash",
+      "name": "Logstash",
+      "aliases": [],
+      "commands": [
+        "logstash"
+      ],
+      "maker": "Elastic"
+    },
+    {
+      "id": "fluentd",
+      "name": "Fluentd",
+      "aliases": [
+        "Fluent Bit",
+        "td-agent"
+      ],
+      "commands": [
+        "fluentd",
+        "fluent-bit"
+      ]
+    },
+    {
+      "id": "minio",
+      "name": "MinIO",
+      "aliases": [],
+      "commands": [
+        "minio"
+      ]
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite",
+      "aliases": [
+        "sqlite3"
+      ],
+      "commands": [
+        "sqlite3"
+      ]
+    },
+    {
+      "id": "influxdb",
+      "name": "InfluxDB",
+      "aliases": [],
+      "commands": [
+        "influxd",
+        "influx"
+      ]
+    },
+    {
+      "id": "milvus",
+      "name": "Milvus",
+      "aliases": [
+        "Pinecone",
+        "vector database"
+      ],
+      "commands": [
+        "milvus"
+      ]
+    },
+    {
+      "id": "nginx",
+      "name": "nginx",
+      "aliases": [],
+      "commands": [
+        "nginx"
+      ]
+    },
+    {
+      "id": "caddy",
+      "name": "Caddy",
+      "aliases": [],
+      "commands": [
+        "caddy"
+      ]
+    },
+    {
+      "id": "haproxy",
+      "name": "HAProxy",
+      "aliases": [],
+      "commands": [
+        "haproxy"
+      ]
+    },
+    {
+      "id": "jq",
+      "name": "jq",
+      "aliases": [],
+      "commands": [
+        "jq"
+      ]
+    },
+    {
+      "id": "csvkit",
+      "name": "csvkit",
+      "aliases": [
+        "xsv"
+      ],
+      "commands": [
+        "csvcut",
+        "csvstat"
+      ]
+    },
+    {
+      "id": "less",
+      "name": "less",
+      "aliases": [],
+      "commands": [
+        "less"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "hugo",
+      "name": "Hugo",
+      "aliases": [],
+      "commands": [
+        "hugo"
+      ]
+    },
+    {
+      "id": "jekyll",
+      "name": "Jekyll",
+      "aliases": [],
+      "commands": [
+        "jekyll"
+      ]
+    },
+    {
+      "id": "gitbook",
+      "name": "GitBook",
+      "aliases": [
+        "MkDocs",
+        "Sphinx"
+      ],
+      "commands": [
+        "gitbook",
+        "mkdocs",
+        "sphinx-build"
+      ]
+    },
+    {
+      "id": "semgrep",
+      "name": "Semgrep",
+      "aliases": [],
+      "commands": [
+        "semgrep"
+      ]
+    },
+    {
+      "id": "optipng",
+      "name": "OptiPNG",
+      "aliases": [
+        "pngcrush"
+      ],
+      "commands": [
+        "optipng",
+        "pngcrush"
+      ]
+    },
+    {
+      "id": "fzf",
+      "name": "fzf",
+      "aliases": [],
+      "commands": [
+        "fzf"
+      ]
+    },
+    {
+      "id": "shell-history",
+      "name": "Shell history search",
+      "aliases": [
+        "Ctrl-R",
+        "history",
+        "bash history",
+        "zsh history"
+      ],
+      "commands": []
+    },
+    {
+      "id": "pre-commit",
+      "name": "pre-commit",
+      "aliases": [],
+      "commands": [
+        "pre-commit"
+      ]
+    },
+    {
+      "id": "nodemon",
+      "name": "nodemon",
+      "aliases": [],
+      "commands": [
+        "nodemon"
+      ]
+    },
+    {
+      "id": "asdf",
+      "name": "asdf",
+      "aliases": [
+        "asdf-vm",
+        "nvm",
+        "pyenv",
+        "version manager"
+      ],
+      "commands": [
+        "asdf",
+        "pyenv"
+      ]
+    },
+    {
+      "id": "conventional-changelog",
+      "name": "conventional-changelog",
+      "aliases": [
+        "standard-version",
+        "changelog generator"
+      ],
+      "commands": [
+        "conventional-changelog",
+        "standard-version"
+      ]
+    },
+    {
+      "id": "neofetch",
+      "name": "neofetch",
+      "aliases": [
+        "fastfetch"
+      ],
+      "commands": [
+        "neofetch",
+        "fastfetch"
+      ]
+    },
+    {
+      "id": "postman",
+      "name": "Postman",
+      "aliases": [
+        "Insomnia",
+        "Newman",
+        "API client"
+      ],
+      "commands": [
+        "newman"
+      ],
+      "apps": [
+        "Postman",
+        "Insomnia"
+      ]
+    },
+    {
+      "id": "i3",
+      "name": "i3",
+      "aliases": [
+        "sway"
+      ],
+      "commands": [
+        "i3"
+      ]
+    },
+    {
+      "id": "fancyzones",
+      "name": "FancyZones",
+      "aliases": [
+        "PowerToys"
+      ],
+      "commands": [],
+      "apps": [
+        "PowerToys",
+        "PowerToys (Preview)"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "lazydocker",
+      "name": "lazydocker",
+      "aliases": [],
+      "commands": [
+        "lazydocker"
+      ]
+    },
+    {
+      "id": "k9s",
+      "name": "k9s",
+      "aliases": [],
+      "commands": [
+        "k9s"
+      ]
+    },
+    {
+      "id": "restic",
+      "name": "restic",
+      "aliases": [
+        "borg"
+      ],
+      "commands": [
+        "restic"
+      ]
+    },
+    {
+      "id": "xxd",
+      "name": "xxd",
+      "aliases": [
+        "hexdump",
+        "od"
+      ],
+      "commands": [
+        "xxd",
+        "hexdump"
+      ]
+    },
+    {
+      "id": "strace",
+      "name": "strace",
+      "aliases": [],
+      "commands": [
+        "strace"
+      ]
+    },
+    {
+      "id": "psql",
+      "name": "psql",
+      "aliases": [
+        "pgcli"
+      ],
+      "commands": [
+        "psql",
+        "pgcli"
+      ]
+    },
+    {
+      "id": "postfix",
+      "name": "Postfix",
+      "aliases": [
+        "mail server"
+      ],
+      "commands": [
+        "postfix"
+      ]
+    },
+    {
+      "id": "dovecot",
+      "name": "Dovecot",
+      "aliases": [],
+      "commands": [
+        "dovecot"
+      ]
+    },
+    {
+      "id": "zerotier",
+      "name": "ZeroTier",
+      "aliases": [],
+      "commands": [
+        "zerotier-cli"
+      ],
+      "apps": [
+        "ZeroTier",
+        "ZeroTier One"
+      ]
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "aliases": [],
+      "commands": [
+        "tailscale"
+      ],
+      "apps": [
+        "Tailscale"
+      ]
+    },
+    {
+      "id": "qbittorrent",
+      "name": "qBittorrent",
+      "aliases": [
+        "uTorrent",
+        "Transmission"
+      ],
+      "commands": [
+        "qbittorrent",
+        "transmission-cli"
+      ],
+      "apps": [
+        "qBittorrent",
+        "uTorrent",
+        "Transmission",
+        "Transmission Qt Client"
+      ]
+    },
+    {
+      "id": "cmus",
+      "name": "cmus",
+      "aliases": [],
+      "commands": [
+        "cmus"
+      ]
+    },
+    {
+      "id": "script",
+      "name": "script",
+      "aliases": [
+        "terminal recorder"
+      ],
+      "commands": []
+    },
+    {
+      "id": "cheat",
+      "name": "cheat",
+      "aliases": [],
+      "commands": [
+        "cheat"
+      ]
+    },
+    {
+      "id": "age",
+      "name": "age",
+      "aliases": [],
+      "commands": [
+        "age"
+      ]
+    },
+    {
+      "id": "etcher",
+      "name": "balenaEtcher",
+      "aliases": [
+        "Rufus",
+        "Etcher"
+      ],
+      "commands": [
+        "balena-etcher"
+      ],
+      "apps": [
+        "balenaEtcher",
+        "Rufus"
+      ]
+    },
+    {
+      "id": "codespell",
+      "name": "codespell",
+      "aliases": [],
+      "commands": [
+        "codespell"
+      ]
+    },
+    {
+      "id": "linkchecker",
+      "name": "LinkChecker",
+      "aliases": [
+        "broken link checker"
+      ],
+      "commands": [
+        "linkchecker"
+      ],
+      "apps": [
+        "LinkChecker"
+      ]
+    },
+    {
+      "id": "powerpoint",
+      "name": "PowerPoint",
+      "aliases": [
+        "Keynote"
+      ],
+      "commands": [],
+      "apps": [
+        "PowerPoint",
+        "Microsoft PowerPoint",
+        "Keynote"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "photoshop",
+      "name": "Adobe Photoshop",
+      "aliases": [
+        "Photoshop"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Photoshop",
+        "Adobe Photoshop 2024",
+        "Adobe Photoshop 2025",
+        "Adobe Photoshop 2026",
+        "Adobe Photoshop 2027"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "illustrator",
+      "name": "Adobe Illustrator",
+      "aliases": [
+        "Illustrator"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Illustrator",
+        "Adobe Illustrator 2024",
+        "Adobe Illustrator 2025",
+        "Adobe Illustrator 2026",
+        "Adobe Illustrator 2027"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "indesign",
+      "name": "Adobe InDesign",
+      "aliases": [
+        "InDesign"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe InDesign",
+        "Adobe InDesign 2024",
+        "Adobe InDesign 2025",
+        "Adobe InDesign 2026",
+        "Adobe InDesign 2027"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "premiere-pro",
+      "name": "Adobe Premiere Pro",
+      "aliases": [
+        "Premiere Pro",
+        "Premiere"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Premiere Pro",
+        "Adobe Premiere Pro 2024",
+        "Adobe Premiere Pro 2025",
+        "Adobe Premiere Pro 2026",
+        "Adobe Premiere Pro 2027"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "after-effects",
+      "name": "Adobe After Effects",
+      "aliases": [
+        "After Effects"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe After Effects",
+        "Adobe After Effects 2024",
+        "Adobe After Effects 2025",
+        "Adobe After Effects 2026",
+        "Adobe After Effects 2027"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "adobe-animate",
+      "name": "Adobe Animate",
+      "aliases": [
+        "Animate",
+        "Flash Professional"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Animate",
+        "Adobe Animate 2024",
+        "Adobe Animate 2025",
+        "Adobe Animate 2026",
+        "Adobe Animate 2027"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "lightroom",
+      "name": "Adobe Lightroom",
+      "aliases": [
+        "Lightroom",
+        "Lightroom Classic"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Lightroom",
+        "Adobe Lightroom Classic"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "acrobat",
+      "name": "Adobe Acrobat",
+      "aliases": [
+        "Acrobat",
+        "Acrobat Reader",
+        "Adobe Reader"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Acrobat",
+        "Adobe Acrobat DC",
+        "Adobe Acrobat Reader",
+        "Adobe Acrobat Reader DC"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "substance-designer",
+      "name": "Adobe Substance 3D Designer",
+      "aliases": [
+        "Substance Designer"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Substance 3D Designer"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "substance-painter",
+      "name": "Adobe Substance 3D Painter",
+      "aliases": [
+        "Substance Painter"
+      ],
+      "commands": [],
+      "apps": [
+        "Adobe Substance 3D Painter"
+      ],
+      "maker": "Adobe"
+    },
+    {
+      "id": "figma",
+      "name": "Figma",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Figma"
+      ]
+    },
+    {
+      "id": "capcut",
+      "name": "CapCut",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "CapCut"
+      ],
+      "maker": "ByteDance"
+    },
+    {
+      "id": "microsoft-word",
+      "name": "Microsoft Word",
+      "aliases": [
+        "Word",
+        "Pages"
+      ],
+      "commands": [],
+      "apps": [
+        "Microsoft Word",
+        "Word"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "excel",
+      "name": "Microsoft Excel",
+      "aliases": [
+        "Excel",
+        "Numbers"
+      ],
+      "commands": [],
+      "apps": [
+        "Microsoft Excel",
+        "Excel"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "autocad",
+      "name": "AutoCAD",
+      "aliases": [
+        "AutoCAD LT",
+        "DWG"
+      ],
+      "commands": [],
+      "apps": [
+        "AutoCAD",
+        "AutoCAD 2024",
+        "AutoCAD 2025",
+        "AutoCAD 2026",
+        "AutoCAD 2027",
+        "AutoCAD LT 2025",
+        "AutoCAD LT 2026",
+        "AutoCAD LT 2027"
+      ],
+      "maker": "Autodesk"
+    },
+    {
+      "id": "fusion-360",
+      "name": "Fusion 360",
+      "aliases": [
+        "Autodesk Fusion",
+        "Autodesk Fusion 360",
+        "F3D"
+      ],
+      "commands": [],
+      "apps": [
+        "Autodesk Fusion",
+        "Autodesk Fusion 360",
+        "Fusion 360"
+      ],
+      "maker": "Autodesk"
+    },
+    {
+      "id": "daw",
+      "name": "Digital audio workstation",
+      "aliases": [
+        "DAW",
+        "Ableton Live",
+        "Logic Pro",
+        "Pro Tools",
+        "FL Studio",
+        "Cubase",
+        "Reaper",
+        "Bitwig"
+      ],
+      "commands": [],
+      "apps": [
+        "Ableton Live 12 Suite",
+        "Ableton Live 12 Standard",
+        "Logic Pro",
+        "Pro Tools",
+        "FL Studio 2025",
+        "Cubase 14",
+        "REAPER",
+        "Bitwig Studio"
+      ]
+    },
+    {
+      "id": "ccache",
+      "name": "ccache",
+      "aliases": [],
+      "commands": [
+        "ccache"
+      ]
+    },
+    {
+      "id": "tig",
+      "name": "tig",
+      "aliases": [],
+      "commands": [
+        "tig"
+      ]
+    },
+    {
+      "id": "magit",
+      "name": "Magit",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "quick-share",
+      "name": "Quick Share",
+      "aliases": [
+        "Nearby Share"
+      ],
+      "commands": [],
+      "apps": [
+        "Quick Share",
+        "Quick Share from Google"
+      ],
+      "maker": "Google"
+    },
+    {
+      "id": "warp-stabilizer",
+      "name": "Warp Stabilizer",
+      "aliases": [
+        "ReelSteady"
+      ],
+      "commands": [],
+      "maker": "Adobe"
+    },
+    {
+      "id": "flash-player",
+      "name": "Adobe Flash Player",
+      "aliases": [
+        "Flash"
+      ],
+      "commands": [],
+      "maker": "Adobe"
+    },
+    {
+      "id": "lsusb",
+      "name": "lsusb",
+      "aliases": [],
+      "commands": [
+        "lsusb"
+      ]
+    },
+    {
+      "id": "apache",
+      "name": "Apache HTTP Server",
+      "aliases": [
+        "httpd"
+      ],
+      "commands": [
+        "httpd",
+        "apache2"
+      ]
+    },
+    {
+      "id": "rm",
+      "name": "rm",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "cp",
+      "name": "cp",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "cut",
+      "name": "cut",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "visidata",
+      "name": "VisiData",
+      "aliases": [],
+      "commands": [
+        "vd"
+      ]
+    },
+    {
+      "id": "pdfgrep",
+      "name": "pdfgrep",
+      "aliases": [],
+      "commands": [
+        "pdfgrep"
+      ]
+    },
+    {
+      "id": "singlefile",
+      "name": "SingleFile",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "dircolors",
+      "name": "dircolors",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "systemctl",
+      "name": "systemctl",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "task-manager",
+      "name": "Windows Task Manager",
+      "aliases": [
+        "task manager",
+        "taskmgr",
+        "windows task manager"
+      ],
+      "commands": [
+        "taskmgr"
+      ],
+      "os": [
+        "windows"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "windows-clipboard",
+      "name": "Windows Clipboard History",
+      "aliases": [
+        "Windows Clipboard",
+        "Win+V",
+        "TextInputHost"
+      ],
+      "commands": [],
+      "os": [
+        "windows"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "ditto",
+      "name": "Ditto",
+      "aliases": [
+        "Ditto Clipboard Manager"
+      ],
+      "commands": [],
+      "apps": [
+        "Ditto"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "copyq",
+      "name": "CopyQ",
+      "aliases": [],
+      "commands": [
+        "copyq"
+      ],
+      "apps": [
+        "CopyQ"
+      ]
+    },
+    {
+      "id": "homebrew",
+      "name": "Homebrew",
+      "aliases": [
+        "brew"
+      ],
+      "commands": [
+        "brew"
+      ],
+      "os": [
+        "macos",
+        "linux"
+      ]
+    },
+    {
+      "id": "chrome",
+      "name": "Chrome",
+      "aliases": [
+        "Google Chrome",
+        "Chromium",
+        "Firefox",
+        "Microsoft Edge",
+        "Safari",
+        "Brave",
+        "web browser",
+        "browser"
+      ],
+      "commands": [
+        "google-chrome",
+        "chromium"
+      ],
+      "apps": [
+        "Google Chrome",
+        "Chromium"
+      ],
+      "maker": "Google"
+    },
+    {
+      "id": "flutter",
+      "name": "Flutter",
+      "aliases": [],
+      "commands": [
+        "flutter"
+      ],
+      "maker": "Google"
+    },
+    {
+      "id": "microsoft-store",
+      "name": "Microsoft Store",
+      "aliases": [
+        "Windows Store",
+        "msstore"
+      ],
+      "commands": [],
+      "apps": [
+        "Microsoft Store"
+      ],
+      "os": [
+        "windows"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "unigetui",
+      "name": "UniGetUI",
+      "aliases": [
+        "WingetUI"
+      ],
+      "commands": [],
+      "apps": [
+        "UniGetUI",
+        "WingetUI"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "winget",
+      "name": "winget",
+      "aliases": [
+        "Windows Package Manager",
+        "WinGet CLI"
+      ],
+      "commands": [
+        "winget"
+      ],
+      "os": [
+        "windows"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "pm2",
+      "name": "PM2",
+      "aliases": [
+        "pm2 process manager"
+      ],
+      "commands": [
+        "pm2"
+      ]
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "aliases": [
+        "claude",
+        "Anthropic Claude Code",
+        "AI coding agent",
+        "coding agent"
+      ],
+      "commands": [
+        "claude"
+      ],
+      "maker": "Anthropic"
+    },
+    {
+      "id": "codex-cli",
+      "name": "Codex CLI",
+      "aliases": [
+        "codex",
+        "OpenAI Codex",
+        "OpenAI Codex CLI"
+      ],
+      "commands": [
+        "codex"
+      ],
+      "maker": "OpenAI"
+    },
+    {
+      "id": "gitleaks",
+      "name": "Gitleaks",
+      "aliases": [],
+      "commands": [
+        "gitleaks"
+      ]
+    },
+    {
+      "id": "wispr-flow",
+      "name": "Wispr Flow",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Wispr Flow"
+      ]
+    },
+    {
+      "id": "intellij-idea",
+      "name": "IntelliJ IDEA Ultimate",
+      "aliases": [
+        "IntelliJ IDEA",
+        "IntelliJ IDEA with Ultimate"
+      ],
+      "commands": [],
+      "apps": [
+        "IntelliJ IDEA",
+        "IntelliJ IDEA Ultimate"
+      ],
+      "maker": "JetBrains"
+    },
+    {
+      "id": "serviio",
+      "name": "Serviio",
+      "aliases": [
+        "Serviio Media Server"
+      ],
+      "commands": [
+        "serviio"
+      ],
+      "apps": [
+        "Serviio",
+        "Serviio Console"
+      ]
+    },
+    {
+      "id": "plex",
+      "name": "Plex Media Server",
+      "aliases": [
+        "Plex",
+        "PMS"
+      ],
+      "commands": [],
+      "apps": [
+        "Plex Media Server"
+      ]
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "aliases": [
+        "Jellyfin Server"
+      ],
+      "commands": [
+        "jellyfin"
+      ],
+      "apps": [
+        "Jellyfin",
+        "Jellyfin Server"
+      ]
+    },
+    {
+      "id": "emby",
+      "name": "Emby Server",
+      "aliases": [
+        "Emby"
+      ],
+      "commands": [],
+      "apps": [
+        "EmbyServer",
+        "Emby Server"
+      ]
+    },
+    {
+      "id": "mremoteng",
+      "name": "mRemoteNG",
+      "aliases": [
+        "mRemote",
+        "remote connections manager"
+      ],
+      "commands": [
+        "mremoteng"
+      ],
+      "apps": [
+        "mRemoteNG"
+      ]
+    },
+    {
+      "id": "pingnoo",
+      "name": "Pingnoo",
+      "aliases": [
+        "pingnoo"
+      ],
+      "commands": [
+        "pingnoo"
+      ],
+      "apps": [
+        "Pingnoo"
+      ]
+    },
+    {
+      "id": "smartgit",
+      "name": "SmartGit",
+      "aliases": [],
+      "commands": [
+        "smartgit"
+      ],
+      "apps": [
+        "SmartGit"
+      ]
+    },
+    {
+      "id": "taskbar",
+      "name": "Built-in taskbar",
+      "aliases": [
+        "system taskbar"
+      ],
+      "commands": [],
+      "os": [
+        "windows"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "musicbee",
+      "name": "MusicBee",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "MusicBee"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "foobar2000",
+      "name": "foobar2000",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "foobar2000"
+      ]
+    },
+    {
+      "id": "rhythmbox",
+      "name": "Rhythmbox",
+      "aliases": [],
+      "commands": [
+        "rhythmbox"
+      ],
+      "apps": [
+        "Rhythmbox"
+      ],
+      "os": [
+        "linux"
+      ]
+    },
+    {
+      "id": "mcp-server-memory",
+      "name": "MCP Memory Server",
+      "aliases": [
+        "@modelcontextprotocol/server-memory",
+        "Knowledge Graph Memory Server"
+      ],
+      "commands": [
+        "mcp-server-memory"
+      ]
+    },
+    {
+      "id": "skydive",
+      "name": "OpenAI Skydive",
+      "aliases": [
+        "Skydive",
+        "computer use agent"
+      ],
+      "commands": [],
+      "maker": "OpenAI"
+    },
+    {
+      "id": "file-explorer",
+      "name": "File Explorer",
+      "aliases": [
+        "Windows Explorer",
+        "explorer.exe"
+      ],
+      "commands": [],
+      "os": [
+        "windows"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "finder",
+      "name": "Finder",
+      "aliases": [
+        "macOS Finder"
+      ],
+      "commands": [],
+      "os": [
+        "macos"
+      ],
+      "maker": "Apple"
+    },
+    {
+      "id": "apple-music",
+      "name": "Apple Music",
+      "aliases": [
+        "iTunes",
+        "Apple Music app"
+      ],
+      "commands": [],
+      "apps": [
+        "Music",
+        "Apple Music",
+        "iTunes"
+      ],
+      "maker": "Apple"
+    },
+    {
+      "id": "cider",
+      "name": "Cider",
+      "aliases": [
+        "Cider Apple Music"
+      ],
+      "commands": [
+        "cider"
+      ],
+      "apps": [
+        "Cider"
+      ]
+    },
+    {
+      "id": "taiga",
+      "name": "Taiga",
+      "aliases": [],
+      "commands": [
+        "taiga"
+      ],
+      "apps": [
+        "Taiga"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "twinkle-tray",
+      "name": "Twinkle Tray",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Twinkle Tray"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "idm",
+      "name": "Internet Download Manager",
+      "aliases": [
+        "IDM"
+      ],
+      "commands": [
+        "idman"
+      ],
+      "apps": [
+        "Internet Download Manager"
+      ]
+    },
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "aliases": [
+        "instagram.com"
+      ],
+      "commands": [],
+      "apps": [
+        "Instagram"
+      ],
+      "maker": "Meta"
+    },
+    {
+      "id": "docker-desktop",
+      "name": "Docker Desktop",
+      "aliases": [
+        "Docker"
+      ],
+      "commands": [],
+      "apps": [
+        "Docker Desktop",
+        "Docker"
+      ]
+    },
+    {
+      "id": "youtube-music",
+      "name": "YouTube Music",
+      "aliases": [
+        "YT Music",
+        "YTM"
+      ],
+      "commands": [],
+      "apps": [
+        "YouTube Music"
+      ],
+      "maker": "Google"
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Discord"
+      ]
+    },
+    {
+      "id": "microsoft-teams",
+      "name": "Microsoft Teams",
+      "aliases": [
+        "Teams",
+        "MS Teams"
+      ],
+      "commands": [],
+      "apps": [
+        "Microsoft Teams",
+        "Microsoft Teams (work or school)",
+        "Microsoft Teams classic"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp",
+      "aliases": [
+        "WhatsApp Web",
+        "WhatsApp Desktop"
+      ],
+      "commands": [],
+      "apps": [
+        "WhatsApp"
+      ],
+      "maker": "Meta"
+    },
+    {
+      "id": "dbeaver",
+      "name": "DBeaver",
+      "aliases": [
+        "DBeaver Community",
+        "database client"
+      ],
+      "commands": [
+        "dbeaver"
+      ],
+      "apps": [
+        "DBeaver",
+        "DBeaverEE"
+      ]
+    },
+    {
+      "id": "tableplus",
+      "name": "TablePlus",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "TablePlus"
+      ]
+    },
+    {
+      "id": "datagrip",
+      "name": "DataGrip",
+      "aliases": [],
+      "commands": [
+        "datagrip"
+      ],
+      "apps": [
+        "DataGrip"
+      ],
+      "maker": "JetBrains"
+    },
+    {
+      "id": "stremio",
+      "name": "Stremio",
+      "aliases": [],
+      "commands": [
+        "stremio"
+      ],
+      "apps": [
+        "Stremio"
+      ]
+    },
+    {
+      "id": "kodi",
+      "name": "Kodi",
+      "aliases": [
+        "XBMC"
+      ],
+      "commands": [
+        "kodi"
+      ],
+      "apps": [
+        "Kodi"
+      ]
+    },
+    {
+      "id": "laravel-herd",
+      "name": "Laravel Herd",
+      "aliases": [
+        "Herd"
+      ],
+      "commands": [
+        "herd"
+      ],
+      "apps": [
+        "Herd",
+        "Laravel Herd"
+      ]
+    },
+    {
+      "id": "laragon",
+      "name": "Laragon",
+      "aliases": [],
+      "commands": [
+        "laragon"
+      ],
+      "apps": [
+        "Laragon"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "startallback",
+      "name": "StartAllBack",
+      "aliases": [],
+      "commands": [],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "start11",
+      "name": "Start11",
+      "aliases": [
+        "Stardock Start11"
+      ],
+      "commands": [],
+      "apps": [
+        "Start11"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "fastapi",
+      "name": "FastAPI",
+      "aliases": [],
+      "commands": [
+        "fastapi"
+      ]
+    },
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "aliases": [
+        "Postgres"
+      ],
+      "commands": [
+        "postgres",
+        "psql"
+      ]
+    },
+    {
+      "id": "gobuster",
+      "name": "Gobuster",
+      "aliases": [],
+      "commands": [
+        "gobuster"
+      ]
+    },
+    {
+      "id": "pgbouncer",
+      "name": "PgBouncer",
+      "aliases": [],
+      "commands": [
+        "pgbouncer"
+      ]
+    },
+    {
+      "id": "openocd",
+      "name": "OpenOCD",
+      "aliases": [],
+      "commands": [
+        "openocd"
+      ]
+    },
+    {
+      "id": "mitmproxy",
+      "name": "mitmproxy",
+      "aliases": [],
+      "commands": [
+        "mitmproxy",
+        "mitmweb",
+        "mitmdump"
+      ]
+    },
+    {
+      "id": "yabai",
+      "name": "yabai",
+      "aliases": [],
+      "commands": [
+        "yabai"
+      ],
+      "os": [
+        "macos"
+      ]
+    },
+    {
+      "id": "thefuck",
+      "name": "thefuck",
+      "aliases": [],
+      "commands": [
+        "thefuck"
+      ]
+    },
+    {
+      "id": "shadowsocks-libev",
+      "name": "shadowsocks-libev",
+      "aliases": [],
+      "commands": [
+        "ss-local",
+        "ss-server"
+      ]
+    },
+    {
+      "id": "karabiner-elements",
+      "name": "Karabiner-Elements",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Karabiner-Elements"
+      ],
+      "os": [
+        "macos"
+      ]
+    },
+    {
+      "id": "synergy",
+      "name": "Synergy",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Synergy"
+      ]
+    },
+    {
+      "id": "windirstat",
+      "name": "WinDirStat",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "WinDirStat"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "daisydisk",
+      "name": "DaisyDisk",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "DaisyDisk"
+      ],
+      "os": [
+        "macos"
+      ]
+    },
+    {
+      "id": "gradle",
+      "name": "Gradle",
+      "aliases": [
+        "gradlew",
+        "Gradle Build Tool"
+      ],
+      "commands": [
+        "gradle"
+      ]
+    },
+    {
+      "id": "heroic",
+      "name": "Heroic Games Launcher",
+      "aliases": [
+        "Heroic"
+      ],
+      "commands": [
+        "heroic"
+      ],
+      "apps": [
+        "Heroic Games Launcher",
+        "Heroic"
+      ]
+    },
+    {
+      "id": "lutris",
+      "name": "Lutris",
+      "aliases": [],
+      "commands": [
+        "lutris"
+      ],
+      "apps": [
+        "Lutris"
+      ],
+      "os": [
+        "linux"
+      ]
+    },
+    {
+      "id": "playnite",
+      "name": "Playnite",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Playnite"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "aria2",
+      "name": "aria2",
+      "aliases": [],
+      "commands": [
+        "aria2c"
+      ]
+    },
+    {
+      "id": "axel",
+      "name": "Axel",
+      "aliases": [],
+      "commands": [
+        "axel"
+      ]
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "vlc",
+      "name": "VLC media player",
+      "aliases": [
+        "VLC"
+      ],
+      "commands": [
+        "vlc"
+      ],
+      "apps": [
+        "VLC"
+      ],
+      "maker": "VideoLAN"
+    },
+    {
+      "id": "raycast",
+      "name": "Raycast",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Raycast"
+      ],
+      "os": [
+        "macos"
+      ]
+    },
+    {
+      "id": "alfred",
+      "name": "Alfred",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Alfred 5",
+        "Alfred 4",
+        "Alfred"
+      ],
+      "os": [
+        "macos"
+      ],
+      "maker": "Running with Crayons"
+    },
+    {
+      "id": "readelf",
+      "name": "readelf",
+      "aliases": [
+        "GNU readelf"
+      ],
+      "commands": [
+        "readelf"
+      ]
+    },
+    {
+      "id": "cargo-test",
+      "name": "cargo test",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "hardhat",
+      "name": "Hardhat",
+      "aliases": [],
+      "commands": [
+        "hardhat"
+      ],
+      "maker": "Nomic Foundation"
+    },
+    {
+      "id": "grammarly",
+      "name": "Grammarly",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Grammarly Desktop",
+        "Grammarly"
+      ]
+    },
+    {
+      "id": "languagetool",
+      "name": "LanguageTool",
+      "aliases": [],
+      "commands": [
+        "languagetool"
+      ],
+      "apps": [
+        "LanguageTool"
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "ChatGPT"
+      ],
+      "maker": "OpenAI"
+    },
+    {
+      "id": "openldap",
+      "name": "OpenLDAP",
+      "aliases": [
+        "slapd"
+      ],
+      "commands": [
+        "slapd"
+      ]
+    },
+    {
+      "id": "otter-ai",
+      "name": "Otter.ai",
+      "aliases": [
+        "Otter"
+      ],
+      "commands": []
+    },
+    {
+      "id": "telepresence",
+      "name": "Telepresence",
+      "aliases": [],
+      "commands": [
+        "telepresence"
+      ],
+      "maker": "Ambassador Labs"
+    },
+    {
+      "id": "gnu-ld",
+      "name": "GNU ld",
+      "aliases": [
+        "ld.bfd",
+        "GNU linker"
+      ],
+      "commands": [
+        "ld.bfd"
+      ],
+      "os": [
+        "linux"
+      ]
+    },
+    {
+      "id": "4k-video-downloader",
+      "name": "4K Video Downloader",
+      "aliases": [
+        "4K Video Downloader+"
+      ],
+      "commands": [],
+      "apps": [
+        "4K Video Downloader",
+        "4K Video Downloader+"
+      ]
+    },
+    {
+      "id": "stream-deck",
+      "name": "Stream Deck",
+      "aliases": [
+        "Elgato Stream Deck"
+      ],
+      "commands": [],
+      "apps": [
+        "Elgato Stream Deck",
+        "Stream Deck"
+      ],
+      "maker": "Elgato"
+    },
+    {
+      "id": "nextcloud",
+      "name": "Nextcloud",
+      "aliases": [
+        "Nextcloud Server"
+      ],
+      "commands": []
+    },
+    {
+      "id": "flink",
+      "name": "Apache Flink",
+      "aliases": [
+        "Flink"
+      ],
+      "commands": [
+        "flink"
+      ]
+    },
+    {
+      "id": "rabbitmq",
+      "name": "RabbitMQ",
+      "aliases": [],
+      "commands": [
+        "rabbitmq-server"
+      ],
+      "maker": "Broadcom"
+    },
+    {
+      "id": "kafka",
+      "name": "Apache Kafka",
+      "aliases": [
+        "Kafka"
+      ],
+      "commands": [
+        "kafka-server-start",
+        "kafka-server-start.sh"
+      ]
+    },
+    {
+      "id": "winscp",
+      "name": "WinSCP",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "WinSCP"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "filezilla",
+      "name": "FileZilla",
+      "aliases": [],
+      "commands": [
+        "filezilla"
+      ],
+      "apps": [
+        "FileZilla"
+      ]
+    },
+    {
+      "id": "firebase",
+      "name": "Firebase",
+      "aliases": [],
+      "commands": [
+        "firebase"
+      ],
+      "maker": "Google"
+    },
+    {
+      "id": "nx",
+      "name": "Nx",
+      "aliases": [],
+      "commands": [
+        "nx"
+      ],
+      "maker": "Nrwl"
+    },
+    {
+      "id": "synapse",
+      "name": "Synapse",
+      "aliases": [
+        "Matrix Synapse"
+      ],
+      "commands": [],
+      "maker": "Element"
+    },
+    {
+      "id": "coreutils",
+      "name": "GNU coreutils",
+      "aliases": [
+        "coreutils"
+      ],
+      "commands": []
+    },
+    {
+      "id": "pup",
+      "name": "pup",
+      "aliases": [],
+      "commands": [
+        "pup"
+      ]
+    },
+    {
+      "id": "talend-open-studio",
+      "name": "Talend Open Studio",
+      "aliases": [
+        "Talend Open Studio for Data Integration",
+        "TOS DI"
+      ],
+      "commands": [
+        "TOS_DI-linux-gtk-x86_64",
+        "TOS_DI-win-x86_64"
+      ],
+      "apps": [
+        "Talend Open Studio for Data Integration"
+      ],
+      "maker": "Qlik"
+    },
+    {
+      "id": "cargo-watch",
+      "name": "cargo-watch",
+      "aliases": [
+        "cargo watch"
+      ],
+      "commands": [
+        "cargo-watch"
+      ]
+    },
+    {
+      "id": "cargo-install",
+      "name": "cargo install",
+      "aliases": [
+        "cargo install"
+      ],
+      "commands": [
+        "cargo"
+      ]
+    },
+    {
+      "id": "cargo-audit",
+      "name": "cargo-audit",
+      "aliases": [
+        "cargo audit"
+      ],
+      "commands": [
+        "cargo-audit"
+      ],
+      "maker": "RustSec"
+    },
+    {
+      "id": "goreleaser",
+      "name": "GoReleaser",
+      "aliases": [],
+      "commands": [
+        "goreleaser"
+      ]
+    },
+    {
+      "id": "pmd",
+      "name": "PMD",
+      "aliases": [
+        "PMD CPD",
+        "CPD"
+      ],
+      "commands": [
+        "pmd"
+      ]
+    },
+    {
+      "id": "npkill",
+      "name": "npkill",
+      "aliases": [],
+      "commands": [
+        "npkill"
+      ]
+    },
+    {
+      "id": "regexgen",
+      "name": "regexgen",
+      "aliases": [],
+      "commands": [
+        "regexgen"
+      ]
+    },
+    {
+      "id": "perf",
+      "name": "perf",
+      "aliases": [
+        "Linux perf",
+        "perf_events",
+        "perf record"
+      ],
+      "commands": [
+        "perf"
+      ],
+      "os": [
+        "linux"
+      ]
+    },
+    {
+      "id": "babel",
+      "name": "Babel",
+      "aliases": [
+        "Babel.js",
+        "babeljs",
+        "@babel/cli"
+      ],
+      "commands": [
+        "babel"
+      ]
+    },
+    {
+      "id": "firecrawl",
+      "name": "Firecrawl",
+      "aliases": [
+        "firecrawl-cli"
+      ],
+      "commands": [
+        "firecrawl"
+      ]
+    },
+    {
+      "id": "hadolint",
+      "name": "Hadolint",
+      "aliases": [],
+      "commands": [
+        "hadolint"
+      ]
+    },
+    {
+      "id": "markitdown",
+      "name": "MarkItDown",
+      "aliases": [],
+      "commands": [
+        "markitdown"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "markdownlint",
+      "name": "markdownlint",
+      "aliases": [
+        "markdownlint-cli",
+        "markdownlint-cli2"
+      ],
+      "commands": [
+        "markdownlint",
+        "markdownlint-cli2"
+      ]
+    },
+    {
+      "id": "trufflehog",
+      "name": "TruffleHog",
+      "aliases": [],
+      "commands": [
+        "trufflehog"
+      ],
+      "maker": "Truffle Security"
+    },
+    {
+      "id": "screaming-frog-seo-spider",
+      "name": "Screaming Frog SEO Spider",
+      "aliases": [
+        "Screaming Frog"
+      ],
+      "commands": [
+        "screamingfrogseospider"
+      ],
+      "apps": [
+        "Screaming Frog SEO Spider"
+      ]
+    },
+    {
+      "id": "release-please",
+      "name": "release-please",
+      "aliases": [],
+      "commands": [
+        "release-please"
+      ],
+      "maker": "Google"
+    },
+    {
+      "id": "mathematica",
+      "name": "Mathematica",
+      "aliases": [
+        "Wolfram Mathematica"
+      ],
+      "commands": [
+        "mathematica"
+      ],
+      "apps": [
+        "Mathematica",
+        "Wolfram Mathematica"
+      ],
+      "maker": "Wolfram Research"
+    },
+    {
+      "id": "ncmpcpp",
+      "name": "ncmpcpp",
+      "aliases": [
+        "NCurses Music Player Client"
+      ],
+      "commands": [
+        "ncmpcpp"
+      ]
+    },
+    {
+      "id": "todo-txt-cli",
+      "name": "todo.txt-cli",
+      "aliases": [
+        "todo.sh",
+        "todotxt-cli"
+      ],
+      "commands": [
+        "todo.sh",
+        "todo-txt"
+      ]
+    },
+    {
+      "id": "curseforge",
+      "name": "CurseForge",
+      "aliases": [
+        "CurseForge app"
+      ],
+      "commands": [],
+      "apps": [
+        "CurseForge"
+      ],
+      "maker": "Overwolf"
+    },
+    {
+      "id": "multilogin",
+      "name": "Multilogin",
+      "aliases": [
+        "Multilogin X"
+      ],
+      "commands": [],
+      "apps": [
+        "Multilogin",
+        "Multilogin X"
+      ]
+    },
+    {
+      "id": "gologin",
+      "name": "GoLogin",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "GoLogin"
+      ]
+    },
+    {
+      "id": "adspower",
+      "name": "AdsPower",
+      "aliases": [
+        "AdsPower Global"
+      ],
+      "commands": [],
+      "apps": [
+        "AdsPower",
+        "AdsPower Global"
+      ]
+    },
+    {
+      "id": "potrace",
+      "name": "Potrace",
+      "aliases": [],
+      "commands": [
+        "potrace"
+      ]
+    },
+    {
+      "id": "macwhisper",
+      "name": "MacWhisper",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "MacWhisper"
+      ],
+      "os": [
+        "macos"
+      ],
+      "maker": "Good Snooze"
+    },
+    {
+      "id": "quicken",
+      "name": "Quicken",
+      "aliases": [
+        "Quicken Classic"
+      ],
+      "commands": [],
+      "apps": [
+        "Quicken"
+      ],
+      "os": [
+        "windows",
+        "macos"
+      ]
+    },
+    {
+      "id": "portfolio-performance",
+      "name": "Portfolio Performance",
+      "aliases": [
+        "PortfolioPerformance"
+      ],
+      "commands": [
+        "PortfolioPerformance"
+      ],
+      "apps": [
+        "PortfolioPerformance",
+        "Portfolio Performance"
+      ]
+    },
+    {
+      "id": "pocket-casts",
+      "name": "Pocket Casts",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Pocket Casts"
+      ],
+      "maker": "Automattic"
+    },
+    {
+      "id": "apple-podcasts",
+      "name": "Apple Podcasts",
+      "aliases": [
+        "Podcasts"
+      ],
+      "commands": [],
+      "apps": [
+        "Podcasts"
+      ],
+      "os": [
+        "macos"
+      ],
+      "maker": "Apple"
+    },
+    {
+      "id": "marked",
+      "name": "Marked 2",
+      "aliases": [
+        "Marked"
+      ],
+      "commands": [],
+      "apps": [
+        "Marked 2"
+      ],
+      "os": [
+        "macos"
+      ],
+      "maker": "Brett Terpstra"
+    },
+    {
+      "id": "quicklook",
+      "name": "QuickLook",
+      "aliases": [
+        "QL-Win",
+        "QuickLook for Windows"
+      ],
+      "commands": [],
+      "apps": [
+        "QuickLook"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "icloud-for-windows",
+      "name": "iCloud for Windows",
+      "aliases": [
+        "iCloud"
+      ],
+      "commands": [],
+      "apps": [
+        "iCloud"
+      ],
+      "os": [
+        "windows"
+      ],
+      "maker": "Apple"
+    },
+    {
+      "id": "live-captions",
+      "name": "Live Captions",
+      "aliases": [
+        "Windows Live Captions",
+        "LiveCaptions"
+      ],
+      "commands": [],
+      "os": [
+        "windows"
+      ],
+      "maker": "Microsoft"
+    },
+    {
+      "id": "neo4j",
+      "name": "Neo4j",
+      "aliases": [
+        "Neo4j Desktop",
+        "cypher-shell"
+      ],
+      "commands": [
+        "neo4j",
+        "cypher-shell"
+      ],
+      "apps": [
+        "Neo4j Desktop"
+      ]
+    },
+    {
+      "id": "jena-fuseki",
+      "name": "Apache Jena Fuseki",
+      "aliases": [
+        "Fuseki",
+        "Jena Fuseki",
+        "Apache Jena"
+      ],
+      "commands": [
+        "fuseki-server"
+      ]
+    },
+    {
+      "id": "reddit",
+      "name": "Reddit",
+      "aliases": [
+        "reddit.com"
+      ],
+      "commands": [],
+      "apps": [
+        "Reddit"
+      ]
+    },
+    {
+      "id": "mediamtx",
+      "name": "MediaMTX",
+      "aliases": [
+        "rtsp-simple-server"
+      ],
+      "commands": [
+        "mediamtx",
+        "rtsp-simple-server"
+      ]
+    },
+    {
+      "id": "openclaw",
+      "name": "OpenClaw",
+      "aliases": [],
+      "commands": [
+        "openclaw"
+      ]
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "aliases": [
+        "Redis Stack",
+        "Redis Open Source"
+      ],
+      "commands": [
+        "redis-server"
+      ]
+    },
+    {
+      "id": "valkey",
+      "name": "Valkey",
+      "aliases": [],
+      "commands": [
+        "valkey-server"
+      ],
+      "maker": "Linux Foundation"
+    },
+    {
+      "id": "coolify",
+      "name": "Coolify",
+      "aliases": [],
+      "commands": [
+        "coolify"
+      ],
+      "maker": "coolLabs"
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "aliases": [
+        "Vercel CLI"
+      ],
+      "commands": [
+        "vercel"
+      ]
+    },
+    {
+      "id": "xray",
+      "name": "Xray",
+      "aliases": [
+        "Xray-core"
+      ],
+      "commands": [
+        "xray"
+      ],
+      "maker": "Project X"
+    },
+    {
+      "id": "sing-box",
+      "name": "sing-box",
+      "aliases": [],
+      "commands": [
+        "sing-box"
+      ],
+      "maker": "SagerNet"
+    },
+    {
+      "id": "litellm",
+      "name": "LiteLLM",
+      "aliases": [
+        "LiteLLM Proxy"
+      ],
+      "commands": [
+        "litellm"
+      ],
+      "maker": "BerriAI"
+    },
+    {
+      "id": "mosquitto",
+      "name": "Mosquitto",
+      "aliases": [
+        "Eclipse Mosquitto"
+      ],
+      "commands": [
+        "mosquitto"
+      ],
+      "maker": "Eclipse Foundation"
+    },
+    {
+      "id": "emqx",
+      "name": "EMQX",
+      "aliases": [],
+      "commands": [
+        "emqx"
+      ],
+      "maker": "EMQ Technologies"
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "aliases": [
+        "Telegram Desktop"
+      ],
+      "commands": [
+        "telegram-desktop"
+      ],
+      "apps": [
+        "Telegram",
+        "Telegram Desktop"
+      ]
+    },
+    {
+      "id": "pywal",
+      "name": "pywal",
+      "aliases": [
+        "wal",
+        "pywal16"
+      ],
+      "commands": [
+        "wal"
+      ]
+    },
+    {
+      "id": "runc",
+      "name": "runc",
+      "aliases": [],
+      "commands": [
+        "runc"
+      ],
+      "os": [
+        "linux"
+      ],
+      "maker": "Open Container Initiative"
+    },
+    {
+      "id": "asitop",
+      "name": "asitop",
+      "aliases": [],
+      "commands": [
+        "asitop"
+      ],
+      "os": [
+        "macos"
+      ]
+    },
+    {
+      "id": "rsvg-convert",
+      "name": "rsvg-convert",
+      "aliases": [
+        "librsvg"
+      ],
+      "commands": [
+        "rsvg-convert"
+      ],
+      "maker": "GNOME"
+    },
+    {
+      "id": "ccze",
+      "name": "ccze",
+      "aliases": [],
+      "commands": [
+        "ccze"
+      ]
+    },
+    {
+      "id": "bc",
+      "name": "bc",
+      "aliases": [],
+      "commands": [
+        "bc"
+      ],
+      "os": [
+        "linux",
+        "macos"
+      ]
+    },
+    {
+      "id": "qalculate",
+      "name": "Qalculate!",
+      "aliases": [
+        "qalc",
+        "libqalculate"
+      ],
+      "commands": [
+        "qalc",
+        "qalculate-gtk",
+        "qalculate-qt"
+      ],
+      "apps": [
+        "Qalculate!"
+      ]
+    },
+    {
+      "id": "sysctl",
+      "name": "sysctl",
+      "aliases": [],
+      "commands": [
+        "sysctl"
+      ],
+      "os": [
+        "linux"
+      ]
+    },
+    {
+      "id": "clash-for-windows",
+      "name": "Clash for Windows",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Clash for Windows"
+      ]
+    },
+    {
+      "id": "corectrl",
+      "name": "CoreCtrl",
+      "aliases": [],
+      "commands": [
+        "corectrl"
+      ],
+      "apps": [
+        "CoreCtrl"
+      ],
+      "os": [
+        "linux"
+      ]
+    },
+    {
+      "id": "gamesave-manager",
+      "name": "GameSave Manager",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "GameSave Manager"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "cleanmymac",
+      "name": "CleanMyMac",
+      "aliases": [
+        "CleanMyMac X"
+      ],
+      "commands": [],
+      "apps": [
+        "CleanMyMac",
+        "CleanMyMac X"
+      ],
+      "os": [
+        "macos"
+      ],
+      "maker": "MacPaw"
+    },
+    {
+      "id": "project64",
+      "name": "Project64",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Project64"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "xquartz",
+      "name": "XQuartz",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "XQuartz"
+      ],
+      "os": [
+        "macos"
+      ]
+    },
+    {
+      "id": "llm",
+      "name": "LLM",
+      "aliases": [
+        "llm cli"
+      ],
+      "commands": [
+        "llm"
+      ],
+      "maker": "Simon Willison"
+    },
+    {
+      "id": "units",
+      "name": "GNU units",
+      "aliases": [
+        "units"
+      ],
+      "commands": [
+        "units"
+      ]
+    },
+    {
+      "id": "task-spooler",
+      "name": "task-spooler",
+      "aliases": [
+        "tsp"
+      ],
+      "commands": [
+        "tsp"
+      ]
+    },
+    {
+      "id": "putty",
+      "name": "PuTTY",
+      "aliases": [],
+      "commands": [
+        "putty"
+      ],
+      "apps": [
+        "PuTTY"
+      ]
+    },
+    {
+      "id": "termius",
+      "name": "Termius",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Termius"
+      ]
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "aliases": [
+        "CPython"
+      ],
+      "commands": [
+        "python3",
+        "python"
+      ]
+    },
+    {
+      "id": "tmate",
+      "name": "tmate",
+      "aliases": [],
+      "commands": [
+        "tmate"
+      ]
+    },
+    {
+      "id": "wireguard-go",
+      "name": "wireguard-go",
+      "aliases": [],
+      "commands": [
+        "wireguard-go"
+      ]
+    },
+    {
+      "id": "swi-prolog",
+      "name": "SWI-Prolog",
+      "aliases": [],
+      "commands": [
+        "swipl"
+      ],
+      "apps": [
+        "SWI-Prolog"
+      ]
+    },
+    {
+      "id": "codemod",
+      "name": "codemod",
+      "aliases": [],
+      "commands": [
+        "codemod"
+      ],
+      "maker": "Meta"
+    },
+    {
+      "id": "figlet",
+      "name": "FIGlet",
+      "aliases": [],
+      "commands": [
+        "figlet"
+      ]
+    },
+    {
+      "id": "gdb",
+      "name": "GDB",
+      "aliases": [
+        "GNU Debugger"
+      ],
+      "commands": [
+        "gdb"
+      ]
+    },
+    {
+      "id": "pkill",
+      "name": "pkill",
+      "aliases": [],
+      "commands": [
+        "pkill"
+      ]
+    },
+    {
+      "id": "gobgp",
+      "name": "GoBGP",
+      "aliases": [],
+      "commands": [
+        "gobgpd",
+        "gobgp"
+      ]
+    },
+    {
+      "id": "mqtt-explorer",
+      "name": "MQTT Explorer",
+      "aliases": [
+        "MQTTExplorer"
+      ],
+      "commands": [],
+      "apps": [
+        "MQTT Explorer"
+      ],
+      "maker": "Thomas Nordquist"
+    },
+    {
+      "id": "mqttx",
+      "name": "MQTTX",
+      "aliases": [
+        "MQTT X"
+      ],
+      "commands": [
+        "mqttx"
+      ],
+      "apps": [
+        "MQTTX"
+      ],
+      "maker": "EMQ"
+    },
+    {
+      "id": "docs-mcp-server",
+      "name": "Grounded Docs MCP Server",
+      "aliases": [
+        "docs-mcp-server",
+        "Grounded Docs"
+      ],
+      "commands": [
+        "docs-mcp-server"
+      ]
+    },
+    {
+      "id": "deepl",
+      "name": "DeepL",
+      "aliases": [
+        "DeepL Translate",
+        "DeepL for Windows"
+      ],
+      "commands": [],
+      "apps": [
+        "DeepL"
+      ]
+    },
+    {
+      "id": "minidlna",
+      "name": "MiniDLNA",
+      "aliases": [
+        "ReadyMedia"
+      ],
+      "commands": [
+        "minidlnad",
+        "minidlna"
+      ],
+      "apps": [
+        "MiniDLNA",
+        "ReadyMedia"
+      ]
+    },
+    {
+      "id": "universal-media-server",
+      "name": "Universal Media Server",
+      "aliases": [
+        "UMS"
+      ],
+      "commands": [],
+      "apps": [
+        "Universal Media Server"
+      ]
+    },
+    {
+      "id": "gerbera",
+      "name": "Gerbera",
+      "aliases": [
+        "MediaTomb"
+      ],
+      "commands": [
+        "gerbera"
+      ],
+      "apps": [
+        "Gerbera"
+      ]
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft",
+      "aliases": [
+        "Minecraft Launcher",
+        "Minecraft: Java Edition"
+      ],
+      "commands": [],
+      "apps": [
+        "Minecraft",
+        "Minecraft Launcher"
+      ],
+      "maker": "Mojang"
+    },
+    {
+      "id": "prism-launcher",
+      "name": "Prism Launcher",
+      "aliases": [
+        "PrismLauncher"
+      ],
+      "commands": [
+        "prismlauncher"
+      ],
+      "apps": [
+        "Prism Launcher",
+        "PrismLauncher"
+      ]
+    },
+    {
+      "id": "wallpaper-engine",
+      "name": "Wallpaper Engine",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Wallpaper Engine"
+      ],
+      "os": [
+        "windows"
+      ],
+      "maker": "Kristjan Skutta"
+    },
+    {
+      "id": "lively-wallpaper",
+      "name": "Lively Wallpaper",
+      "aliases": [
+        "Lively"
+      ],
+      "commands": [],
+      "apps": [
+        "Lively Wallpaper"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "everything",
+      "name": "Everything",
+      "aliases": [
+        "voidtools everything"
+      ],
+      "commands": [
+        "es",
+        "everything"
+      ],
+      "apps": [
+        "Everything"
+      ],
+      "os": [
+        "windows"
+      ],
+      "maker": "voidtools"
+    },
+    {
+      "id": "bruno",
+      "name": "Bruno",
+      "aliases": [
+        "usebruno"
+      ],
+      "commands": [
+        "bru"
+      ],
+      "apps": [
+        "Bruno"
+      ]
+    },
+    {
+      "id": "hoppscotch",
+      "name": "Hoppscotch",
+      "aliases": [],
+      "commands": [
+        "hopp"
+      ],
+      "apps": [
+        "Hoppscotch"
+      ]
+    },
+    {
+      "id": "orbitdrop",
+      "name": "OrbitDrop",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "OrbitDrop"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "droppy",
+      "name": "Droppy",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Droppy"
+      ]
+    },
+    {
+      "id": "bluetooth-battery-monitor",
+      "name": "Bluetooth Battery Monitor",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Bluetooth Battery Monitor"
+      ],
+      "os": [
+        "windows"
+      ]
+    },
+    {
+      "id": "oh-my-zsh",
+      "name": "Oh My Zsh",
+      "aliases": [
+        "omz"
+      ],
+      "commands": []
+    },
+    {
+      "id": "antigen",
+      "name": "Antigen",
+      "aliases": [],
+      "commands": []
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "aliases": [],
+      "commands": [
+        "steam"
+      ],
+      "apps": [
+        "Steam"
+      ],
+      "maker": "Valve"
+    }
+  ],
+  "features": [
+    {
+      "id": "gpu-rendering",
+      "name": "GPU rendering",
+      "aliases": [
+        "gpu",
+        "gpu accelerated",
+        "gpu acceleration"
+      ],
+      "description": "Draws its interface with the GPU."
+    },
+    {
+      "id": "ligatures",
+      "name": "Font ligatures",
+      "aliases": [
+        "ligature",
+        "programming ligatures",
+        "font ligature"
+      ],
+      "applies_to": [
+        "development",
+        "terminal"
+      ],
+      "description": "Joins character pairs such as -> and != into single symbols when the font has them."
+    },
+    {
+      "id": "terminal-images",
+      "name": "Images in the terminal",
+      "aliases": [
+        "sixel",
+        "kitty graphics protocol",
+        "iterm2 image protocol",
+        "inline images",
+        "terminal graphics",
+        "image protocol"
+      ],
+      "description": "Shows pictures inside the terminal through Sixel, the Kitty graphics protocol or iTerm2 inline images."
+    },
+    {
+      "id": "themes",
+      "name": "Themes",
+      "aliases": [
+        "theme",
+        "color schemes",
+        "colour schemes",
+        "color themes",
+        "dark mode",
+        "light mode",
+        "custom colors"
+      ],
+      "description": "Lets you change its colors, with ready-made themes or your own."
+    },
+    {
+      "id": "accessibility",
+      "name": "Screen reader support",
+      "aliases": [
+        "a11y",
+        "screen reader",
+        "screen readers"
+      ],
+      "description": "Works with screen readers and other assistive technology."
+    },
+    {
+      "id": "localization",
+      "name": "Translated interface",
+      "aliases": [
+        "localized",
+        "localised",
+        "localisation",
+        "i18n",
+        "multilingual",
+        "interface languages"
+      ],
+      "description": "Its menus and messages are available in languages other than English."
+    },
+    {
+      "id": "tabs",
+      "name": "Tabs",
+      "aliases": [
+        "tabbed",
+        "tab bar",
+        "multiple tabs"
+      ],
+      "description": "Keeps several documents, sessions or views open in tabs in one window."
+    },
+    {
+      "id": "splits",
+      "name": "Split panes",
+      "aliases": [
+        "panes",
+        "split view",
+        "split screen",
+        "tiling panes"
+      ],
+      "description": "Divides one window into side-by-side or stacked panes."
+    },
+    {
+      "id": "multiplexing",
+      "name": "Multiplexing",
+      "aliases": [
+        "multiplexer",
+        "terminal multiplexer",
+        "detach",
+        "reattach",
+        "detachable sessions",
+        "persistent sessions"
+      ],
+      "applies_to": [
+        "development",
+        "terminal"
+      ],
+      "description": "Keeps terminal sessions running in the background, so you can detach and reattach later or from another window."
+    },
+    {
+      "id": "shell-integration",
+      "name": "Shell integration",
+      "aliases": [
+        "semantic prompts",
+        "command blocks",
+        "osc 133",
+        "jump between commands"
+      ],
+      "applies_to": [
+        "terminal"
+      ],
+      "description": "Knows where each command and its output start, so you can jump between them, copy one command's output or rerun it."
+    },
+    {
+      "id": "ssh-client",
+      "name": "SSH connections",
+      "aliases": [
+        "ssh",
+        "ssh client",
+        "sftp",
+        "remote shell",
+        "ssh domains"
+      ],
+      "description": "Connects to other machines over SSH from inside the app."
+    },
+    {
+      "id": "tui",
+      "name": "Terminal interface",
+      "aliases": [
+        "text user interface",
+        "terminal user interface",
+        "terminal ui",
+        "text ui"
+      ],
+      "description": "Has a full-screen interface that runs inside the terminal, beyond plain commands."
+    },
+    {
+      "id": "vim-keybindings",
+      "name": "Vim keybindings",
+      "aliases": [
+        "vim mode",
+        "vi mode",
+        "vim keys",
+        "vi keys",
+        "vim bindings",
+        "vi bindings",
+        "modal editing",
+        "hjkl"
+      ],
+      "description": "Can be driven with Vim-style keys and modes."
+    },
+    {
+      "id": "custom-keybindings",
+      "name": "Custom keybindings",
+      "aliases": [
+        "keybindings",
+        "keyboard shortcuts",
+        "keymap",
+        "custom shortcuts"
+      ],
+      "description": "Lets you change which keys do what."
+    },
+    {
+      "id": "command-palette",
+      "name": "Command palette",
+      "aliases": [
+        "command menu",
+        "ctrl shift p",
+        "cmd shift p",
+        "action search"
+      ],
+      "description": "Has a searchable list of every command, opened with one shortcut."
+    },
+    {
+      "id": "multiple-cursors",
+      "name": "Multiple cursors",
+      "aliases": [
+        "multi cursor",
+        "multicursor",
+        "multiple selections",
+        "multi selection"
+      ],
+      "applies_to": [
+        "development",
+        "productivity",
+        "terminal"
+      ],
+      "description": "Edits text at several places at once."
+    },
+    {
+      "id": "syntax-highlighting",
+      "name": "Syntax highlighting",
+      "aliases": [
+        "code highlighting",
+        "code coloring",
+        "colored code"
+      ],
+      "description": "Colors source code by its structure, such as keywords, strings and comments."
+    },
+    {
+      "id": "lsp",
+      "name": "Language server support",
+      "aliases": [
+        "language server",
+        "language server protocol",
+        "language servers",
+        "go to definition",
+        "code intelligence"
+      ],
+      "applies_to": [
+        "development",
+        "productivity",
+        "terminal"
+      ],
+      "description": "Talks to language servers for completion, errors, go to definition and renames in many languages."
+    },
+    {
+      "id": "remote-development",
+      "name": "Remote development",
+      "aliases": [
+        "remote editing",
+        "remote dev",
+        "dev containers"
+      ],
+      "applies_to": [
+        "development",
+        "terminal"
+      ],
+      "description": "Edits and runs code on another machine or in a container while the interface stays on yours."
+    },
+    {
+      "id": "markdown",
+      "name": "Markdown",
+      "aliases": [
+        "commonmark",
+        "markdown preview",
+        "markdown support",
+        "gfm"
+      ],
+      "description": "Shows rendered Markdown, or edits it with a preview."
+    },
+    {
+      "id": "pdf",
+      "name": "PDF",
+      "aliases": [
+        "pdf export",
+        "export to pdf",
+        "pdf viewer",
+        "pdf support",
+        "pdfs"
+      ],
+      "description": "Opens or exports PDF files."
+    },
+    {
+      "id": "ai-assistant",
+      "name": "AI assistant",
+      "aliases": [
+        "ai",
+        "ai chat",
+        "ai features",
+        "ai powered",
+        "artificial intelligence",
+        "llm integration",
+        "ai agent"
+      ],
+      "description": "Has a built-in AI assistant that answers questions or writes and changes things for you."
+    },
+    {
+      "id": "local-models",
+      "name": "Local AI models",
+      "aliases": [
+        "local llm",
+        "local llms",
+        "offline ai",
+        "on-device ai",
+        "gguf",
+        "run models locally",
+        "local inference"
+      ],
+      "description": "Can run AI models on your own computer, so prompts do not leave it."
+    },
+    {
+      "id": "bring-your-own-key",
+      "name": "Your own AI key",
+      "aliases": [
+        "byok",
+        "own api key",
+        "bring your own model",
+        "any model",
+        "choose model provider"
+      ],
+      "description": "Works with an API key or AI provider you choose, instead of only the maker's own service."
+    },
+    {
+      "id": "mcp",
+      "name": "MCP support",
+      "aliases": [
+        "model context protocol",
+        "mcp server",
+        "mcp client",
+        "mcp tools"
+      ],
+      "description": "Speaks the Model Context Protocol, as a server that gives AI agents tools or as a client that uses them."
+    },
+    {
+      "id": "headless",
+      "name": "Headless mode",
+      "aliases": [
+        "non-interactive",
+        "batch mode",
+        "exec mode",
+        "ci mode",
+        "run without ui"
+      ],
+      "description": "Runs a task from start to end without an interactive interface, for scripts and CI."
+    },
+    {
+      "id": "sandboxing",
+      "name": "Sandboxing",
+      "aliases": [
+        "sandbox",
+        "sandboxed",
+        "permission system",
+        "restricted permissions"
+      ],
+      "description": "Runs code or commands in a restricted environment that limits which files, network and programs they can reach."
+    },
+    {
+      "id": "plugins",
+      "name": "Plugins",
+      "aliases": [
+        "plugin",
+        "plugin support",
+        "add-ons",
+        "addon",
+        "plugin system",
+        "extensible"
+      ],
+      "description": "Can be extended with plugins or extensions that other people write."
+    },
+    {
+      "id": "scripting",
+      "name": "Scripting",
+      "aliases": [
+        "scriptable",
+        "user scripts",
+        "embedded scripting",
+        "scripting language",
+        "lua scripting"
+      ],
+      "description": "Can be automated or extended with code in a scripting language such as Lua."
+    },
+    {
+      "id": "config-file",
+      "name": "Config file",
+      "aliases": [
+        "configuration file",
+        "toml config",
+        "yaml config",
+        "plain text config"
+      ],
+      "description": "Keeps its settings in a text file you can edit, copy and put under version control."
+    },
+    {
+      "id": "shell-completions",
+      "name": "Shell completions",
+      "aliases": [
+        "tab completion",
+        "bash completion",
+        "zsh completion",
+        "fish completion"
+      ],
+      "description": "Ships completions so the shell can finish its commands and options when you press Tab."
+    },
+    {
+      "id": "machine-readable-output",
+      "name": "Machine-readable output",
+      "aliases": [
+        "json output",
+        "machine readable",
+        "porcelain output",
+        "structured output"
+      ],
+      "description": "Can print its results as JSON or another stable format that other programs can read."
+    },
+    {
+      "id": "rest-api",
+      "name": "REST API",
+      "aliases": [
+        "http api",
+        "web api",
+        "json api",
+        "openapi"
+      ],
+      "description": "Can be controlled by other programs over an HTTP API."
+    },
+    {
+      "id": "webassembly",
+      "name": "WebAssembly",
+      "aliases": [
+        "wasm",
+        "wasi",
+        "web assembly"
+      ],
+      "description": "Runs, builds or is extended with WebAssembly modules, or runs in a browser as WebAssembly."
+    },
+    {
+      "id": "git-integration",
+      "name": "Git integration",
+      "aliases": [
+        "git support",
+        "git aware",
+        "git status",
+        "git blame",
+        "git gutter"
+      ],
+      "description": "Shows or works with Git state, such as changed lines, branches or blame."
+    },
+    {
+      "id": "gitignore-aware",
+      "name": "Respects .gitignore",
+      "aliases": [
+        "gitignore",
+        "ignore files",
+        "respects gitignore",
+        "skips ignored files"
+      ],
+      "applies_to": [
+        "development",
+        "productivity",
+        "terminal"
+      ],
+      "description": "Skips the files your .gitignore and similar ignore files list."
+    },
+    {
+      "id": "formatter",
+      "name": "Code formatter",
+      "aliases": [
+        "format code",
+        "autoformat",
+        "auto format",
+        "code formatting"
+      ],
+      "applies_to": [
+        "development"
+      ],
+      "description": "Rewrites source code into one consistent style."
+    },
+    {
+      "id": "linter",
+      "name": "Linter",
+      "aliases": [
+        "lint",
+        "linting",
+        "static analysis",
+        "code checks"
+      ],
+      "applies_to": [
+        "development",
+        "productivity"
+      ],
+      "description": "Finds mistakes and style problems in code or text without running it."
+    },
+    {
+      "id": "test-runner",
+      "name": "Test runner",
+      "aliases": [
+        "run tests",
+        "unit tests",
+        "test framework"
+      ],
+      "applies_to": [
+        "development"
+      ],
+      "description": "Finds and runs tests and reports which pass and fail."
+    },
+    {
+      "id": "package-manager",
+      "name": "Package manager",
+      "aliases": [
+        "dependency manager",
+        "lockfile"
+      ],
+      "applies_to": [
+        "development"
+      ],
+      "description": "Installs and updates a project's dependencies and records the exact versions in a lockfile."
+    },
+    {
+      "id": "task-runner",
+      "name": "Task runner",
+      "aliases": [
+        "command runner"
+      ],
+      "applies_to": [
+        "development"
+      ],
+      "description": "Runs named project commands, such as build or deploy, that you define in a file."
+    },
+    {
+      "id": "watch-mode",
+      "name": "Watch mode",
+      "aliases": [
+        "file watching",
+        "live reload",
+        "hot reload",
+        "rerun on change",
+        "auto reload"
+      ],
+      "description": "Notices when files change and rebuilds, reruns or reloads by itself."
+    },
+    {
+      "id": "fuzzy-search",
+      "name": "Fuzzy search",
+      "aliases": [
+        "fuzzy finder",
+        "fuzzy matching",
+        "fuzzy find",
+        "fuzzy filter"
+      ],
+      "description": "Finds things from a few typed letters, even when they are not next to each other."
+    },
+    {
+      "id": "regex",
+      "name": "Regular expressions",
+      "aliases": [
+        "regular expression",
+        "regexp",
+        "regexes"
+      ],
+      "description": "Searches or replaces with regular expressions, not only plain text."
+    },
+    {
+      "id": "full-text-search",
+      "name": "Full-text search",
+      "aliases": [
+        "full text search",
+        "search engine",
+        "text search",
+        "typo tolerance",
+        "search index"
+      ],
+      "description": "Searches the words inside documents or records, not only their names."
+    },
+    {
+      "id": "vector-search",
+      "name": "Vector search",
+      "aliases": [
+        "semantic search",
+        "similarity search",
+        "embeddings",
+        "nearest neighbor"
+      ],
+      "description": "Finds items by meaning, using embeddings, instead of by exact words."
+    },
+    {
+      "id": "file-preview",
+      "name": "File preview",
+      "aliases": [
+        "preview pane",
+        "file previews",
+        "preview files",
+        "previewer"
+      ],
+      "description": "Shows what a file contains, such as text, images or archives, without opening it in another app."
+    },
+    {
+      "id": "duplicate-detection",
+      "name": "Duplicate detection",
+      "aliases": [
+        "duplicates",
+        "find duplicates",
+        "duplicate files",
+        "duplicate finder",
+        "remove duplicates",
+        "dedupe files"
+      ],
+      "description": "Finds duplicate files or records for you to review or remove; a cache that stores data once inside the app does not count."
+    },
+    {
+      "id": "backups",
+      "name": "Backups",
+      "aliases": [
+        "backup",
+        "versioned backups",
+        "restore files"
+      ],
+      "description": "Copies your data so you can restore earlier versions of it."
+    },
+    {
+      "id": "sql",
+      "name": "SQL queries",
+      "aliases": [
+        "sql support",
+        "query with sql",
+        "sql interface",
+        "sql queries"
+      ],
+      "applies_to": [
+        "data",
+        "development",
+        "server",
+        "terminal"
+      ],
+      "description": "Lets you ask questions of the data with SQL."
+    },
+    {
+      "id": "works-offline",
+      "name": "Works offline",
+      "aliases": [
+        "offline",
+        "offline first",
+        "no internet needed",
+        "local first",
+        "local only"
+      ],
+      "description": "Its docs say its main features work offline, locally or without an internet connection."
+    },
+    {
+      "id": "no-account",
+      "name": "Works without an account",
+      "aliases": [
+        "no account needed",
+        "no account",
+        "no sign up",
+        "no signup",
+        "no login",
+        "no registration"
+      ],
+      "description": "Can be used fully without creating an account or signing in."
+    },
+    {
+      "id": "no-telemetry",
+      "name": "Telemetry-free",
+      "aliases": [
+        "no telemetry",
+        "no tracking",
+        "privacy friendly",
+        "no analytics"
+      ],
+      "description": "Sends no data about how you use it to its makers; partial means it sends such data only after you turn it on."
+    },
+    {
+      "id": "end-to-end-encryption",
+      "name": "End-to-end encryption",
+      "aliases": [
+        "e2ee",
+        "e2e encryption",
+        "end to end encrypted"
+      ],
+      "description": "Encrypts data on your device so only you and the people you share with can read it, not the server in between."
+    },
+    {
+      "id": "sync",
+      "name": "Sync between devices",
+      "aliases": [
+        "syncing",
+        "cloud sync",
+        "device sync",
+        "synchronization",
+        "synchronisation"
+      ],
+      "description": "Keeps your data or settings the same across several devices."
+    },
+    {
+      "id": "collaboration",
+      "name": "Real-time collaboration",
+      "aliases": [
+        "collaborative editing",
+        "co-editing",
+        "pair programming",
+        "shared sessions"
+      ],
+      "applies_to": [
+        "data",
+        "development",
+        "productivity",
+        "server",
+        "social",
+        "system",
+        "terminal"
+      ],
+      "description": "Lets several people edit the same document or work in the same session at the same time; multiplayer games do not count."
+    },
+    {
+      "id": "peer-to-peer",
+      "name": "Peer-to-peer",
+      "aliases": [
+        "p2p",
+        "direct connection",
+        "nat traversal",
+        "hole punching",
+        "mesh network"
+      ],
+      "description": "Connects devices directly to each other instead of through a central server."
+    },
+    {
+      "id": "self-hostable",
+      "name": "Self-hostable",
+      "aliases": [
+        "self-hosted",
+        "self host",
+        "host it yourself",
+        "on-premises",
+        "on prem",
+        "your own server"
+      ],
+      "description": "You can run its server part on your own machine instead of using the maker's service."
+    },
+    {
+      "id": "web-ui",
+      "name": "Web interface",
+      "aliases": [
+        "web ui",
+        "web dashboard",
+        "web admin",
+        "admin panel",
+        "web console"
+      ],
+      "description": "Can be used or managed from a page in your web browser."
+    },
+    {
+      "id": "container-image",
+      "name": "Container image",
+      "aliases": [
+        "docker image",
+        "oci image",
+        "helm chart",
+        "runs in a container"
+      ],
+      "description": "Ships an official container image, so you can run it with Docker, Podman or Kubernetes."
+    },
+    {
+      "id": "container-management",
+      "name": "Container management",
+      "aliases": [
+        "containers",
+        "manage containers",
+        "manage kubernetes"
+      ],
+      "applies_to": [
+        "development",
+        "server",
+        "system",
+        "terminal"
+      ],
+      "description": "Shows or controls containers or Kubernetes resources."
+    },
+    {
+      "id": "s3-compatible",
+      "name": "S3-compatible",
+      "aliases": [
+        "s3",
+        "s3 api",
+        "aws s3",
+        "object storage",
+        "s3 storage"
+      ],
+      "description": "Speaks the Amazon S3 API, either as storage that S3 tools can use or as a client of S3 buckets."
+    },
+    {
+      "id": "prometheus-metrics",
+      "name": "Prometheus metrics",
+      "aliases": [
+        "metrics endpoint",
+        "openmetrics",
+        "prometheus exporter",
+        "prometheus endpoint"
+      ],
+      "applies_to": [
+        "data",
+        "development",
+        "server",
+        "system"
+      ],
+      "description": "Exposes its metrics in the Prometheus format, for Prometheus and compatible tools to collect."
+    },
+    {
+      "id": "clustering",
+      "name": "Clustering",
+      "aliases": [
+        "cluster",
+        "high availability",
+        "replication",
+        "horizontal scaling",
+        "sharding"
+      ],
+      "applies_to": [
+        "data",
+        "server"
+      ],
+      "description": "Runs across several machines that share the work and keep serving if one of them fails."
+    },
+    {
+      "id": "single-sign-on",
+      "name": "Single sign-on",
+      "aliases": [
+        "sso",
+        "oidc",
+        "openid connect",
+        "saml",
+        "oauth login"
+      ],
+      "applies_to": [
+        "data",
+        "development",
+        "productivity",
+        "server",
+        "social"
+      ],
+      "description": "Lets people sign in with an existing identity provider through OpenID Connect, SAML or similar."
+    },
+    {
+      "id": "system-tray",
+      "name": "Tray icon",
+      "aliases": [
+        "tray",
+        "tray icon",
+        "menu bar icon",
+        "menu bar app",
+        "menubar"
+      ],
+      "description": "Sits in the system tray or macOS menu bar for quick access."
+    },
+    {
+      "id": "auto-update",
+      "name": "Updates itself",
+      "aliases": [
+        "self update",
+        "automatic updates",
+        "built-in updater",
+        "auto updates",
+        "upgrade command"
+      ],
+      "description": "Can update itself to the newest version, by itself or with one command."
+    },
+    {
+      "id": "single-binary",
+      "name": "Single binary",
+      "aliases": [
+        "single executable",
+        "static binary",
+        "no dependencies",
+        "zero dependencies",
+        "portable binary"
+      ],
+      "description": "Is one executable file that runs without installing a runtime or other dependencies."
+    },
+    {
+      "id": "mobile-app",
+      "name": "Mobile app",
+      "aliases": [
+        "android",
+        "ios",
+        "android app",
+        "ios app",
+        "iphone app",
+        "phone app"
+      ],
+      "description": "Has an app for Android or iOS as well."
+    }
+  ]
+}

@@ -335,6 +335,8 @@ impl Ctx {
     pub(crate) fn with_paths(paths: Paths) -> Result<Ctx> {
         let (config, notice) = Config::load_noting(&paths);
         let host = Host::detect().ok_or_else(|| rattleyard_core::Error::new("unsupported operating system"))?;
+        #[cfg(test)]
+        registry::cache_sample(&paths);
         let index = registry::load(&paths, &config.registry_url);
         Ok(Ctx {
             paths,
