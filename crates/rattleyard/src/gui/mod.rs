@@ -269,6 +269,8 @@ enum Message {
     SetAddPath(bool),
     AskUninstall(String),
     Uninstalled(String, Result<String, String>),
+    StopManaging(String),
+    Unmanaged(String, Result<String, String>),
     Launch(String),
     Url(String),
     Sync,

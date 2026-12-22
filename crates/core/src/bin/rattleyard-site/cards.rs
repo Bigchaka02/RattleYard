@@ -23,7 +23,7 @@ pub(super) fn tile(app: &App) -> String {
 }
 
 /// The first letter of `name`, where there is no logo to show.
-fn letter_tile(name: &str) -> String {
+pub(super) fn letter_tile(name: &str) -> String {
     let letter: String = name
         .chars()
         .find(|c| c.is_alphanumeric())
