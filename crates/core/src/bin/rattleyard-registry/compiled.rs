@@ -1,19 +1,26 @@
 //! Whether Rattle compiled what an app installs. The registry lists Rattle
 //! programs only, and only the file itself tells (see `rattle`), so the one
 //! that Linux x86-64 installs is downloaded and its programs are read. None
-//! is ever run. A release that was looked at before is not downloaded again.
+//! is ever run. VirusTotal is asked about the same file, so that no release is
+//! offered that it flags or has not scanned: most Rattle apps are young, and
+//! their files were often uploaded by hand. A release that was looked at
+//! before is neither downloaded nor asked about again.
 
 use super::audit::{Check, Outcome, plain};
-use super::release_files::linux_download;
+use super::reconcile::release_blocked;
+use super::release_files::{LinuxDownload, linux_download};
 use super::resolve::Resolved;
+use super::review::Scanner;
 use super::verified::same_files;
 use rattleyard_core::api::clean;
 use rattleyard_core::archive;
 use rattleyard_core::assets::Format;
 use rattleyard_core::install::programs_in;
 use rattleyard_core::manifest::{Kind, is_valid_binary};
+use rattleyard_core::policy::Policy;
 use rattleyard_core::rattle::{self, Build, Download, Program};
 use rattleyard_core::registry::App;
+use rattleyard_core::virustotal::Lookup;
 use rattleyard_core::{net, virustotal};
 use std::collections::BTreeMap;
 use std::fs;
@@ -29,6 +36,8 @@ pub enum Why {
     Refused(String),
     /// Nobody can tell now, such as when a download breaks off.
     Unknown(String),
+    /// VirusTotal is not done with it. A later build asks again.
+    Waiting(String),
 }
 
 type Get<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
@@ -38,40 +47,110 @@ pub fn get(url: &str) -> Result<Vec<u8>, String> {
     virustotal::download(url).map_err(|e| e.to_string())
 }
 
-/// Sets `rattle` on each looked-up app and takes out those without an
-/// answer: their id and why. An app whose offered files are the same as in
-/// `before` keeps the answer it had.
+/// VirusTotal, and how many more requests this build may make of it.
+pub struct Scans<'a> {
+    pub vt: &'a mut dyn Scanner,
+    pub budget: &'a mut u32,
+}
+
+impl Scans<'_> {
+    /// Takes a request from the budget, if one is left.
+    fn may_ask(&mut self) -> bool {
+        let left = self.budget.checked_sub(1);
+        *self.budget = left.unwrap_or_default();
+        left.is_some()
+    }
+}
+
+/// What [`mark`] made of the looked-up apps.
+#[derive(Default)]
+pub struct Marked {
+    pub resolved: Vec<Resolved>,
+    /// Those without an answer: their id and why.
+    pub failed: Vec<(String, String)>,
+    /// The previous entries of those whose new file VirusTotal is not done
+    /// with. Nothing is wrong with them, so nobody is told. A new app waits.
+    pub kept: Vec<App>,
+}
+
+/// Sets `rattle` on each looked-up app whose file is good. An app whose
+/// offered files are the same as in `before` keeps the answer it had.
+/// Without `scans`, VirusTotal is not asked.
 pub fn mark(
     resolved: Vec<Resolved>,
     before: &BTreeMap<String, App>,
+    policy: &Policy,
     get: Get<'_>,
-) -> (Vec<Resolved>, Vec<(String, String)>) {
-    let mut failed = Vec::new();
-    let kept = resolved
-        .into_iter()
-        .filter_map(|mut r| {
-            if r.app.manifest.kind != Kind::Application {
-                return Some(r);
-            }
-            let known = before
-                .get(r.app.id())
-                .filter(|prev| same_files(prev, &r.app) && same_look(prev, &r.app))
-                .and_then(|prev| prev.meta.rattle.clone());
-            let found = known.map_or_else(|| look(&r.app, get), Ok);
-            match found {
-                Ok(found) => {
-                    println!("{}: {}", r.app.id(), said(&found));
-                    r.app.meta.rattle = Some(found);
-                    Some(r)
+    mut scans: Option<Scans<'_>>,
+) -> Marked {
+    let mut out = Marked::default();
+    for mut r in resolved {
+        if r.app.manifest.kind != Kind::Application {
+            out.resolved.push(r);
+            continue;
+        }
+        let id = r.app.id().to_string();
+        let prev = before.get(&id);
+        let known = prev
+            .filter(|prev| same_files(prev, &r.app) && same_look(prev, &r.app))
+            .and_then(|prev| prev.meta.rattle.clone());
+        let found = known.map_or_else(
+            || {
+                let file = fetch(&r.app, get)?;
+                let found = read(&r.app, &file)?;
+                match &mut scans {
+                    Some(s) => scan(&r.app, &file, policy, s).map(|()| found),
+                    None => Ok(found),
                 }
-                Err(Why::Refused(why) | Why::Unknown(why)) => {
-                    failed.push((r.app.id().to_string(), format!("{}: {why}", r.app.id())));
-                    None
-                }
+            },
+            Ok,
+        );
+        match found {
+            Ok(found) => {
+                println!("{id}: {}", said(&found));
+                r.app.meta.rattle = Some(found);
+                out.resolved.push(r);
             }
-        })
-        .collect();
-    (kept, failed)
+            Err(Why::Refused(why) | Why::Unknown(why)) => out.failed.push((id.clone(), format!("{id}: {why}"))),
+            Err(Why::Waiting(why)) => {
+                println!("{id}: {why}");
+                out.kept
+                    .extend(prev.filter(|prev| !release_blocked(prev, policy)).cloned());
+            }
+        }
+    }
+    out
+}
+
+/// Whether VirusTotal lets this build offer `file`. One that it has never
+/// seen is uploaded, for a later build to ask about.
+fn scan(app: &App, file: &Fetched, policy: &Policy, scans: &mut Scans<'_>) -> Result<(), Why> {
+    let (id, name) = (app.id(), &file.name);
+    let version = app.meta.latest_version.as_deref().unwrap_or_default();
+    if policy.accepts_version(id, version) {
+        return Ok(());
+    }
+    let waiting = Err(Why::Waiting(format!(
+        "{version} waits until VirusTotal has scanned {name}"
+    )));
+    let failed = |e: String| Why::Unknown(format!("VirusTotal did not answer about {version}'s {name}: {e}"));
+    if !scans.may_ask() {
+        return waiting;
+    }
+    match scans.vt.lookup(&file.sha256).map_err(failed)? {
+        Lookup::Done(scan) if scan.clean() => Ok(()),
+        Lookup::Done(scan) => Err(Why::Refused(format!(
+            "VirusTotal flags {version}'s {name} ({} of {} engines). If that is a mistake, add \
+             `[[accept]] app = \"{id}\" version = \"{version}\"` to security.toml",
+            scan.flagged, scan.engines
+        ))),
+        Lookup::Unknown if scans.may_ask() => {
+            let bytes = fs::read(&file.path).map_err(|e| failed(e.to_string()))?;
+            scans.vt.upload(name, &bytes).map_err(failed)?;
+            waiting
+        }
+        Lookup::Unknown | Lookup::Pending => waiting,
+    }
 }
 
 /// Whether [`look`] would read the same programs of the same file.
@@ -95,6 +174,19 @@ fn read_program(path: &Path) -> Result<Vec<u8>, String> {
 
 /// Downloads the file `app` installs on Linux x86-64 and reads its programs.
 pub fn look(app: &App, get: Get<'_>) -> Result<Download, Why> {
+    read(app, &fetch(app, get)?)
+}
+
+/// A downloaded file, in a folder of its own that goes with it.
+struct Fetched {
+    name: String,
+    format: Format,
+    sha256: String,
+    path: PathBuf,
+    work: Work,
+}
+
+fn fetch(app: &App, get: Get<'_>) -> Result<Fetched, Why> {
     let file = linux_download(&app.manifest, &app.meta.assets).ok_or_else(|| {
         Why::Refused(
             "no download for Linux x86-64, the only system Rattle compiles for, so nobody can check that it is a \
@@ -110,18 +202,40 @@ pub fn look(app: &App, get: Get<'_>) -> Result<Download, Why> {
             file.format.label()
         )));
     }
-    let unknown = |e: String| Why::Unknown(format!("{} was not looked at: {e}", file.name));
-    let bytes = get(&file.url).map_err(unknown)?;
-    if let Some(sha) = &file.sha256
-        && !net::sha256(&bytes).eq_ignore_ascii_case(sha)
-    {
+    let LinuxDownload {
+        name,
+        url,
+        format,
+        sha256,
+    } = file;
+    let unknown = |e: String| not_looked_at(&name, e);
+    let bytes = get(&url).map_err(unknown)?;
+    let actual = net::sha256(&bytes);
+    if sha256.is_some_and(|published| !published.eq_ignore_ascii_case(&actual)) {
         return Err(unknown("it does not match its published SHA-256".into()));
     }
     let work = Work::new().map_err(unknown)?;
     let path = work.0.join("download");
     fs::write(&path, bytes).map_err(|e| unknown(e.to_string()))?;
+    Ok(Fetched {
+        name,
+        format,
+        sha256: actual,
+        path,
+        work,
+    })
+}
+
+fn not_looked_at(file: &str, why: String) -> Why {
+    Why::Unknown(format!("{file} was not looked at: {why}"))
+}
+
+/// How Rattle built the programs that `app` puts on PATH from `file`.
+fn read(app: &App, file: &Fetched) -> Result<Download, Why> {
+    let unknown = |e: String| not_looked_at(&file.name, e);
+    let content = file.work.0.join("content");
     // An archive that does not open now will not open for people either.
-    let opened = programs_in(app, &path, file.format, &work.0.join("content"), MAX_UNPACKED).map_err(|e| {
+    let opened = programs_in(app, &file.path, file.format, &content, MAX_UNPACKED).map_err(|e| {
         match e.is_too_big() {
             true => unknown(e.to_string()),
             // Its message can name a file in the archive.
@@ -186,7 +300,9 @@ pub fn check(found: &Result<Download, Why>) -> Check {
     let found = match found {
         Ok(found) => found,
         Err(Why::Refused(why)) => return new(Outcome::Fail, format!("Refused: {}.", plain(why))),
-        Err(Why::Unknown(why)) => return new(Outcome::Human, format!("Not known: {}.", plain(why))),
+        Err(Why::Unknown(why) | Why::Waiting(why)) => {
+            return new(Outcome::Human, format!("Not known: {}.", plain(why)));
+        }
     };
     let names = |keep: fn(Option<Build>) -> bool| plain(&found.names(keep));
     let file = plain(&found.file);
@@ -311,6 +427,13 @@ mod tests {
         }
     }
 
+    type Before = BTreeMap<String, App>;
+
+    /// [`mark`] for one app, without VirusTotal.
+    fn mark_one(r: Resolved, before: &Before, get: Get<'_>) -> Marked {
+        mark(vec![r], before, &Policy::default(), get, None)
+    }
+
     #[test]
     fn a_release_is_downloaded_once() {
         let rattles = elf("rjq");
@@ -319,25 +442,148 @@ mod tests {
             downloads += 1;
             Ok(rattles.clone())
         };
-        let (first, failed) = mark(vec![resolved("v1", &rattles)], &BTreeMap::new(), &mut get);
-        assert!(failed.is_empty(), "{failed:?}");
-        assert_eq!(first[0].app.rattle(), Some(rattle::Kind::Native));
-        let before = BTreeMap::from([("tool".to_string(), first[0].app.clone())]);
-        let (again, _) = mark(vec![resolved("v1", &rattles)], &before, &mut get);
-        assert_eq!(again[0].app.meta.rattle, first[0].app.meta.rattle);
-        mark(vec![resolved("v2", &rattles)], &before, &mut get);
+        let first = mark_one(resolved("v1", &rattles), &Before::new(), &mut get);
+        assert!(first.failed.is_empty(), "{:?}", first.failed);
+        let first = &first.resolved[0].app;
+        assert_eq!(first.rattle(), Some(rattle::Kind::Native));
+        let before = Before::from([("tool".to_string(), first.clone())]);
+        let again = mark_one(resolved("v1", &rattles), &before, &mut get);
+        assert_eq!(again.resolved[0].app.meta.rattle, first.meta.rattle);
+        mark_one(resolved("v2", &rattles), &before, &mut get);
         let mut other_program = resolved("v1", &rattles);
         other_program.app.manifest.binaries = vec!["helper".into()];
-        mark(vec![other_program], &before, &mut get);
+        mark_one(other_program, &before, &mut get);
         assert_eq!(downloads, 3, "the first release, the new one and the changed manifest");
+    }
+
+    /// Gives every lookup the same answer, and counts what it was asked.
+    struct FakeVt {
+        answer: Result<Lookup, String>,
+        lookups: u32,
+        uploads: u32,
+    }
+
+    impl Scanner for FakeVt {
+        fn lookup(&mut self, sha256: &str) -> Result<Lookup, String> {
+            assert_eq!(sha256, net::sha256(&elf("rjq")), "the hash of the file itself");
+            self.lookups += 1;
+            self.answer.clone()
+        }
+        fn download(&mut self, url: &str) -> Result<Vec<u8>, String> {
+            panic!("{url} was downloaded already")
+        }
+        fn upload(&mut self, _: &str, bytes: &[u8]) -> Result<(), String> {
+            assert_eq!(bytes, elf("rjq"));
+            self.uploads += 1;
+            Ok(())
+        }
+        fn wait(&mut self) {
+            panic!("no build waits for a scan")
+        }
+    }
+
+    fn flagged(engines: u32) -> Result<Lookup, String> {
+        Ok(Lookup::Done(virustotal::Scan {
+            sha256: String::new(),
+            flagged: engines,
+            engines: 60,
+            defender: false,
+            flagged_by: Vec::new(),
+        }))
+    }
+
+    /// The entry of v1, looked at before.
+    fn listed() -> Before {
+        let first = mark_one(resolved("v1", &elf("rjq")), &Before::new(), &mut |_| Ok(elf("rjq")));
+        Before::from([("tool".to_string(), first.resolved[0].app.clone())])
+    }
+
+    /// What becomes of `version` when VirusTotal gives `answer`, and the
+    /// lookups and uploads that took.
+    fn scanned(
+        version: &str,
+        before: &Before,
+        policy: &Policy,
+        answer: Result<Lookup, String>,
+        mut budget: u32,
+    ) -> (Marked, [u32; 2]) {
+        let mut vt = FakeVt {
+            answer,
+            lookups: 0,
+            uploads: 0,
+        };
+        let scans = Scans {
+            vt: &mut vt,
+            budget: &mut budget,
+        };
+        let new = vec![resolved(version, &elf("rjq"))];
+        let marked = mark(new, before, policy, &mut |_| Ok(elf("rjq")), Some(scans));
+        (marked, [vt.lookups, vt.uploads])
+    }
+
+    #[test]
+    fn a_new_release_is_offered_once_its_scan_is_clean() {
+        let (before, none) = (listed(), Policy::default());
+        let (m, _) = scanned("v2", &before, &none, flagged(0), 9);
+        assert_eq!(m.resolved[0].app.meta.latest_version.as_deref(), Some("v2"));
+
+        let (m, _) = scanned("v2", &before, &none, flagged(9), 9);
+        assert!(m.resolved.is_empty() && m.kept.is_empty());
+        assert!(
+            m.failed[0].1.contains("(9 of 60 engines)") && m.failed[0].1.contains("app = \"tool\" version = \"v2\""),
+            "{:?}",
+            m.failed
+        );
+        let (m, _) = scanned("v2", &before, &none, Err("HTTP 401".into()), 9);
+        assert!(
+            m.failed[0].1.ends_with("HTTP 401"),
+            "a maintainer hears of it: {:?}",
+            m.failed
+        );
+    }
+
+    #[test]
+    fn the_previous_release_stays_until_the_scan_is_done() {
+        let (before, none) = (listed(), Policy::default());
+        // Never seen, still being scanned, and past what one build may ask.
+        for (answer, budget, asked) in [
+            (Lookup::Unknown, 9, [1, 1]),
+            (Lookup::Pending, 9, [1, 0]),
+            (Lookup::Unknown, 1, [1, 0]),
+            (Lookup::Unknown, 0, [0, 0]),
+        ] {
+            let (m, did) = scanned("v2", &before, &none, Ok(answer.clone()), budget);
+            assert_eq!(did, asked, "{answer:?} with {budget}");
+            assert!(m.resolved.is_empty() && m.failed.is_empty(), "nobody is alarmed");
+            assert_eq!(m.kept, [before["tool"].clone()]);
+
+            let (m, _) = scanned("v1", &Before::new(), &none, Ok(answer), budget);
+            assert!(
+                m.resolved.is_empty() && m.failed.is_empty() && m.kept.is_empty(),
+                "a new app waits"
+            );
+        }
+        let pulled =
+            Policy::parse("[[block]]\napp = \"tool\"\nversions = [\"v1\"]\nreason = \"x\"\ndate = \"2026-12-17\"\n");
+        let (m, _) = scanned("v2", &before, &pulled.unwrap(), Ok(Lookup::Pending), 9);
+        assert!(m.kept.is_empty(), "a pulled release does not come back");
+    }
+
+    #[test]
+    fn a_release_seen_before_or_accepted_is_not_asked_about() {
+        let (m, asked) = scanned("v1", &listed(), &Policy::default(), flagged(9), 9);
+        assert_eq!((m.resolved.len(), asked), (1, [0, 0]));
+        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nversion = \"v2\"\n").unwrap();
+        let (m, asked) = scanned("v2", &listed(), &accepted, flagged(9), 9);
+        assert_eq!((m.resolved.len(), asked), (1, [0, 0]));
     }
 
     #[test]
     fn what_rattle_did_not_compile_is_refused() {
         let other = elf("rust-hiss");
-        let (kept, failed) = mark(vec![resolved("v1", &other)], &BTreeMap::new(), &mut |_| {
-            Ok(other.clone())
-        });
+        let Marked {
+            resolved: kept, failed, ..
+        } = mark_one(resolved("v1", &other), &Before::new(), &mut |_| Ok(other.clone()));
         assert!(kept.is_empty());
         assert!(
             failed[0]

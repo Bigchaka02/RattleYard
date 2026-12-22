@@ -4,7 +4,7 @@
 //!       Offline checks: every manifest parses and validates, ids match file
 //!       names, no duplicate applications, incumbents are well-formed.
 //!
-//!   rattleyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json]
+//!   rattleyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--releases] [--publish] [--sample N] [--compat compat.json]
 //!       Everything `validate` does, plus for each application: confirm the
 //!       repository exists, fetch its metadata and newest
 //!       release that is not blocked, check that
@@ -28,6 +28,12 @@
 //!       when its downloaded files came from GitHub Actions in its repository
 //!       (see `verified`). An application that cannot be looked up keeps its
 //!       previous entry, with an alert, unless many fail at once.
+//!
+//!       VirusTotal is asked about each new release, which is offered once it
+//!       is scanned and clean; until then the previous one is (see
+//!       `compiled`). That needs VIRUSTOTAL_API_KEY. Without it nothing is
+//!       scanned, and with `--publish`, for an index that people will
+//!       download, the build then fails.
 //!
 //!       With `--compat compat.json`, the compatibility tests there that
 //!       describe each offered release go into the index (see `compat`);
@@ -138,7 +144,7 @@ fn main() -> ExitCode {
         ["build", dir, out, rest @ ..] => match build_options(rest) {
             Some(o) => build(Path::new(dir), Path::new(out), &o),
             None => Err(vec![
-                "usage: build <dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json]".into(),
+                "usage: build <dir> <out.json> [previous.json] [--full] [--releases] [--publish] [--sample N] [--compat compat.json]".into(),
             ]),
         },
         ["check", dir, ids @ ..] => check(Path::new(dir), ids),
@@ -173,7 +179,7 @@ fn main() -> ExitCode {
         ["inspect", file] => compiled::inspect(Path::new(file)),
         ["attach", dir, index, out] => attach(Path::new(dir), Path::new(index), Path::new(out)),
         _ => Err(vec![
-            "usage: rattleyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | before-source <review.json> <parts-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json> | inspect <file>"
+            "usage: rattleyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--releases] [--publish] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | before-source <review.json> <parts-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json> | inspect <file>"
                 .into(),
         ]),
     };
@@ -192,6 +198,7 @@ struct BuildOptions<'a> {
     previous: Option<&'a Path>,
     full: bool,
     releases: bool,
+    publish: bool,
     sample: usize,
     compat: Option<&'a Path>,
 }
@@ -201,6 +208,7 @@ fn build_options<'a>(args: &[&'a str]) -> Option<BuildOptions<'a>> {
         previous: None,
         full: false,
         releases: false,
+        publish: false,
         sample: 0,
         compat: None,
     };
@@ -209,6 +217,7 @@ fn build_options<'a>(args: &[&'a str]) -> Option<BuildOptions<'a>> {
         match arg {
             "--full" => o.full = true,
             "--releases" => o.releases = true,
+            "--publish" => o.publish = true,
             "--sample" => o.sample = args.next()?.parse().ok()?,
             "--compat" => o.compat = Some(Path::new(args.next()?)),
             flag if flag.starts_with("--") => return None,
@@ -263,6 +272,7 @@ mod tests {
         assert_eq!(o.compat, Some(Path::new("compat.json")));
         assert!(o.full && !o.releases);
         assert!(build_options(&["prev.json", "--releases"]).unwrap().releases);
+        assert!(!o.publish && build_options(&["--publish"]).unwrap().publish);
         assert_eq!(o.sample, 40);
         assert_eq!(build_options(&[]).unwrap().sample, 0);
         assert!(build_options(&["--sample"]).is_none());

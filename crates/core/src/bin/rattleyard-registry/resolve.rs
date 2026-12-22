@@ -230,7 +230,14 @@ pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
         println!("{total} manifests are valid; none to resolve.");
         return Ok(());
     }
-    let (resolved, refused) = compiled::mark(resolve(chosen, &policy)?, &BTreeMap::new(), &mut compiled::get);
+    // The New app check scans on VirusTotal, not this.
+    let compiled::Marked { resolved, failed, .. } = compiled::mark(
+        resolve(chosen, &policy)?,
+        &BTreeMap::new(),
+        &policy,
+        &mut compiled::get,
+        None,
+    );
     for mut r in resolved.iter().map(|r| r.app.clone()) {
         r.meta.features = claims.remove(r.id()).unwrap_or_default();
         if let Some(then) = proof::stale_claim(&r) {
@@ -247,8 +254,8 @@ pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
             println!("warning: {}: {w}", r.app.manifest.id);
         }
     }
-    if !refused.is_empty() {
-        return Err(refused.into_iter().map(|(_, why)| why).collect());
+    if !failed.is_empty() {
+        return Err(failed.into_iter().map(|(_, why)| why).collect());
     }
     println!("{} of {total} applications resolve.", resolved.len());
     Ok(())

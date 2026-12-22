@@ -85,14 +85,14 @@ pub(super) fn hold_weaker_releases(
     }
 }
 
-/// VirusTotal requests one build may spend on new listings. The free key
-/// allows 4 a minute and 500 a day; listings past it wait for a later build.
+/// VirusTotal requests one build may spend. The free key allows 4 a minute
+/// and 500 a day; releases and listings past it wait for a later build.
 pub(super) const SCAN_BUDGET: u32 = 72;
 
 /// A new project without the Verified build badge is listed only once
 /// VirusTotal has scanned its files: nothing shows they were built from the
-/// source the New app check read. Later releases are not scanned, since the
-/// key's daily limit does not cover them.
+/// source the New app check read. This looks at the files for every system;
+/// `compiled` has the one for Linux x86-64 scanned in each later release.
 pub(super) fn leave_out_unscanned_listings(
     apps: &mut Vec<App>,
     before: &BTreeMap<String, App>,

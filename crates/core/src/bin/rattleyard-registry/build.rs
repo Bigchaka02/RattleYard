@@ -83,11 +83,14 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         previous,
         full,
         releases,
+        publish,
         sample: sample_size,
         compat,
     } = *options;
     let (manifests, incumbents, policy) = validate(dir)?;
     let (features, mut claims) = features(dir, &manifests, &incumbents)?;
+    let mut vt = scanner(publish, review::VirusTotal::from_env())?;
+    let mut scan_budget = SCAN_BUDGET;
     let compat = match compat {
         Some(p) => {
             let at = |e: String| vec![format!("{}: {e}", p.display())];
@@ -122,8 +125,14 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     println!("{} applications unchanged, {} to look up", apps.len(), changed.len());
     let mut alerts = Alerts::default();
     let (resolved, mut failed) = resolve_each(changed, &policy);
-    let (mut resolved, refused) = compiled::mark(resolved, &before, &mut compiled::get);
-    failed.extend(refused);
+    let scans = vt.as_mut().map(|vt| compiled::Scans {
+        vt,
+        budget: &mut scan_budget,
+    });
+    let marked = compiled::mark(resolved, &before, &policy, &mut compiled::get, scans);
+    let mut resolved = marked.resolved;
+    apps.extend(marked.kept);
+    failed.extend(marked.failed);
     apps.extend(keep_failed(failed, &before, &policy, &mut alerts)?);
     let mut budget = verified::BUDGET;
     verified::mark(&mut resolved, &before, &mut verified::GitHub, &mut budget);
@@ -135,12 +144,8 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         github::attested(owner, repo, sha).map_err(|e| e.to_string())
     });
     hold_weaker_releases(&mut apps, &before, &policy, &mut alerts);
-    match review::VirusTotal::from_env() {
-        Some(mut vt) => {
-            let mut budget = SCAN_BUDGET;
-            leave_out_unscanned_listings(&mut apps, &before, &policy, &mut alerts, &mut vt, &mut budget);
-        }
-        None => println!("VIRUSTOTAL_API_KEY is not set: new listings are offered without a scan"),
+    if let Some(vt) = &mut vt {
+        leave_out_unscanned_listings(&mut apps, &before, &policy, &mut alerts, vt, &mut scan_budget);
     }
     let rattleyard = github::latest_release(self_update::OWNER, self_update::REPO)
         .map_err(|e| vec![format!("RattleYard's own release: {e}")])?
@@ -191,6 +196,19 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     Ok(())
 }
 
+/// An index that will be published holds no release that VirusTotal did not
+/// scan. Any other build goes on without a key, and says so.
+fn scanner(publish: bool, vt: Option<review::VirusTotal>) -> Result<Option<review::VirusTotal>, Vec<String>> {
+    if vt.is_none() {
+        let without = "VIRUSTOTAL_API_KEY is not set: new releases are not scanned";
+        if publish {
+            return Err(vec![format!("{without}, so this index cannot be published")]);
+        }
+        println!("{without}");
+    }
+    Ok(vt)
+}
+
 /// One line for each app whose claim about its proofs is about another
 /// release than the one offered.
 fn stale_claims(apps: &[App]) -> String {
@@ -218,6 +236,13 @@ mod tests {
     use crate::test_support::{SHA, TAR, app, new_project};
     use rattleyard_core::platform::{Os, Platform};
     use rattleyard_core::registry::sample;
+
+    #[test]
+    fn an_index_is_published_only_when_releases_are_scanned() {
+        let refused = scanner(true, None).err().unwrap();
+        assert!(refused[0].contains("VIRUSTOTAL_API_KEY is not set"), "{refused:?}");
+        assert!(scanner(false, None).unwrap().is_none(), "any other build goes on");
+    }
 
     #[test]
     fn stale_proof_claims_are_listed() {

@@ -97,17 +97,17 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A new project without the Verified build badge is listed once
-          # VirusTotal has scanned it. Its later releases are not scanned.
+          # A new release is offered once VirusTotal has scanned it. With
+          # --publish the build fails without the key.
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           FULL: ${{ github.event.schedule == '17 4 * * *' || inputs.full == true }}
           FIRST_RUN: ${{ inputs.first_run == true }}
         run: |
-          from=()
+          from=(--publish)
           if [ "$FIRST_RUN" != true ]; then
             bash .github/registry-file.sh index.json previous.json
             bash .github/registry-file.sh compat.json compat.json
-            from=(previous.json --compat compat.json)
+            from+=(previous.json --compat compat.json)
           fi
           if [ "$FULL" = true ]; then
             from+=(--full)
