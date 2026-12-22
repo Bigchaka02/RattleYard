@@ -84,10 +84,13 @@ pub struct Accept {
     pub repo_id: Option<u64>,
     #[serde(default)]
     pub owner_id: Option<u64>,
-    /// A release whose files were made less verifiably than the one before.
+    /// A release whose files were made less verifiably than the one before,
+    /// such as by hand. It says nothing of what is in them: VirusTotal is
+    /// still asked.
     #[serde(default)]
     pub version: Option<String>,
-    /// Files replaced after their release, as their new SHA-256, lowercase hex.
+    /// Exact files, as their SHA-256 in lowercase hex: one that was replaced
+    /// after its release, or one that VirusTotal flags by mistake.
     #[serde(default)]
     pub sha256: Vec<String>,
 }
@@ -207,7 +210,7 @@ impl Policy {
     pub fn accepts_version(&self, id: &str, version: &str) -> bool {
         self.accept
             .iter()
-            .any(|a| a.app == id && a.version.as_deref() == Some(version))
+            .any(|a| a.app == id && a.version.as_deref().is_some_and(|v| same_version(v, version)))
     }
 
     pub fn accepts_sha256(&self, id: &str, sha256: &str) -> bool {
@@ -301,6 +304,7 @@ repo_id = 42
 
 [[accept]]
 app = "bar"
+version = "2.0"
 sha256 = ["E034F8994ECCCA1069D13658EE51D899A9280AD0B2C4DB1416A69BB025390BE1"]
 "#;
 
@@ -315,6 +319,8 @@ sha256 = ["E034F8994ECCCA1069D13658EE51D899A9280AD0B2C4DB1416A69BB025390BE1"]
         assert!(p.blocks_version("gone", "anything").is_some());
         assert!(p.accepts_repo("foo", 42));
         assert!(!p.accepts_owner("foo", 42));
+        assert!(p.accepts_version("bar", "v2.0") && p.accepts_version("bar", "2.0"));
+        assert!(!p.accepts_version("bar", "2.0.0"));
         assert!(p.accepts_sha256(
             "bar",
             "e034f8994eccca1069d13658ee51d899a9280ad0b2c4db1416a69bb025390be1"

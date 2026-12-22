@@ -132,9 +132,6 @@ pub fn mark(
 fn scan(app: &App, file: &Fetched, policy: &Policy, scans: &mut Scans<'_>) -> Result<(), Why> {
     let (id, name) = (app.id(), &file.name);
     let version = app.meta.latest_version.as_deref().unwrap_or_default();
-    if policy.accepts_version(id, version) {
-        return Ok(());
-    }
     let waiting = Err(Why::Waiting(format!(
         "{version} waits until VirusTotal has scanned {name}"
     )));
@@ -144,11 +141,20 @@ fn scan(app: &App, file: &Fetched, policy: &Policy, scans: &mut Scans<'_>) -> Re
     }
     match scans.vt.lookup(&file.sha256).map_err(failed)? {
         Lookup::Done(scan) if scan.clean() => Ok(()),
-        Lookup::Done(scan) => Err(Why::Refused(format!(
-            "VirusTotal flags {version}'s {name} ({} of {} engines). If that is a mistake, add \
-             `[[accept]] app = \"{id}\" version = \"{version}\"` to security.toml",
-            scan.flagged, scan.engines
-        ))),
+        Lookup::Done(scan) => {
+            let flags = format!(
+                "VirusTotal flags {version}'s {name} ({} of {} engines)",
+                scan.flagged, scan.engines
+            );
+            if policy.accepts_sha256(id, &file.sha256) {
+                println!("{id}: {flags}, and security.toml accepts the file");
+                return Ok(());
+            }
+            Err(Why::Refused(format!(
+                "{flags}. If that is a mistake, add `[[accept]] app = \"{id}\" sha256 = [\"{}\"]` to security.toml",
+                file.sha256
+            )))
+        }
         Lookup::Unknown if scans.may_ask() => {
             let bytes = fs::read(&file.path).map_err(|e| failed(e.to_string()))?;
             scans.vt.upload(name, &bytes).map_err(failed)?;
@@ -538,7 +544,7 @@ mod tests {
         let (m, _) = scanned("v2", &before, &none, flagged(3), 9);
         assert!(m.resolved.is_empty() && m.kept.is_empty());
         assert!(
-            m.failed[0].1.contains("(3 of 60 engines)") && m.failed[0].1.contains("app = \"tool\" version = \"v2\""),
+            m.failed[0].1.contains("(3 of 60 engines)") && m.failed[0].1.contains("app = \"tool\" sha256 = [\""),
             "{:?}",
             m.failed
         );
@@ -583,12 +589,23 @@ mod tests {
     }
 
     #[test]
-    fn a_release_seen_before_or_accepted_is_not_asked_about() {
+    fn a_release_seen_before_is_not_asked_about() {
         let (m, asked) = scanned("v1", &listed(), &Policy::default(), flagged(9), 9);
         assert_eq!((m.resolved.len(), asked), (1, [0, 0]));
-        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nversion = \"v2\"\n").unwrap();
-        let (m, asked) = scanned("v2", &listed(), &accepted, flagged(9), 9);
-        assert_eq!((m.resolved.len(), asked), (1, [0, 0]));
+    }
+
+    #[test]
+    fn a_flagged_file_is_accepted_by_its_hash_only() {
+        let accept = |what: &str| Policy::parse(&format!("[[accept]]\napp = \"tool\"\n{what}\n")).unwrap();
+        let (m, _) = scanned("v2", &listed(), &accept("version = \"v2\""), flagged(9), 9);
+        assert_eq!(
+            m.resolved.len(),
+            0,
+            "yes to a file made by hand is not yes to its flags"
+        );
+        let accepted = accept(&format!("sha256 = [\"{}\"]", net::sha256(&elf("rjq"))));
+        let (m, _) = scanned("v2", &listed(), &accepted, flagged(9), 9);
+        assert_eq!(m.resolved.len(), 1);
     }
 
     #[test]
