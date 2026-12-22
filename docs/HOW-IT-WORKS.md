@@ -162,11 +162,11 @@ RattleYard checks where software comes from, not what it does. Being open source
 
 ## Install checks
 
-No install checks have run for RattleYard.
+No install checks have run for RattleYard. The workflow sleeps until [launch](guides/launch.md).
 
-The [Compat workflow](../.github/workflows/compat.yml) is made to check that what RattleYard offers installs and starts. It installs each application that is due a test, into a folder of its own, from the same file and with the same checks as `rattleyard install`, and starts each program once with `--version` (then `--help`). A program counts as started unless the system could not load it, it crashed, or there was nothing to run. This does not show that the application works.
+The [Compat workflow](../.github/workflows/compat.yml) is made to check that what RattleYard offers installs and starts. It installs each application that is due a test, into a folder of its own, from the same file and with the same checks as `rattleyard install`, and starts each program once with `--version` (then `--help`). A program counts as started unless the system could not load it, it crashed, or there was nothing to run. An application also fails when the index is wrong about how Rattle built it: native or mixed. This does not show that the application works.
 
-An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. Applications installed through a package manager or a system installer are not tested. The workflow still lists six platforms from Rustyard; it is being narrowed to Linux x86-64.
+An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. Applications installed through a package manager or a system installer are not tested. Only Linux x86-64 is tested.
 
 Results are published as `compat.json` on the `registry` release, and the Registry workflow puts those that describe the offered release in the index. The app, `rattleyard info`, the website, the data files and the MCP servers show them. Installing an application that failed on your platform says so before you approve it. A failed test is a label and nothing more.
 

@@ -5,10 +5,10 @@ RattleYard is a fork of [Rustyard](https://github.com/rustyardorg/rustyard). The
 ## Before you start
 
 - See what the new version adds. For anything we will not run or will write ourselves, add it to `LEAVE_OUT` or `PATCHES` in the script and commit that on `develop` first. For 0.49.1 this was app requests and their voting service, and the pages we rewrote.
-- The import does not bring `CONTRIBUTING.md`, `docs/*.md`, `packaging/README.md` or `crates/xtask/src/e2e.rs`. Read what upstream changed in them, and in its workflows, and carry over by hand what matters, security fixes first:
+- The import does not bring `CONTRIBUTING.md`, `docs/*.md`, `packaging/README.md`, `worker/README.md`, `crates/xtask/src/e2e.rs`, `.github/workflows/`, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md` or `.github/SECURITY.md`. Read what upstream changed in them and carry over by hand what matters, security fixes first. The scripts in `.github/app-check/` still come from the import.
 
   ```bash
-  git -C ../rustyard diff <old> <new> -- docs CONTRIBUTING.md .github packaging/README.md crates/xtask/src/e2e.rs
+  git -C ../rustyard diff <old> <new> -- docs CONTRIBUTING.md .github packaging/README.md worker/README.md crates/xtask/src/e2e.rs
   ```
 
 - Look for rules upstream removed that we want to keep. 0.49 stopped scanning later releases on VirusTotal ([decision 0008](../decisions/0008-scan-every-new-release.md)).
@@ -29,6 +29,8 @@ python3 tools/upstream/rebrand.py --check . && cargo fmt --all --check && cargo 
 When the script stops, upstream changed something one of its tables names: update the table on `develop` first, then start over. When `--check` finds an old name, add a rule instead of editing the file.
 
 ## What to expect
+
+The next merge will have about 16 "modify/delete" conflicts once, for the workflows, issue forms and other files the script has started to leave out since the last one. Keep ours.
 
 The merge of v0.49.1:
 

@@ -84,7 +84,7 @@ It fails when it finds no program that Rattle compiled. It accepts formats by co
 
 ### How a new app is checked
 
-The check is inherited from Rustyard and adapted to Rattle. It has not run for RattleYard, and its workflow is still being updated to match the code. **The first apps have not been through VirusTotal, a source review or a sandbox.** The check is to get a manual start that takes app ids, so that they go through it before anything is public.
+The check is inherited from Rustyard and adapted to Rattle. It has not run for RattleYard. **The first apps have not been through VirusTotal, a source review or a sandbox.** A maintainer can start it by hand on listed apps, and [the launch](docs/guides/launch.md#3-check-the-apps) does that before anything is public. Pull requests are checked once RattleYard is launched.
 
 A pull request that adds an app is checked in this order:
 
@@ -100,8 +100,8 @@ A pull request that adds an app is checked in this order:
 | Compiled by Rattle | The programs in the Linux x86-64 download. All native or mixed passes. If only some are Rattle's, a maintainer decides | Yes, when none is |
 | Provenance | Where each release file came from | No |
 | Publisher | The age and track record of the account that owns the repository (new projects) | No |
-| VirusTotal | Each file (new projects) | Yes |
-| Red flags | Fixed rules over the source, such as credential stores named in code that sends data out | No |
+| VirusTotal | Each file of the release, for every new app | Yes |
+| Red flags | Fixed rules over the source, such as credential stores named in code that sends data out, or a compiled file kept in the repository | No |
 | Sandbox run | The Linux x86-64 programs, run with no network and fake credentials | No |
 | Source review | Claude reads the source at the release tag for signs of malware | Yes |
 
@@ -352,7 +352,13 @@ More: [Development](docs/DEVELOPMENT.md) and [How RattleYard works](docs/HOW-IT-
 
 ## Maintainers
 
-A maintainer merges a pull request once its checks are clear and the source review is clean.
+A maintainer merges a pull request once its checks are clear and the source review is clean. Three labels steer the check:
+
+| Label | What it does |
+| --- | --- |
+| `merge` | Accepts what the check asked a maintainer to decide. Claude reads the source, and a pull request that only adds apps merges once CI passes, if no check failed and nothing looked suspicious. Otherwise the check says why and removes the label |
+| `hold` | Claude does not read the source. Drafts are not read either |
+| `recheck` | Runs the check again |
 
 Before merging a registry pull request by hand:
 

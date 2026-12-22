@@ -6,10 +6,11 @@ The workflows carried over from Rustyard run on a schedule, publish and deploy. 
 
 ## Decision
 
-Scheduled, publishing and deploying workflows need the repository variable `RATTLEYARD_LIVE=true` or a manual start.
+Nothing publishes, deploys or runs on a schedule unless the repository variable `RATTLEYARD_LIVE` is `true`, or someone starts it by hand. The same holds for the New app check of a pull request. The website also needs `RATTLEYARD_SITE` to be `true`, because it needs a domain of its own.
 
 ## Consequences
 
 - Nothing publishes or deploys by itself before launch.
-- Launching includes setting the variable.
-- The workflow files gain this condition in step 4. Until then they do not have it, so do not push them to an enabled repository expecting them to sleep.
+- CI, the dependency check, the check of the workflows and the Registry build of a pull request still run.
+- Launching includes setting the variable ([launch guide](../guides/launch.md)).
+- A test checks that nothing starts by itself before launch.

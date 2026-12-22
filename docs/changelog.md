@@ -4,6 +4,16 @@ What changed, by date. Nothing has been released.
 
 ## 22 December 2026
 
+### Automation (step 4)
+
+- The workflows sleep until the repository variable `RATTLEYARD_LIVE` is `true`, and the website also needs `RATTLEYARD_SITE` ([decision 0006](decisions/0006-asleep-until-launch.md)).
+- The New app check reads Rattle projects, can be started by hand on listed apps, and never passes a check that did not run. It scans established projects too.
+- Compat tests Linux x86-64 only, and an app fails when the index is wrong about how Rattle built it.
+- Release builds Linux x86-64 files into a draft that a maintainer publishes. It carries the published index or stops.
+- CI is one Linux job with Rust 1.97.0.
+- The import from Rustyard leaves out the workflows, issue forms, pull request template, `SECURITY.md` and the Worker's page.
+- Added a [launch guide](guides/launch.md). Nothing has run on GitHub yet.
+
 ### Rustyard 0.49.1
 
 - Merged Rustyard v0.49.1 (`447881c`) by following the [guide](guides/upstream-sync.md).
