@@ -163,14 +163,14 @@ fn a_build_without_the_published_files_stops_unless_it_is_the_first() {
     assert!(release.run(&build, NEVER, &[("FIRST_RUN", "false"), ("FULL", "true")]));
     let args = release.read("store.cargo").unwrap();
     assert!(
-        args.ends_with("index.json previous.json --compat compat.json --full\n"),
+        args.ends_with("index.json --publish previous.json --compat compat.json --full\n"),
         "{args}"
     );
 
     let release = Release::new("first", &[]);
     assert!(release.run(&build, ALWAYS, &[("FIRST_RUN", "true"), ("FULL", "false")]));
     let args = release.read("store.cargo").unwrap();
-    assert!(args.ends_with("build registry index.json\n"), "{args}");
+    assert!(args.ends_with("build registry index.json --publish\n"), "{args}");
 }
 
 #[test]
