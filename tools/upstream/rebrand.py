@@ -47,6 +47,13 @@ LEAVE_OUT = [
     "crates/core/src/bin/rustyard-registry/advisories.rs",
     "crates/app-check/src/build.rs", "crates/app-check/src/deny.rs", "crates/app-check/src/patches.rs",
     ".github/app-check/crates.sh", ".github/app-check/deny.toml",
+    # App requests and votes: a service that Rustyard runs and RattleYard does not.
+    "votes-worker/", ".github/workflows/votes-worker.yml",
+    "crates/core/src/failed_search.rs", "crates/core/src/bin/rustyard-site/requests.rs",
+    # Written anew for RattleYard and kept up by hand: see the guide on what to read upstream.
+    "CONTRIBUTING.md", "docs/*.md", "packaging/README.md", "crates/xtask/src/e2e.rs",
+    # Only Rustyard's own pages show these.
+    "docs/readme/icon-book.svg", "docs/readme/icon-shield.svg", "docs/readme/icon-truck.svg",
 ]
 
 # Files the tests need, kept as test data. Checked before LEAVE_OUT.
@@ -72,8 +79,47 @@ SAMPLE_META = ["rust_percent", "partial_rust", "crate_name", "advisories"]
 # Exact changes to one upstream file each: (path, old, new). Each `old` must
 # be there. Written in upstream's words; the renaming below comes after.
 PATCHES = [
-    ("Cargo.toml", 'exclude = ["worker", "link-worker"]', 'exclude = ["worker"]'),
+    ("Cargo.toml", 'exclude = ["worker", "link-worker", "votes-worker"]', 'exclude = ["worker"]'),
     (".github/workflows/deps.yml", "          - { manifest: link-worker/Cargo.toml, arguments: --locked }\n", ""),
+    (".github/workflows/deps.yml", '          - { manifest: votes-worker/Cargo.toml, arguments: "" }\n', ""),
+    # The page of the App requests. WORDS takes it out of the calls.
+    ("crates/core/src/lib.rs", "pub mod failed_search;\n", ""),
+    ("crates/core/src/bin/rustyard-site.rs", '#[path = "rustyard-site/requests.rs"]\nmod requests;\n', ""),
+    ("crates/core/src/bin/rustyard-site/generate.rs", "        (requests::PATH.into(), requests_page(index, requests)),\n", ""),
+    ("crates/core/src/bin/rustyard-site/generate.rs", "test_support::{page_at, requests}", "test_support::page_at"),
+    ("crates/core/src/bin/rustyard-site/test_support.rs", '''/// A request of each kind, on the bundled index: open, being built and ready.
+pub(super) fn requests() -> Requests {
+    let request = |id, name: &str, votes, building| Request {
+        id,
+        name: name.into(),
+        votes,
+        building,
+    };
+    Requests(Some(vec![
+        request(1, "Blender", 14, false),
+        request(2, "Audacity", 9, true),
+        request(3, "Notion", 2, false),
+        request(4, "vscode", 5, false),
+    ]))
+}
+
+''', ""),
+    ("site/style.css", '''/* App requests: the letter, the name with its status, and the votes */
+.requests { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hair); }
+.requests li { display: flex; align-items: center; gap: 14px; padding: 14px 6px; border-bottom: 1px solid var(--hair); }
+.requests .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.requests strong { font-size: 18px; }
+.requests .votes { color: var(--body); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+''', ""),
+    (".github/workflows/site.yml", '''          if curl --fail --silent --show-error --max-time 20 -o requests.json https://rustyard.store/votes/v1/requests; then
+            export RUSTYARD_REQUESTS=$PWD/requests.json
+          else
+            echo "::warning::App requests could not be read, so their page says so"
+          fi
+''', ""),
+    # The name a receipt keeps, which would become "rattle-yard".
+    ("crates/core/src/receipts.rs", "pub enum InstalledBy {\n    Rustyard,", 'pub enum InstalledBy {\n    #[serde(rename = "rustyard")]\n    Rustyard,'),
     # "rust" stays a filler word in searches, and "rattle" becomes one.
     ("crates/core/src/search.rs", "FILLER: [&str; 30]", "FILLER: [&str; 31]"),
     ("crates/core/src/search.rs", '    "rust",\n', '    "rattle",\n    "rust",\n'),
@@ -124,6 +170,8 @@ NAMES = [
 
 # Words, as regular expressions, not applied to VERBATIM files.
 WORDS = [
+    # The App requests that every page of the website is handed (left out above).
+    (r"(?m)^ *use crate::requests::.*\n", ""), (r", (requests: )?&[Rr]equests(::\w+)?(\(\))?", ""),
     (r"There['’]s a Rust alternative for that\.", "Software written in Rattle, ready to run."),
     (r"\bInk::Rust\b", "Ink::Moss"), (r"(?m)^    Rust,(?=\n    Char,)", "    Moss,"),
     (r"\bink-rust\b", "ink-moss"),

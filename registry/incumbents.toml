@@ -3,6 +3,70 @@
 # `apps` are names in the Start menu, /Applications or a Linux app menu.
 # `os` limits detection where a same-named program is something else.
 
+# Programs that our own apps replace come first. The list after them comes from upstream, which adds at its end.
+
+[[incumbent]]
+id = "gzip"
+name = "gzip"
+aliases = ["gunzip", "zcat"]
+commands = ["gzip"]
+
+[[incumbent]]
+id = "pigz"
+name = "pigz"
+commands = ["pigz"]
+
+[[incumbent]]
+id = "mermaid-cli"
+name = "Mermaid CLI"
+aliases = ["mermaid", "mmdc", "mermaid-cli"]
+commands = ["mmdc"]
+
+[[incumbent]]
+id = "patch"
+name = "patch"
+commands = ["patch"]
+
+[[incumbent]]
+id = "vhs"
+name = "VHS"
+maker = "Charm"
+commands = ["vhs"]
+
+[[incumbent]]
+id = "matplotlib"
+name = "Matplotlib"
+aliases = ["pyplot"]
+
+[[incumbent]]
+id = "gnuplot"
+name = "gnuplot"
+commands = ["gnuplot"]
+
+[[incumbent]]
+id = "blender"
+name = "Blender"
+commands = ["blender"]
+apps = ["Blender"]
+
+[[incumbent]]
+id = "openscad"
+name = "OpenSCAD"
+commands = ["openscad"]
+apps = ["OpenSCAD"]
+
+[[incumbent]]
+id = "meshlab"
+name = "MeshLab"
+commands = ["meshlab"]
+apps = ["MeshLab"]
+
+[[incumbent]]
+id = "aseprite"
+name = "Aseprite"
+commands = ["aseprite"]
+apps = ["Aseprite"]
+
 [[incumbent]]
 id = "vscode"
 name = "VS Code"
@@ -2194,65 +2258,3 @@ name = "Steam"
 maker = "Valve"
 commands = ["steam"]
 apps = ["Steam"]
-
-[[incumbent]]
-id = "gzip"
-name = "gzip"
-aliases = ["gunzip", "zcat"]
-commands = ["gzip"]
-
-[[incumbent]]
-id = "pigz"
-name = "pigz"
-commands = ["pigz"]
-
-[[incumbent]]
-id = "mermaid-cli"
-name = "Mermaid CLI"
-aliases = ["mermaid", "mmdc", "mermaid-cli"]
-commands = ["mmdc"]
-
-[[incumbent]]
-id = "patch"
-name = "patch"
-commands = ["patch"]
-
-[[incumbent]]
-id = "vhs"
-name = "VHS"
-maker = "Charm"
-commands = ["vhs"]
-
-[[incumbent]]
-id = "matplotlib"
-name = "Matplotlib"
-aliases = ["pyplot"]
-
-[[incumbent]]
-id = "gnuplot"
-name = "gnuplot"
-commands = ["gnuplot"]
-
-[[incumbent]]
-id = "blender"
-name = "Blender"
-commands = ["blender"]
-apps = ["Blender"]
-
-[[incumbent]]
-id = "openscad"
-name = "OpenSCAD"
-commands = ["openscad"]
-apps = ["OpenSCAD"]
-
-[[incumbent]]
-id = "meshlab"
-name = "MeshLab"
-commands = ["meshlab"]
-apps = ["MeshLab"]
-
-[[incumbent]]
-id = "aseprite"
-name = "Aseprite"
-commands = ["aseprite"]
-apps = ["Aseprite"]
