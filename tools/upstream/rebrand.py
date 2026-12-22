@@ -64,7 +64,7 @@ MOVE = {
 # never touch those lines. RattleYard's own version is set on `develop`.
 PLACEHOLDER_VERSION = "0.0.0"
 
-# What the sample index loses: package managers RattleYard refuses, and facts
+# What the sample index and the test manifest lose: package managers RattleYard refuses, and facts
 # about crates and GitHub's language count that it does not keep.
 SAMPLE_PACKAGES = ["cargo", "cargo-binstall"]
 SAMPLE_META = ["rust_percent", "partial_rust", "crate_name", "advisories"]
@@ -294,6 +294,8 @@ def convert(path, data):
             text = text.replace(old, new)
     if path == "registry/index.json":
         text = trim_sample(text)
+    if path.startswith("registry/apps/"):
+        text = re.sub(rf'(?m)^({"|".join(SAMPLE_PACKAGES)}) = .*\n', "", text)
     if path == "Cargo.toml":
         text = re.sub(r'(?m)^(\[workspace\.package\]\nversion = )".*"', rf'\1"{PLACEHOLDER_VERSION}"', text)
     if path.endswith(".rs"):
