@@ -15,9 +15,10 @@ The files of a public repository also get a build attestation, which `gh attesta
 
 **To make a release:**
 
-1. `cargo xtask set-version <version>`, and merge that.
-2. Run the Release workflow by hand, or push the tag `v<version>` once RattleYard is live. The tag must match the version.
-3. Read the draft, then publish it. The files of a published release never change.
-4. Run the Registry workflow, or wait for its next run: that tells installed copies.
+1. Check that the Registry workflow has published an index. The program carries it, and without one the release stops.
+2. `cargo xtask set-version <version>`, and merge that.
+3. Run the Release workflow by hand, or push the tag `v<version>` once RattleYard is live. The tag must match the version.
+4. Read the draft, then publish it. The files of a published release never change.
+5. Run the Registry workflow, or wait for its next run: that tells installed copies.
 
 There are no builds for Windows or macOS and no Homebrew, Scoop, WinGet, AUR or Nix packages.

@@ -72,6 +72,9 @@ impl Folder {
             )
             .env("DIST", self.0.join("dist"))
             .env("GITHUB_OUTPUT", self.0.join("output"))
+            .env("GITHUB_ENV", self.0.join("env"))
+            .env("GITHUB_REPOSITORY", "owner/repo")
+            .env("RUNNER_TEMP", &self.0)
             .envs(env.iter().copied())
             .output()
             .unwrap()
@@ -160,6 +163,38 @@ fn the_install_script_and_the_updater_find_the_files_of_a_release() {
         .filter(|a| self_update::is_cli_download(&a.name))
         .collect();
     assert_eq!(cli.len(), 2, "one download and its checksum: {cli:?}");
+}
+
+/// Nothing in the committed index was ever scanned, so it never goes into a
+/// program that people download.
+#[test]
+fn a_release_stops_without_a_published_index() {
+    let dir = Folder::new("index");
+    let stops = |why: &str| {
+        let out = dir.step("Fetch the published index", &[("PRIVATE", "false")]);
+        assert!(!out.status.success());
+        assert!(said(&out).contains(why), "{}", said(&out));
+        assert!(!dir.0.join("env").exists(), "no index is named for the build");
+    };
+    stops("No index is published. Run the Registry workflow first.");
+
+    // Published, but not by the Registry workflow on main.
+    std::fs::create_dir(dir.0.join(".github")).unwrap();
+    std::fs::write(dir.0.join(".github/registry-file.sh"), "echo x > \"$2\"\n").unwrap();
+    std::fs::write(dir.0.join("bin/gh"), "#!/bin/sh\n[ \"$1\" = release ]\n").unwrap();
+    stops("not attested by the Registry workflow on main");
+
+    let private = dir.step("Fetch the published index", &[("PRIVATE", "true")]);
+    assert!(
+        private.status.success(),
+        "GitHub attests nothing there: {}",
+        said(&private)
+    );
+    let env = std::fs::read_to_string(dir.0.join("env")).unwrap();
+    assert!(
+        env.starts_with("RATTLEYARD_INDEX=/") && env.ends_with("/index.json\n"),
+        "{env}"
+    );
 }
 
 #[test]

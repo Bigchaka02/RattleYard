@@ -70,28 +70,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
-          targets: x86_64-unknown-linux-musl
-      # The committed index is for tests and development: nothing in it was ever
-      # scanned. A release embeds the published one, fetched and checked here.
+      # The program carries the published index. The committed one never takes
+      # its place: it is for tests and development, and nothing in it was scanned.
       - name: Fetch the published index
         env:
           GH_TOKEN: ${{ github.token }}
           PRIVATE: ${{ github.event.repository.private }}
         run: |
           if ! gh release view registry > /dev/null 2>&1; then
-            echo "::warning::No index is published, so this build embeds the committed registry/index.json, whose applications nobody scanned. Run the Registry workflow first."
-            exit
+            echo "::error::No index is published. Run the Registry workflow first."
+            exit 1
           fi
           bash .github/registry-file.sh index.json "$RUNNER_TEMP/index.json"
           # GitHub gives a private repository no attestations.
-          if [ "$PRIVATE" != true ]; then
-            gh attestation verify "$RUNNER_TEMP/index.json" -R "$GITHUB_REPOSITORY" --source-ref refs/heads/main \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/registry.yml"
+          if [ "$PRIVATE" != true ] && ! gh attestation verify "$RUNNER_TEMP/index.json" -R "$GITHUB_REPOSITORY" \
+            --source-ref refs/heads/main --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/registry.yml"; then
+            echo "::error::The published index is not attested by the Registry workflow on main. Run that workflow first."
+            exit 1
           fi
           echo "RATTLEYARD_INDEX=$RUNNER_TEMP/index.json" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-musl
       - name: Build
         run: |
           sudo apt-get update -q
