@@ -1,6 +1,0 @@
-[proofs-checked]
-version = "v0.2.0"
-state = "yes"
-source = "extracted"
-evidence = "https://github.com/babang1da/rattle-plot/blob/a65297ef578114bbd9665009817804190f3797f8/README.md"
-quote = "the compiler checked the whole program (parser, rasterizer, deflate, MCP, ...) and gave it a verdict, a machine-checked memory-safety result"

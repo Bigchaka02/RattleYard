@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-22T20:09:19Z",
+  "generated_at": "2026-12-22T21:07:54Z",
   "apps": [
     {
       "manifest": {
@@ -461,8 +461,8 @@
             "feature": "proofs-checked",
             "state": "yes",
             "source": "extracted",
-            "evidence": "https://github.com/Silent-Wolf-Labs/rattle-pcap/blob/613b8b04808e4ccb7769d70695192b4d1eb5e4bf/README.md",
-            "quote": "There is no unsafe code, axiom or unproved module in this repository.",
+            "evidence": "https://github.com/Silent-Wolf-Labs/rattle-pcap/blob/5f01b5bd89dd155fd3b6364230163a4f8a7f0c34/cli/BUILD.bazel",
+            "quote": "Building this proves the program and all that it uses, and links the proved code.",
             "note": "The reader matches its specification. What the program prints is proved safe only.",
             "version": "v0.1.0"
           }
@@ -544,8 +544,8 @@
             "feature": "proofs-checked",
             "state": "yes",
             "source": "extracted",
-            "evidence": "https://github.com/smol-hu/plotlet/blob/5ff0e0704c98fcabb47834bf0f40f07a34dc14be/README.md",
-            "quote": "every function in it is machine-checked to be free of overflow, bad indices, panics and endless loops, for every input.",
+            "evidence": "https://github.com/smol-hu/plotlet/blob/055e497e11ef0d5fa521b98584fc54a1472979de/proofs/VERDICT.txt",
+            "quote": "bazel-bin/cli/plotlet: 752696 bytes, sha256 c69f17232a5f1e577d349f13b7a1cec51735d4d096e4b239747a4fa1eeb204ae",
             "note": "Its proof record names the exact file in the release.",
             "version": "v0.1.0"
           }
@@ -838,17 +838,7 @@
           ]
         },
         "created_at": "2026-12-20T14:29:41Z",
-        "new_project": true,
-        "features": [
-          {
-            "feature": "proofs-checked",
-            "state": "yes",
-            "source": "extracted",
-            "evidence": "https://github.com/babang1da/rattle-plot/blob/a65297ef578114bbd9665009817804190f3797f8/README.md",
-            "quote": "the compiler checked the whole program (parser, rasterizer, deflate, MCP, ...) and gave it a verdict, a machine-checked memory-safety result",
-            "version": "v0.2.0"
-          }
-        ]
+        "new_project": true
       }
     },
     {
@@ -1130,8 +1120,8 @@
             "feature": "proofs-checked",
             "state": "yes",
             "source": "extracted",
-            "evidence": "https://github.com/Moha-df/strictpatch/blob/d6f52ac4eafe51daea22bc7a945e1963ca12340a/README.md",
-            "quote": "Rattle proves it free of undefined behavior, but not functionally correct.",
+            "evidence": "https://github.com/Moha-df/strictpatch/blob/d6f52ac4eafe51daea22bc7a945e1963ca12340a/.github/workflows/ci.yml",
+            "quote": "Build, checking every proof",
             "note": "The part that decides where an edit goes is proved correct. The command line around it is proved memory-safe only.",
             "version": "v0.1.0"
           }
@@ -1140,6 +1130,114 @@
     }
   ],
   "incumbents": [
+    {
+      "id": "gzip",
+      "name": "gzip",
+      "aliases": [
+        "gunzip",
+        "zcat"
+      ],
+      "commands": [
+        "gzip"
+      ]
+    },
+    {
+      "id": "pigz",
+      "name": "pigz",
+      "aliases": [],
+      "commands": [
+        "pigz"
+      ]
+    },
+    {
+      "id": "mermaid-cli",
+      "name": "Mermaid CLI",
+      "aliases": [
+        "mermaid",
+        "mmdc",
+        "mermaid-cli"
+      ],
+      "commands": [
+        "mmdc"
+      ]
+    },
+    {
+      "id": "patch",
+      "name": "patch",
+      "aliases": [],
+      "commands": [
+        "patch"
+      ]
+    },
+    {
+      "id": "vhs",
+      "name": "VHS",
+      "aliases": [],
+      "commands": [
+        "vhs"
+      ],
+      "maker": "Charm"
+    },
+    {
+      "id": "matplotlib",
+      "name": "Matplotlib",
+      "aliases": [
+        "pyplot"
+      ],
+      "commands": []
+    },
+    {
+      "id": "gnuplot",
+      "name": "gnuplot",
+      "aliases": [],
+      "commands": [
+        "gnuplot"
+      ]
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "aliases": [],
+      "commands": [
+        "blender"
+      ],
+      "apps": [
+        "Blender"
+      ]
+    },
+    {
+      "id": "openscad",
+      "name": "OpenSCAD",
+      "aliases": [],
+      "commands": [
+        "openscad"
+      ],
+      "apps": [
+        "OpenSCAD"
+      ]
+    },
+    {
+      "id": "meshlab",
+      "name": "MeshLab",
+      "aliases": [],
+      "commands": [
+        "meshlab"
+      ],
+      "apps": [
+        "MeshLab"
+      ]
+    },
+    {
+      "id": "aseprite",
+      "name": "Aseprite",
+      "aliases": [],
+      "commands": [
+        "aseprite"
+      ],
+      "apps": [
+        "Aseprite"
+      ]
+    },
     {
       "id": "vscode",
       "name": "VS Code",
@@ -3616,6 +3714,19 @@
       ]
     },
     {
+      "id": "appgroup",
+      "name": "AppGroup",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "AppGroup"
+      ],
+      "os": [
+        "windows"
+      ],
+      "maker": "IanDiv"
+    },
+    {
       "id": "start11",
       "name": "Start11",
       "aliases": [
@@ -3680,6 +3791,19 @@
         "mitmproxy",
         "mitmweb",
         "mitmdump"
+      ]
+    },
+    {
+      "id": "http-toolkit",
+      "name": "HTTP Toolkit",
+      "aliases": [
+        "httptoolkit"
+      ],
+      "commands": [
+        "httptoolkit"
+      ],
+      "apps": [
+        "HTTP Toolkit"
       ]
     },
     {
@@ -5183,6 +5307,19 @@
       "commands": []
     },
     {
+      "id": "manim",
+      "name": "Manim",
+      "aliases": [
+        "Manim Community",
+        "manimce",
+        "manimgl"
+      ],
+      "commands": [
+        "manim",
+        "manimgl"
+      ]
+    },
+    {
       "id": "steam",
       "name": "Steam",
       "aliases": [],
@@ -5195,111 +5332,26 @@
       "maker": "Valve"
     },
     {
-      "id": "gzip",
-      "name": "gzip",
+      "id": "notion",
+      "name": "Notion",
+      "aliases": [],
+      "commands": [],
+      "apps": [
+        "Notion"
+      ]
+    },
+    {
+      "id": "vinyl",
+      "name": "Vinyl",
       "aliases": [
-        "gunzip",
-        "zcat"
+        "Vinyl for Mac"
       ],
-      "commands": [
-        "gzip"
-      ]
-    },
-    {
-      "id": "pigz",
-      "name": "pigz",
-      "aliases": [],
-      "commands": [
-        "pigz"
-      ]
-    },
-    {
-      "id": "mermaid-cli",
-      "name": "Mermaid CLI",
-      "aliases": [
-        "mermaid",
-        "mmdc",
-        "mermaid-cli"
-      ],
-      "commands": [
-        "mmdc"
-      ]
-    },
-    {
-      "id": "patch",
-      "name": "patch",
-      "aliases": [],
-      "commands": [
-        "patch"
-      ]
-    },
-    {
-      "id": "vhs",
-      "name": "VHS",
-      "aliases": [],
-      "commands": [
-        "vhs"
-      ],
-      "maker": "Charm"
-    },
-    {
-      "id": "matplotlib",
-      "name": "Matplotlib",
-      "aliases": [
-        "pyplot"
-      ],
-      "commands": []
-    },
-    {
-      "id": "gnuplot",
-      "name": "gnuplot",
-      "aliases": [],
-      "commands": [
-        "gnuplot"
-      ]
-    },
-    {
-      "id": "blender",
-      "name": "Blender",
-      "aliases": [],
-      "commands": [
-        "blender"
-      ],
+      "commands": [],
       "apps": [
-        "Blender"
-      ]
-    },
-    {
-      "id": "openscad",
-      "name": "OpenSCAD",
-      "aliases": [],
-      "commands": [
-        "openscad"
+        "Vinyl"
       ],
-      "apps": [
-        "OpenSCAD"
-      ]
-    },
-    {
-      "id": "meshlab",
-      "name": "MeshLab",
-      "aliases": [],
-      "commands": [
-        "meshlab"
-      ],
-      "apps": [
-        "MeshLab"
-      ]
-    },
-    {
-      "id": "aseprite",
-      "name": "Aseprite",
-      "aliases": [],
-      "commands": [
-        "aseprite"
-      ],
-      "apps": [
-        "Aseprite"
+      "os": [
+        "macos"
       ]
     }
   ],
