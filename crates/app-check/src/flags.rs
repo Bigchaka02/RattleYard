@@ -2,7 +2,7 @@
 //! source review, nothing in the source can argue them out of a finding, and
 //! they cost nothing to run.
 
-use crate::collect;
+use crate::collect::{self, Priority};
 use crate::{Check, FLAGS, Outcome};
 use std::path::Path;
 
@@ -65,6 +65,29 @@ const SECRETS: &[&str] = &[
     "electrum/wallets",
 ];
 
+/// In a build script or procedural macro, which runs on the machine that
+/// compiles the app: reaching the network.
+const BUILD_NET: &[&str] = &[
+    "std::net",
+    "TcpStream",
+    "UdpSocket",
+    "reqwest",
+    "ureq::",
+    "hyper::",
+    "curl::",
+];
+
+/// In a build script or procedural macro: starting a shell or a downloader.
+const BUILD_SHELL: &[&str] = &[
+    "Command::new(\"sh\"",
+    "Command::new(\"bash\"",
+    "Command::new(\"cmd\"",
+    "Command::new(\"powershell\"",
+    "Command::new(\"pwsh\"",
+    "Command::new(\"curl\"",
+    "Command::new(\"wget\"",
+];
+
 /// In a script: running what was just decoded.
 const DECODE_AND_RUN: &[(&str, &[&str])] = &[
     ("base64 -d", &["| sh", "| bash", "|sh", "|bash"]),
@@ -74,16 +97,17 @@ const DECODE_AND_RUN: &[(&str, &[&str])] = &[
 
 pub fn check(src: &Path) -> Check {
     let collect::Tree { files: paths, links } = collect::walk(src);
+    let macro_dirs = collect::macro_dirs(src, &paths);
     let mut found = Vec::new();
-    let mut missed: Vec<String> = collect::unread_links(src, &links)
+    let mut missed: Vec<String> = collect::unread_links(src, &links, &macro_dirs)
         .iter()
         .map(|l| format!("`{}` (a link)", crate::plain(l)))
         .collect();
     let mut read = 0;
     for rel in &paths {
-        if collect::priority(rel).is_none() {
+        let Some(priority) = collect::priority(rel, &macro_dirs) else {
             continue;
-        }
+        };
         let name = rel.to_string_lossy().replace('\\', "/");
         let full = src.join(rel);
         let bytes = match std::fs::metadata(&full) {
@@ -94,7 +118,7 @@ pub fn check(src: &Path) -> Check {
             Ok(texts) => {
                 read += 1;
                 for text in texts {
-                    found.extend(scan(&name, &text));
+                    found.extend(scan(&name, &text, &priority));
                 }
             }
             Err(why) => missed.push(format!("`{}` ({why})", crate::plain(&name))),
@@ -169,13 +193,14 @@ fn judge(read: usize, found: &[String], missed: &[String]) -> Check {
     Check::new(FLAGS, Outcome::Human, detail)
 }
 
-fn scan(name: &str, text: &str) -> Vec<String> {
+fn scan(name: &str, text: &str, priority: &Priority) -> Vec<String> {
     let lower = name.to_ascii_lowercase();
     let source = collect::SOURCE.iter().any(|e| lower.ends_with(&format!(".{e}")));
     let script = [".sh", ".bash", ".ps1", ".bat", ".cmd"]
         .iter()
         .any(|e| lower.ends_with(e))
         || (!source && lower.rsplit('/').next().is_some_and(|f| f.starts_with("install")));
+    let runs_at_build = source && matches!(priority, Priority::Build | Priority::Macro);
     let test_data = ["/tests/", "/benches/", "/fixtures/", "/testdata/", "/test-data/"]
         .iter()
         .any(|d| format!("/{lower}").contains(d));
@@ -200,6 +225,12 @@ fn scan(name: &str, text: &str) -> Vec<String> {
                 "{}: sends to {c} from code that names a credentials store",
                 at()
             ));
+        }
+        if runs_at_build && let Some(n) = BUILD_NET.iter().find(|n| line.contains(*n)) {
+            out.push(format!("{}: reaches the network while compiling ({n})", at()));
+        }
+        if runs_at_build && let Some(c) = BUILD_SHELL.iter().find(|c| line.contains(*c)) {
+            out.push(format!("{}: starts a shell or downloader while compiling ({c}…)", at()));
         }
         if script
             && let Some((d, _)) = DECODE_AND_RUN
@@ -248,45 +279,61 @@ fn longest_blob(line: &str) -> usize {
 mod tests {
     use super::*;
 
+    fn flags(name: &str, text: &str, p: Priority) -> Vec<String> {
+        scan(name, text, &p)
+    }
+
     #[test]
     fn exfiltration_and_credential_theft_are_flagged() {
         let src = "let u = \"https://discord.com/api/webhooks/1/x\";\nlet p = home.join(\"Login Data\");\nreqwest::blocking::get(u);\n";
-        let f = scan("src/sync.rs", src);
+        let f = flags("src/sync.rs", src, Priority::Other);
         assert_eq!(f.len(), 2);
         assert!(f[0].contains("`src/sync.rs:1`: sends to discord.com/api/webhooks"));
         assert!(f[1].contains("credentials store (Login Data)"));
         for name in ["src/x.rs", "src/x.rt", "native/x.c"] {
-            assert_eq!(scan(name, "let u = \"https://webhook.site/abc\";").len(), 1, "{name}");
+            let f = flags(name, "let u = \"https://webhook.site/abc\";", Priority::Other);
+            assert_eq!(f.len(), 1, "{name}");
         }
     }
 
     #[test]
     fn apps_that_name_a_secret_or_a_chat_service_alone_pass() {
-        assert!(scan("src/aws.rs", "let p = home.join(\".aws/credentials\");").is_empty());
+        assert!(
+            flags(
+                "src/aws.rs",
+                "let p = home.join(\".aws/credentials\");",
+                Priority::Other
+            )
+            .is_empty()
+        );
         let bot = "let url = format!(\"https://api.telegram.org/bot{}/sendMessage\", t);";
-        assert!(scan("src/2fa.rs", bot).is_empty());
+        assert!(flags("src/2fa.rs", bot, Priority::Other).is_empty());
         let png = format!("\"data:image/png;base64,{}\"", "QUJD".repeat(600));
-        assert!(scan("src/ui.rs", &png).is_empty());
+        assert!(flags("src/ui.rs", &png, Priority::Other).is_empty());
     }
 
     #[test]
-    fn an_app_may_use_the_network_and_a_shell() {
+    fn only_build_time_code_may_not_use_the_network_or_a_shell() {
         let src = "use std::net::TcpStream;\nCommand::new(\"curl\").arg(u);\nCommand::new(\"git\");\n";
-        assert!(scan("src/net.rs", src).is_empty());
+        assert_eq!(flags("build.rs", src, Priority::Build).len(), 2);
+        assert!(flags("src/net.rs", src, Priority::Other).is_empty());
         let updater = "Command::new(\"sh\").arg(\"-c\").arg(\"command -v sudo\");\necho $X | base64 -d | sh\n";
         assert!(
-            scan("src/update/install.rs", updater).is_empty(),
+            flags("src/update/install.rs", updater, Priority::Other).is_empty(),
             "a Rust module named install runs when the app does, not while it compiles"
         );
     }
 
     #[test]
     fn decoding_into_a_shell_and_long_blobs_are_flagged() {
-        assert_eq!(scan("install.sh", "echo $X | base64 -d | sh").len(), 1);
-        assert!(scan("install.sh", "curl -fsSL x -o y").is_empty());
+        assert_eq!(
+            flags("install.sh", "echo $X | base64 -d | sh", Priority::Build).len(),
+            1
+        );
+        assert!(flags("install.sh", "curl -fsSL x -o y", Priority::Build).is_empty());
         let blob = format!("const P: &str = \"{}\";", "QUJD".repeat(600));
-        assert_eq!(scan("src/lib.rs", &blob).len(), 1);
-        assert!(scan("tests/data.rs", &blob).is_empty());
+        assert_eq!(flags("src/lib.rs", &blob, Priority::Other).len(), 1);
+        assert!(flags("tests/data.rs", &blob, Priority::Other).is_empty());
     }
 
     /// A folder of its own with these files, which the caller removes.

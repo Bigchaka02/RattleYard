@@ -24,6 +24,7 @@ Signs of malware:
 - downloading and running code, or running shell commands built from downloaded data;
 - persistence the app does not need: shell startup files, autostart entries, services, scheduled tasks, launch agents;
 - hidden or obfuscated payloads: encoded blobs that are decoded and run, string tricks, packed data;
+- build.rs files or procedural macros that use the network, start programs or write outside OUT_DIR;
 - install scripts that pipe a download into a shell, or change the system beyond installing the app;
 - release workflows that upload files not built from this source;
 - anything that secretly does something different from what the app claims to do.

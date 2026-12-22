@@ -12,7 +12,7 @@ pub const MAX_PROMPTS: usize = 3;
 /// A single file larger than this is listed but not read.
 const MAX_FILE: usize = 300_000;
 
-/// Text in source code that touches the network, other programs, the file
+/// Text in Rust code that touches the network, other programs, the file
 /// system outside the app's own data, or hides what it does.
 const RISKY: [&str; 34] = [
     "Command::new",
@@ -59,6 +59,8 @@ pub const SOURCE: [&str; 6] = ["rt", "rs", "c", "h", "cc", "cpp"];
 pub enum Priority {
     /// Runs at build or install time, or says how releases are built.
     Build,
+    /// A procedural macro: runs inside the compiler.
+    Macro,
     /// Source code with some of [`RISKY`].
     Risky(std::cmp::Reverse<usize>),
     Other,
@@ -90,14 +92,15 @@ impl Collected {
 /// The files of `root` worth reading.
 pub fn collect(root: &Path) -> Collected {
     let Tree { files: paths, links } = walk(root);
+    let macro_dirs = macro_dirs(root, &paths);
     let mut found = Vec::new();
-    let mut missed: Vec<String> = unread_links(root, &links)
+    let mut missed: Vec<String> = unread_links(root, &links, &macro_dirs)
         .into_iter()
         .map(|l| format!("{l} (a link)"))
         .collect();
     for rel in paths {
         let name = rel.to_string_lossy().replace('\\', "/");
-        let Some(priority) = priority(&rel) else {
+        let Some(priority) = priority(&rel, &macro_dirs) else {
             continue;
         };
         match std::fs::read(root.join(&rel)) {
@@ -165,6 +168,22 @@ fn is_test(rel: &Path) -> bool {
     stem == "tests" || stem.ends_with("_tests") || rel.components().any(|c| c.as_os_str() == "tests")
 }
 
+/// The folders of proc-macro crates among `paths`.
+pub fn macro_dirs(root: &Path, paths: &[PathBuf]) -> Vec<PathBuf> {
+    paths
+        .iter()
+        .filter(|p| p.file_name().is_some_and(|n| n == "Cargo.toml"))
+        .filter(|p| {
+            std::fs::read_to_string(root.join(p)).is_ok_and(|t| {
+                t.lines().any(|l| {
+                    l.replace(' ', "").starts_with("proc-macro=true") || l.replace(' ', "") == "proc_macro=true"
+                })
+            })
+        })
+        .filter_map(|p| p.parent().map(Path::to_path_buf))
+        .collect()
+}
+
 #[derive(Default)]
 pub struct Tree {
     pub files: Vec<PathBuf>,
@@ -201,25 +220,25 @@ fn walk_in(root: &Path, dir: &Path, tree: &mut Tree) {
     }
 }
 
-pub fn unread_links(root: &Path, links: &[PathBuf]) -> Vec<String> {
+pub fn unread_links(root: &Path, links: &[PathBuf], macro_dirs: &[PathBuf]) -> Vec<String> {
     let Ok(canonical) = root.canonicalize() else {
         return Vec::new();
     };
     let is_read = |link: &Path| {
         root.join(link).canonicalize().is_ok_and(|to| {
             to.strip_prefix(&canonical)
-                .is_ok_and(|rel| !rel.starts_with(".git") && (to.is_dir() || priority(rel).is_some()))
+                .is_ok_and(|rel| !rel.starts_with(".git") && (to.is_dir() || priority(rel, macro_dirs).is_some()))
         })
     };
     links
         .iter()
-        .filter(|l| priority(l).is_some() && !is_read(l))
+        .filter(|l| priority(l, macro_dirs).is_some() && !is_read(l))
         .map(|l| l.to_string_lossy().replace('\\', "/"))
         .collect()
 }
 
 /// How much a file matters, or `None` when it is not worth reading.
-pub fn priority(rel: &Path) -> Option<Priority> {
+pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
     let name = rel.file_name()?.to_string_lossy().to_lowercase();
     let path = rel.to_string_lossy().replace('\\', "/").to_lowercase();
     let ext = rel
@@ -242,7 +261,13 @@ pub fn priority(rel: &Path) -> Option<Priority> {
     if build {
         return Some(Priority::Build);
     }
-    SOURCE.contains(&ext.as_str()).then_some(Priority::Other)
+    if !SOURCE.contains(&ext.as_str()) {
+        return None;
+    }
+    if macro_dirs.iter().any(|d| rel.starts_with(d)) {
+        return Some(Priority::Macro);
+    }
+    Some(Priority::Other)
 }
 
 #[cfg(test)]
@@ -263,10 +288,12 @@ mod tests {
     }
 
     #[test]
-    fn build_files_come_first_then_risky_code_in_any_dialect() {
+    fn build_scripts_and_macros_come_first_then_risky_code() {
         let dir = repo(&[
             ("Cargo.toml", "[package]\nname = \"tool\""),
             ("build.rs", "fn main() {}"),
+            ("macros/Cargo.toml", "[lib]\nproc-macro = true"),
+            ("macros/src/lib.rs", "// macro"),
             ("src/BUILD.bazel", "rattle_binary(name = \"tool\")"),
             ("src/main.rs", "fn main() {}"),
             (
@@ -284,7 +311,9 @@ mod tests {
             [
                 "Cargo.toml",
                 "build.rs",
+                "macros/Cargo.toml",
                 "src/BUILD.bazel",
+                "macros/src/lib.rs",
                 "src/net.rt",
                 "src/main.rs",
                 "src/target/x.rs"
@@ -327,18 +356,18 @@ mod tests {
     #[test]
     fn an_install_script_is_build_code_and_a_rust_module_named_install_is_not() {
         for script in ["install", "install.sh", "installer.ps1", "scripts/install.py"] {
-            assert_eq!(priority(Path::new(script)), Some(Priority::Build), "{script}");
+            assert_eq!(priority(Path::new(script), &[]), Some(Priority::Build), "{script}");
         }
-        assert_eq!(priority(Path::new("src/update/install.rs")), Some(Priority::Other));
+        assert_eq!(priority(Path::new("src/update/install.rs"), &[]), Some(Priority::Other));
     }
 
     #[test]
     fn a_build_script_is_build_code_and_a_rust_module_named_build_is_not() {
         for script in ["build.rs", "crates/core/build.rs", "vendor/foo/build.rs"] {
-            assert_eq!(priority(Path::new(script)), Some(Priority::Build), "{script}");
+            assert_eq!(priority(Path::new(script), &[]), Some(Priority::Build), "{script}");
         }
         for module in ["src/config/build.rs", "crates/core/src/build.rs"] {
-            assert_eq!(priority(Path::new(module)), Some(Priority::Other), "{module}");
+            assert_eq!(priority(Path::new(module), &[]), Some(Priority::Other), "{module}");
         }
     }
 
