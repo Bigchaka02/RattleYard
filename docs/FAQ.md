@@ -19,7 +19,7 @@ A free, open-source app store and package manager for programs made with [Rattle
 
 ## Can I use it yet?
 
-Not really. Nothing is released and no catalogue is published. You can [build it from source](INSTALL.md).
+Only by [building it from source](INSTALL.md). Nothing is released and no catalogue is published online. The program has [15 apps](../README.md#the-first-15-apps) built in, on Linux x86-64.
 
 ## Is it made by Anthropic?
 
@@ -42,11 +42,11 @@ RattleYard checks where software comes from, not what it does. Being open source
 - Archives are unpacked with protection against path traversal and symlink tricks.
 - RattleYard never changes or removes a program it did not install, unless you choose to let it manage an app your package manager installed.
 
-The first apps have not been through VirusTotal, a source review, a sandbox or an install test. The full model is in [How RattleYard works](HOW-IT-WORKS.md#security). To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
+The first apps have not been through VirusTotal, a source review or a sandbox. Their installs were tested end to end on one Linux machine, but we never started or vetted the programs. The full model is in [How RattleYard works](HOW-IT-WORKS.md#security). To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
 
 ## Are the apps proved?
 
-That depends on the release, and on what the project says. A program file does not record whether proofs were checked, so RattleYard shows the project's own claim with a link and a quote. No claim means unknown. RattleYard does not repeat the proofs.
+That depends on the release, and on what the project says. A program file does not record whether proofs were checked, so RattleYard shows the project's own claim with a link and a quote. No claim means unknown. RattleYard does not repeat the proofs. A claim is about the Linux x86-64 file only, and the command line and window show no label on other systems.
 
 A proved build rules out undefined behaviour under the assumptions Rattle lists. It does not rule out bugs. With proofs skipped, even safe code can corrupt memory.
 

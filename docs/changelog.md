@@ -4,6 +4,29 @@ What changed, by date. Nothing has been released.
 
 ## 22 December 2026
 
+### Rustyard 0.49.1
+
+- Merged Rustyard v0.49.1 (`447881c`) by following the [guide](guides/upstream-sync.md).
+- RattleYard remembers which apps a package manager had installed before it managed them. `self uninstall --apps` leaves those, and an agent cannot remove them.
+- Added `rattleyard unmanage <app>`, which forgets such an app and leaves it installed.
+- Left out Rustyard's app requests: the page and its voting service.
+
+### Fixes from the first reviews
+
+- `--need proofs-checked` returns only fully checked apps.
+- The proof label speaks only for the Linux x86-64 file and is not shown on other systems. An installed app from another file names the release.
+- A proof claim always needs a quote.
+- `rattleyard-registry build` lists out-of-date proof claims in `stale-claims.md`.
+- Closed gaps in how releases are inspected: see [bug review 1](reviews/bug-review-1.md).
+
+### First catalogue (step 3)
+
+- Added 15 apps with proof claims (13 once `rattle-plot`'s is removed), and a first index made by hand without GitHub's API.
+- Unknown star counts are hidden; `stars` in app records can be `null`.
+- Examples and featured apps are Rattle's own: jq, gzip, Hugo, Mermaid CLI.
+- A catalogue that cannot be refreshed is reported calmly.
+- `cargo xtask e2e` tests `rjq`, `gz` and `mojian`.
+
 ### Rattle rules (step 2)
 
 - The registry recognises Rattle programs from the released file and refuses apps with none. GitHub's language share is gone.

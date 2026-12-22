@@ -10,7 +10,7 @@ RattleYard speaks the [Model Context Protocol](https://modelcontextprotocol.io),
 | **Needs** | RattleYard installed | Nothing |
 | **Available** | Build RattleYard from source | Not deployed |
 
-No catalogue is published yet.
+No catalogue is published online yet. The local server uses the one built into RattleYard.
 
 ## Local MCP server
 
@@ -71,7 +71,7 @@ Both servers search and compare apps by feature, the same way. Turning words int
 
 - `resolve_features` shows how the user's words read: `features` they name, `without` for features they ask to leave out ("without ai"), and `other_words`. Empty `text` gives empty lists. A query that is exactly a program's name names no features.
 - In a search, words that name a feature already rank apps: those known to have it higher, and those known to lack it or only planning it lower. `features.read` lists them. Features the words ask to leave out are in `features.read_without`, and apps known to have them rank lower. Neither leaves an app out.
-- `need` is strict: only apps known to have every needed feature, at least in part, are listed. Both servers tell agents to put feature words in `query` and use `need` only when the user insists. `without` leaves out apps known to have a feature. Both take ids, names or aliases as a JSON array, at most 10 each, and cannot name the same feature. `query` may be empty when `need` is given.
+- `need` is strict: only apps known to have every needed feature, at least in part, are listed. For `proofs-checked`, in part is not enough. Both servers tell agents to put feature words in `query` and use `need` only when the user insists. `without` leaves out apps known to have a feature. Both take ids, names or aliases as a JSON array, at most 10 each, and cannot name the same feature. `query` may be empty when `need` is given.
 - An app with no claim yet for a needed feature is unknown, not missing. It is left out and counted in `features.unknown_left_out`, and with `include_unknown: true` it is listed after the others.
 - Each result has `coverage` when features were asked for: the ids it `has`, has `partly`, `lacks`, has `planned`, or that are `unknown`. The local server reads claims for this computer's system, the remote one for `os` when it is given.
 - `compare_apps` takes up to 30 `features`, or compares every feature any of the apps has a claim for. A `null` state means unknown. Each cell's `evidence` quotes the project's own page, and `checked` is `null` until a person has checked the claim.

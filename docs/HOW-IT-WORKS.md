@@ -25,14 +25,14 @@ registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one condi
 ```
 
 1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, reads the Linux x86-64 programs to see that [Rattle compiled them](#rattle-programs), checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response.
-2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. A Linux file with `linux-rattle` in its name is preferred over other builds of the same app. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
+2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. A Linux file whose platform part ends in `linux-rattle` is preferred over other builds of the same app. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place. A receipt records every file RattleYard created. Uninstall removes those files, and only if they are inside RattleYard's own directories.
 
 ## Rattle programs
 
 ### Compiled by Rattle
 
-The registry looks at the released program, not at GitHub's language list ([decision 0002](decisions/0002-recognise-rattle-from-the-program.md)). It downloads the file that Linux x86-64 installs, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Nothing is run. The answer is reused until the version or the files change.
+The registry looks at the released program, not at GitHub's language list ([decision 0002](decisions/0002-recognise-rattle-from-the-program.md)). It downloads the file that Linux x86-64 installs, checks its published SHA-256 when there is one, unpacks it and reads each program it would put on PATH. Nothing is run. The answer is reused only while the release, the download and the program list stay the same.
 
 | Kind | Meaning | In records |
 |---|---|---|
@@ -40,7 +40,7 @@ The registry looks at the released program, not at GitHub's language list ([deci
 | Mixed | Every program was compiled by Rattle, at least one joined with C or Rust code | `mixed` |
 | Partly Rattle | Some programs are not Rattle's. Listed and labelled, and Molt never suggests it | `partly` |
 
-An app with no Linux x86-64 download, a download the registry cannot open, or no program that Rattle compiled is refused. An app already listed then keeps its previous release, and a maintainer is told. This shows what compiled a program, not that it is safe, and it could be forged.
+An app with no Linux x86-64 download, a download the registry cannot open, no program that Rattle compiled, or a program with a name RattleYard does not accept is refused. A download too large to read (over 1 GiB unpacked, or a program over 256 MB) gets no answer and is not offered. An app already listed then keeps its previous release, and a maintainer is told. This shows what compiled a program, not that it is safe, and it could be forged.
 
 ### Processor
 
@@ -57,7 +57,7 @@ Each app shows one of four labels, from a [claim the project makes](../CONTRIBUT
 | No proofs | The project says proofs were skipped |
 | Proofs unknown | No claim, a claim about another release, or programs not looked at yet |
 
-The label and its note appear in `rattleyard search` and `info`, on cards and app pages in the window and on the website, and in `--json`, the API and MCP. An install plan also shows the note unless the label is Proofs checked. For a file for another system, the plan says another compiler built it. For a package manager, it says the proofs are unknown. The label never blocks an install.
+The status is about the Linux x86-64 file only. The label and its note appear in `rattleyard search` and `info`, on cards and app pages in the window and on the website, and in `--json`, the API and MCP. The command line and window show no label on other systems. For an installed app that did not come from the file that was looked at, the label names the release, as in "Proofs checked in 0.3.0". An install plan also shows the note unless the label is Proofs checked. For a file for another system, the plan says another compiler built it. For a different file from the one looked at, and for a package manager, it says the proofs are unknown. Updates through a package manager get the same note and processor check. The label never blocks an install.
 
 ### No Cargo
 
@@ -65,7 +65,7 @@ RattleYard does not build apps from source. Manifests that name Cargo packages a
 
 ## Search
 
-The app and `rattleyard search` search the registry on your computer. The website is built to run the same search code in the browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("vscode", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
+The app and `rattleyard search` search the registry on your computer. The website is built to run the same search code in the browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("jq", "gzip") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
 
 ### Features
 
@@ -95,7 +95,7 @@ Search also reads features from the words, such as GPU rendering in "terminal wi
 
 - **Unknown is never "no".** An app with no claim for a needed feature is left out and counted: "21 more apps have no claim yet for Vim keybindings: unknown, not missing." Asking to include them lists them after the others.
 - Several needed features must all be there, and apps that fully have them come first. At most 10 at a time.
-- Proofs checked works as a feature too. `--need proofs-checked` also lists Partly proved apps, after the fully checked ones, and counts an out-of-date claim as unknown.
+- Proofs checked works as a feature too. `--need proofs-checked` lists only fully checked apps, not Partly proved ones, and counts an out-of-date claim as unknown. It is about Linux only.
 - `--without` keeps apps with no claim. A feature cannot be both needed and left out.
 - A name that is not a feature is refused with the closest ids.
 - A claim limited to some systems counts only there: the app, the website and the CLI read claims for your system (or the one picked under "Works on"), the API and remote MCP server for `os`.
@@ -138,7 +138,7 @@ RattleYard never installs a package manager, and never asks you to. The Windows 
 - Downloads only over HTTPS from the sources in the registry; redirects to plain HTTP are refused.
 - Every download is checked, strongest evidence first, and the result is shown before and after installing:
   - **Publisher checksum**: matched a checksum file the project published with the release.
-  - **Registry checksum**: matched a SHA-256 pinned in the manifest (for fixed-URL downloads).
+  - **Registry checksum**: matched a SHA-256 pinned in the manifest (for fixed-URL downloads). Until the first Registry run, it is also what you see where the built-in index holds the registry's own hash of a file in place of GitHub's.
   - **GitHub upload digest**: matched the SHA-256 GitHub recorded at upload. This proves the file was not changed in transit; it does not prove who built it.
   - **Unverified**: no checksum exists. You are told so before you approve.
   
@@ -150,9 +150,9 @@ RattleYard never installs a package manager, and never asks you to. The Windows 
 - Elevation only happens where the platform requires it (system installers, `pkexec` for system package managers), through the operating system's own prompt.
 - The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
 
-**What happens after an application is accepted.** Projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage. The [checks](../CONTRIBUTING.md#how-a-new-app-is-checked) they rely on have not run yet: the first apps have not been through VirusTotal, a source review, a sandbox or an install test.
+**What happens after an application is accepted.** Projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage. The [checks](../CONTRIBUTING.md#how-a-new-app-is-checked) they rely on have not run yet: the first apps have not been through VirusTotal, a source review or a sandbox.
 
-- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. A new project's later release without a Verified build is offered only when VirusTotal has found its files clean. Before installing one, RattleYard shows what it knows: stars, age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
+- **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. A new project's later release without a Verified build is offered only when VirusTotal has found its files clean; this is being widened to every new release ([decision 0008](decisions/0008-scan-every-new-release.md)). Before installing one, RattleYard shows what it knows: stars (left out when not known), age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
 - **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file RattleYard downloads for the offered release is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. Otherwise it is labelled **Unverified build**, or **Large repo** for a repository with at least 10,000 stars that is more than a year old. Applications installed only through package managers have neither label.
 - **Upstream changes are held.** The registry records each repository's and owner's GitHub ids. If a repository is deleted and re-created, moves to another owner, or a file in a release is replaced under the same version, the application stays at the release the registry already offered, and the workflow opens an issue for a maintainer.
 - **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index. RattleYard refuses to install them and does not offer them as updates. If you already have one, My apps and `rattleyard list`, `install`, `update` and `sync` say so and why. RattleYard never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
@@ -272,7 +272,8 @@ Set `RATTLEYARD_HOME` to keep everything in one directory (portable mode). `ratt
 - **Package managers follow their own releases.** Pulled versions apply to downloads RattleYard picks from GitHub. A package manager installs whatever version it offers; only pulling a whole application stops those installs.
 - **Signatures are not verified**, only checksums.
 - **Setup programs finish outside RattleYard.** For DEB and RPM (and MSI, setup `.exe` and PKG) you complete the installation, and later the removal, in the system's own windows.
-- **The checks have not run.** No VirusTotal scan, source review, sandbox run or install test has been done for RattleYard.
+- **The checks have not run.** No VirusTotal scan, source review, sandbox run or Compat install test has been done for RattleYard. Installs of the first apps were tested on one Linux machine, without starting the programs.
+- **The built-in index was made by hand.** It has no stars, GitHub ids, icons or build provenance until the first Registry run.
 - **Proofs are not repeated.** Proof status is what the project says.
 - **Molt can miss programs** that its [list](../registry/incumbents.toml) does not name.
 - **Some logos are missing.** An app with none shows a letter until its manifest names an `icon`.

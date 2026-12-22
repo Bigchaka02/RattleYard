@@ -28,16 +28,14 @@ Rattle is recognised from the released program, not from GitHub's language list 
 
 - there is no Linux x86-64 download. A package manager package does not count,
 - the download is an AppImage, `.deb`, `.rpm` or another format it cannot open,
-- it finds no program in it, or none that Rattle compiled.
+- it finds no program in it, or none that Rattle compiled,
+- a program in it has a name RattleYard does not accept.
+
+A download that unpacks to more than 1 GiB, or a program over 256 MB, gets no answer, so that release is not offered.
 
 An app that was already listed keeps its previous release when a new one fails this, and a maintainer is told. A `library` or `framework` is never installed, so it is not checked this way.
 
-Left out of the first catalogue on purpose:
-
-- tools for Rattle that are written in Rust,
-- an app that shares its name with a well-known product,
-- an app that ships someone else's characters,
-- apps that need extra runtimes to work.
+Some apps were left out of the first catalogue on purpose ([decision 0009](docs/decisions/0009-first-catalogue-left-out.md)).
 
 ### Steps
 
@@ -86,7 +84,7 @@ It fails when it finds no program that Rattle compiled. It accepts formats by co
 
 ### How a new app is checked
 
-The check is inherited from Rustyard and adapted to Rattle. It has not run for RattleYard, and its workflow is still being updated to match the code. **The first apps have not been through VirusTotal, a source review, a sandbox or an install test.**
+The check is inherited from Rustyard and adapted to Rattle. It has not run for RattleYard, and its workflow is still being updated to match the code. **The first apps have not been through VirusTotal, a source review or a sandbox.** The check is to get a manual start that takes app ids, so that they go through it before anything is public.
 
 A pull request that adds an app gets:
 
@@ -102,7 +100,7 @@ A pull request that adds an app gets:
 
 What does not stop a listing is noted for the reader and the maintainer. The checks read the source and download the files. None of them builds or proves the code.
 
-A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. A later release of a new project without a verified build is offered only once VirusTotal has found its files clean.
+A repository is **established** when it has 1,000 or more stars, or 100 or more stars and is at least 6 months old. Every other app is labelled **New project**. A later release of a new project without a verified build is offered only once VirusTotal has found its files clean. This is being widened to every new release ([decision 0008](docs/decisions/0008-scan-every-new-release.md)).
 
 ### Verified build
 
@@ -112,7 +110,7 @@ A verified build says where a file came from. It says nothing about proofs.
 
 ## Proof status
 
-A program file does not record whether its proofs were checked. So RattleYard shows what the project says, and nothing more ([decision 0003](docs/decisions/0003-proof-status-is-a-sourced-claim.md)).
+A program file does not record whether its proofs were checked. So RattleYard shows what the project says, and nothing more ([decision 0003](docs/decisions/0003-proof-status-is-a-sourced-claim.md)). The status is about the Linux x86-64 file only: the command line and window show no label on other systems.
 
 ### The claim
 
@@ -131,7 +129,7 @@ quote = "Release binaries are built by CI with every proof checked and ship with
 | --- | --- |
 | `state` | `yes`: the release was built with all its proofs checked. `partial`: only part of it was. `no`: proofs were skipped |
 | `version` | The release the claim is about, such as `v0.3.0`. Required |
-| `source`, `evidence`, `quote`, `checked`, `note`, `os` | As for [other claims](#write-a-claim). A claim with `os` counts only if it includes `linux`. A `note` is shown after RattleYard's own |
+| `source`, `evidence`, `quote`, `checked`, `note`, `os` | As for [other claims](#write-a-claim), except that a `quote` is always needed, also with `source = "maintainer"`. A claim with `os` counts only if it includes `linux`. A `note` is shown after RattleYard's own |
 
 Rules:
 
@@ -152,7 +150,9 @@ The drafting tool never writes this claim. A person decides.
 | `no` | Any | No proofs |
 | None | Any | Proofs unknown |
 
-A claim for another release than the one offered also gives **Proofs unknown**, with a note such as "Checked for v0.3.0; not looked at for v0.4.0 yet." So does a `yes` for programs that have not been looked at yet. `rattleyard-registry check` lists claims that are out of date.
+A claim for another release than the one offered also gives **Proofs unknown**, with a note such as "Checked for v0.3.0; not looked at for v0.4.0 yet." So does a `yes` for programs that have not been looked at yet. `rattleyard-registry check` lists claims that are out of date. `rattleyard-registry build` also writes them to `stale-claims.md`, next to the index, and the Registry workflow is set to show them in its run summary. No issue is opened for them.
+
+For an installed app, the label is shown as it stands only when the install came from the very file that was looked at. Otherwise it names the release, as in "Proofs checked in 0.3.0". An install plan for another file than that one, such as a `.deb`, says "Proofs unknown".
 
 A proved build rules out undefined behaviour under the assumptions Rattle lists. It does not rule out bugs. RattleYard does not repeat the proofs. Proof status never blocks an install. It is also not the [Verified build](#verified-build) badge, which is about where a file came from.
 
@@ -178,7 +178,7 @@ quote = "The exact words from that page."
 | `state` | `yes`, `partial`, `plugin` (with a plugin for the app), `planned` or `no` |
 | `source` | `extracted` for words read from the project's pages, by you or by an AI. `author` when you make the app. `upstream` for the project's own metadata, such as its GitHub topics or description. `maintainer` is for RattleYard's maintainers |
 | `evidence` | An https page in the app's GitHub repository, or on a site listed in `sites`, at most 300 characters. Link to a commit rather than a branch |
-| `quote` | The words on that page, word for word, on one line of at most 240 characters. Needed unless `source = "maintainer"` |
+| `quote` | The words on that page, word for word, on one line of at most 240 characters. Needed unless `source = "maintainer"`. A [proof claim](#proof-status) always needs one |
 | `checked` | The day a person opened the page and agreed, as `YYYY-MM-DD`. Leave it out otherwise |
 | `note` | Optional: one plain line of at most 240 characters |
 | `os` | Optional: the systems it holds on when not all (`windows`, `macos`, `linux`) |

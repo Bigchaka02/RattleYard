@@ -2,7 +2,7 @@
 
 RattleYard's catalog is meant for scripts and agents in two forms: a search API, and the whole registry as static JSON files. Neither needs a key or an account, and both allow any origin.
 
-**Neither is deployed.** `rattleyard.example` and `api.rattleyard.example` are placeholder addresses that do not work, and no catalogue is published yet.
+**Neither is deployed.** `rattleyard.example` and `api.rattleyard.example` are placeholder addresses that do not work, and no catalogue is published online yet.
 
 - [REST API](#rest-api)
 - [Data files](#data-files)
@@ -47,7 +47,7 @@ Records carry `"schema": 1`. Within a schema version, fields are only added, nev
 
 ## Rattle and proof fields
 
-Every app record has both.
+Every app record has both. They describe the Linux x86-64 file only.
 
 | Field | What it holds |
 |---|---|
@@ -74,7 +74,9 @@ Every app record has both.
 - Show the `note` with the label. It says what the status does and does not mean, and may carry a remark from the claim.
 - `unknown` is not `skipped`. It also covers a claim about an earlier release, and then `evidence` is set.
 - `evidence` is the project's page that says so. RattleYard does not check proofs itself.
-- The feature `proofs-checked` follows the status: `checked` is `yes`, `partly` is `partial`, `skipped` is `no`, and `unknown` leaves the feature out. So `need=proofs-checked` also returns partly proved apps, after the checked ones.
+- The feature `proofs-checked` follows the status: `checked` is `yes`, `partly` is `partial`, `skipped` is `no`, and `unknown` leaves the feature out. `need=proofs-checked` returns only fully checked apps, not partly proved ones. The feature answers nothing for Windows or macOS.
+
+`stars` can be `null`: not known. Do not read it as zero.
 
 The records have no `rattle_percent`, `partly_rattle` or `advisories` fields, which Rustyard's have. The contract is [`site/openapi.json`](../site/openapi.json).
 
@@ -98,7 +100,7 @@ Words in `q` that name a feature, by its id, name or an alias ("gpu", "vi mode",
 
 | Parameter | What it does |
 |---|---|
-| `need` | Keeps only apps known to have every feature named, at least in part. Apps that have them all fully come first, then those that have some only in part or with a plugin. `q` may be left out; the apps then come in the order of an empty search. |
+| `need` | Keeps only apps known to have every feature named, at least in part (`proofs-checked` needs all of it). Apps that have them all fully come first, then those that have some only in part or with a plugin. `q` may be left out; the apps then come in the order of an empty search. |
 | `without` | Leaves out apps known to have the feature. Apps with no claim yet for it stay. |
 | `include_unknown` | `true` also lists apps with no claim yet for a needed feature, after the others. |
 

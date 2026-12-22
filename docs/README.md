@@ -8,6 +8,7 @@ RattleYard is early and not launched. Pages that mention a website, an API addre
 |---|---|
 | [Plan](plan/README.md) | Objective, steps with their status, what is left for launch |
 | [Changelog](changelog.md) | What changed, by date |
+| [Reviews](reviews/README.md) | What the reviews found and what was done |
 | [Product](PRODUCT.md) | Who it is for, what it shows, its principles and brand |
 | [Architecture](architecture/README.md) | Crates, data flow, and where the Rattle-specific code is |
 
@@ -22,6 +23,8 @@ RattleYard is early and not launched. Pages that mention a website, an API addre
 | [0005](decisions/0005-no-cargo.md) | No Cargo |
 | [0006](decisions/0006-asleep-until-launch.md) | Asleep until launch |
 | [0007](decisions/0007-own-name-and-look.md) | Own name and look |
+| [0008](decisions/0008-scan-every-new-release.md) | Every new release is scanned before it is offered |
+| [0009](decisions/0009-first-catalogue-left-out.md) | First catalogue: what was left out and why |
 
 ## Use
 

@@ -22,7 +22,7 @@ Details for working on RattleYard's code. Start with [CONTRIBUTING.md](../CONTRI
 
 - `set-version <version>`: writes a new version number.
 - `packages`: builds the `.deb` and `.rpm` ([packaging/README.md](../packaging/README.md#linux-packages)).
-- `e2e <path-to-rattleyard>`: installs, updates and removes real apps with a built RattleYard. It needs a published catalogue with those apps, so it does not pass yet. Set `RATTLEYARD_HOME` to keep it away from your own installs.
+- `e2e <path-to-rattleyard>`: searches, installs, updates and removes `rjq`, `gz` and `mojian` with a built RattleYard, and runs `molt`. It downloads from GitHub and never starts an installed program. `replace` and `restore` are tried only when `CI` is set, because they edit your shell profile. Set `RATTLEYARD_HOME` to keep it away from your own installs.
 - `macos-app`: builds the macOS app bundle, below.
 - `site-web`: builds the website's browser code as WebAssembly: `site` for every page, and `home`, with the search, for the front page.
 
@@ -70,7 +70,11 @@ Nothing has been released. The first release will be Linux x86-64.
 
 Every binary contains a registry index, so that a first start without a network shows the catalogue. `crates/core/build.rs` embeds the committed `registry/index.json`, which tests, development builds and builds from source use. To embed another one, set `RATTLEYARD_INDEX` to its absolute path when building.
 
-At the end of step 2 the committed index has no apps; step 3 adds the first ones.
+The committed index holds the first 15 apps. It was first made by hand, without GitHub's API, so it has no stars, GitHub ids, icons, donation links or build provenance. The first Registry run replaces it ([what to remove then](plan/README.md#remove-after-the-first-registry-run)).
+
+## Pages we own
+
+`CONTRIBUTING.md` and `docs/*.md` are ours alone. The import from Rustyard no longer brings upstream's versions, so a change there that matters to us is carried over by hand.
 
 ## Detection tests
 
