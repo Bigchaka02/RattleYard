@@ -4,11 +4,12 @@ Upstream-Contact: https://github.com/Bigchaka02/RattleYard/issues
 Source: https://github.com/Bigchaka02/RattleYard
 
 Files: *
-Copyright: 2026 The RattleYard contributors
+Copyright: 2026 Bigchaka02
+           2026 The Rustyard contributors
 License: MIT
 
 Files: usr/share/icons/*
-Copyright: 2026 The RattleYard contributors
+Copyright: 2026 Bigchaka02
 License: MIT
 Comment: The RattleYard logo.
 
