@@ -2,9 +2,10 @@
 //! programs only, and only the file itself tells (see `rattle`), so the one
 //! that Linux x86-64 installs is downloaded and its programs are read. None
 //! is ever run. VirusTotal is asked about the same file, so that no release is
-//! offered that it flags or has not scanned: most Rattle apps are young, and
-//! their files were often uploaded by hand. A release that was looked at
-//! before is neither downloaded nor asked about again.
+//! offered before it was scanned, or when Microsoft Defender or more than two
+//! other engines flag it (`Scan::clean`, as for a new app): most Rattle apps
+//! are young, and their files were often uploaded by hand. A release that was
+//! looked at before is neither downloaded nor asked about again.
 
 use super::audit::{Check, Outcome, plain};
 use super::reconcile::release_blocked;
@@ -524,13 +525,16 @@ mod tests {
     #[test]
     fn a_new_release_is_offered_once_its_scan_is_clean() {
         let (before, none) = (listed(), Policy::default());
-        let (m, _) = scanned("v2", &before, &none, flagged(0), 9);
-        assert_eq!(m.resolved[0].app.meta.latest_version.as_deref(), Some("v2"));
+        // One or two engines are often wrong, so clean allows for them.
+        for engines in [0, 2] {
+            let (m, _) = scanned("v2", &before, &none, flagged(engines), 9);
+            assert_eq!(m.resolved[0].app.meta.latest_version.as_deref(), Some("v2"));
+        }
 
-        let (m, _) = scanned("v2", &before, &none, flagged(9), 9);
+        let (m, _) = scanned("v2", &before, &none, flagged(3), 9);
         assert!(m.resolved.is_empty() && m.kept.is_empty());
         assert!(
-            m.failed[0].1.contains("(9 of 60 engines)") && m.failed[0].1.contains("app = \"tool\" version = \"v2\""),
+            m.failed[0].1.contains("(3 of 60 engines)") && m.failed[0].1.contains("app = \"tool\" version = \"v2\""),
             "{:?}",
             m.failed
         );
