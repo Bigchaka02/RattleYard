@@ -1,10 +1,11 @@
 //! An application's own page.
 
-use crate::cards::{Place, card, flags, relation_badge, tile};
+use crate::cards::{card, flags, proof_class, relation_badge, tile};
 use crate::downloads::{buttons, sources};
 use crate::get_page::get_panel;
 use crate::layout::{breadcrumbs, icon, json_ld, layout, pixel, shelf_head, star_count, trail};
-use crate::rattleyard::{REPO, SITE, TO_REPO, own_stars};
+use crate::proofs::proof_link;
+use crate::rattleyard::{REPO, SITE, TO_REPO, has_address, own_stars};
 use crate::static_files::{BADGE, asset};
 use crate::text::{
     category_name, esc, kind_name, license, listed, month, plain, short_date, stars, systems, time, updated_at,
@@ -70,14 +71,9 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
         ));
     }
     if m.kind == Kind::Application && !systems.is_empty() {
-        let missing: Vec<&str> = ["Windows", "Mac", "Linux"]
-            .into_iter()
-            .filter(|s| !systems.contains(s))
-            .collect();
-        let mut answer = format!("{name} works on {}.", listed(&systems));
-        if !missing.is_empty() {
-            let _ = write!(answer, " We found no version for {}.", listed(&missing));
-        }
+        let answer = format!(
+            "{name} works on Linux on x86-64, with a processor from about 2013 or later (AVX2). On Windows it runs inside WSL2. There is no version for Macs."
+        );
         qa.push((format!("Does {name} work on Windows, Mac and Linux?"), answer));
         let mut answer = format!(
             "Download it with the button on this page. Or get RattleYard, search for {name} and click Install; RattleYard then tells you when there is a new version."
@@ -197,9 +193,10 @@ fn donate(app: &App) -> String {
     out
 }
 
-/// The badge snippet, for the people who make the app.
+/// The badge snippet, for the people who make the app. It holds the site's
+/// address, so there is none before the site has one.
 fn listed_on(app: &App) -> String {
-    if app.manifest.repository.trim_end_matches('/').eq_ignore_ascii_case(REPO) {
+    if !has_address() || app.manifest.repository.trim_end_matches('/').eq_ignore_ascii_case(REPO) {
         return String::new();
     }
     let name = esc(&app.manifest.name);
@@ -219,34 +216,44 @@ fn listed_markdown(app: &App) -> String {
     format!("[![Listed on RattleYard]({SITE}/{BADGE})]({SITE}/apps/{}/)", app.id())
 }
 
+/// What is known of the proofs: the label, what it means for this release,
+/// how the program was built, and the project's own words.
+fn proof_panel(app: &App) -> String {
+    let Some(proof) = proof::of(app) else {
+        return String::new();
+    };
+    let built = app
+        .rattle()
+        .map(|kind| format!(r#"<span class="built">{}</span>"#, esc(kind.label())))
+        .unwrap_or_default();
+    let mut out = format!(
+        "<section class=\"proof {}\"><p class=\"row\">{}{built}</p><p>{}</p>",
+        proof_class(proof.status),
+        proof_link(app),
+        esc(&proof.note)
+    );
+    if let Some(source) = proof.evidence.filter(|e| e.starts_with("https://")) {
+        let said = match &proof.quote {
+            Some(q) => format!("\u{201c}{}\u{201d}", esc(q)),
+            None => "What the project says".to_string(),
+        };
+        let _ = write!(
+            out,
+            r#"<p class="said"><span class="sr">The project says: </span><a href="{}" rel="nofollow noopener">{said}</a></p>"#,
+            esc(&source)
+        );
+    }
+    out.push_str("</section>\n");
+    out
+}
+
 /// Said before the download buttons, so it is read before installing.
 pub(super) fn callouts(app: &App) -> String {
     let mut out = String::new();
     if let Some(note) = app.partial_rattle_note() {
         let _ = writeln!(out, "<p class=\"callout part\">{}</p>", esc(&note));
     }
-    if let Some(proof) = proof::of(app) {
-        let class = match proof.status {
-            proof::Status::Checked => "part",
-            proof::Status::Skipped => "warn",
-            proof::Status::Partly | proof::Status::Unknown => "plain",
-        };
-        let source = proof.evidence.filter(|e| e.starts_with("https://"));
-        let source = source
-            .map(|e| {
-                format!(
-                    r#" <a href="{}" rel="nofollow noopener">What the project says</a>"#,
-                    esc(&e)
-                )
-            })
-            .unwrap_or_default();
-        let _ = writeln!(
-            out,
-            "<p class=\"callout {class}\"><strong>{}.</strong> {}{source}</p>",
-            esc(&proof.label),
-            esc(&proof.note)
-        );
-    }
+    out.push_str(&proof_panel(app));
     if let Some(note) = app.new_project_note() {
         let _ = writeln!(
             out,
@@ -312,7 +319,7 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
 "#,
         trail(&steps),
         tile(app),
-        flags(app, Place::Page),
+        flags(app),
         esc(app.description()),
         chips.join("")
     );
@@ -346,7 +353,7 @@ pub(super) fn app_page(index: &Index, app: &App) -> String {
         fact("GitHub stars", stars(n));
     }
     if let Some(kind) = app.rattle() {
-        fact("Compiled by Rattle", kind.label().to_string());
+        fact("Built with", kind.label().to_string());
     }
     if let Some(d) = app.meta.released_at.as_deref().and_then(short_date) {
         fact("Released", d);
@@ -549,34 +556,49 @@ mod tests {
     }
 
     #[test]
-    fn app_pages_give_their_makers_a_badge_that_links_back() {
+    fn an_app_page_offers_no_badge_before_the_site_has_an_address() {
         let index = Index::parse(sample().as_bytes()).unwrap();
-        let html = app_page(&index, index.app("ripgrep").unwrap());
-        assert!(html.contains("Made ripgrep?"));
-        let img = format!(
-            r#"<img src="{}" width="116" height="20" alt="Listed on RattleYard">"#,
-            asset(BADGE)
-        );
-        assert!(html.contains(&img));
-        assert!(html.contains(
-            "[![Listed on RattleYard](https://rattleyard.example/badge.svg)](https://rattleyard.example/apps/ripgrep/)"
-        ));
-        let mut ours = index.app("ripgrep").unwrap().clone();
-        for repository in [REPO.to_string(), format!("{REPO}/")] {
-            ours.manifest.repository = repository;
-            assert_eq!(listed_on(&ours), "");
-        }
+        let app = index.app("ripgrep").unwrap();
+        assert_eq!(listed_on(app).is_empty(), !has_address());
+        assert!(listed_markdown(app).ends_with("/apps/ripgrep/)"));
     }
 
     #[test]
-    fn the_badge_promises_installs_only_for_apps_rattleyard_installs() {
-        let index = Index::parse(sample().as_bytes()).unwrap();
-        let mut library = index.app("ripgrep").unwrap().clone();
-        assert!(listed_on(&library).contains("install and update ripgrep"));
-        library.manifest.kind = Kind::Library;
-        let panel = listed_on(&library);
-        assert!(panel.contains("Made ripgrep?"));
-        assert!(!panel.contains("install"));
+    fn an_app_page_shows_the_label_the_projects_words_and_how_it_was_built() {
+        let mut index = Index::parse(sample().as_bytes()).unwrap();
+        let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        let page = |index: &Index| app_page(index, index.app("ripgrep").unwrap());
+        app.meta.latest_version = Some("v1.0.0".into());
+        app.meta.rattle = Some(rattleyard_core::rattle::Download::example(
+            rattleyard_core::rattle::Kind::Native,
+        ));
+        app.meta.features = vec![Claim {
+            feature: proof::FEATURE.into(),
+            state: State::Yes,
+            source: rattleyard_core::features::Source::Extracted,
+            evidence: EVIDENCE.into(),
+            quote: Some("every proof <checked>".into()),
+            checked: None,
+            note: None,
+            os: Vec::new(),
+            version: Some("v1.0.0".into()),
+        }];
+        let html = page(&index);
+        assert!(
+            html.contains(r#"<a class="state yes" href="/proofs/" title="What this label means">Proofs checked</a><span class="built">Rattle, native</span>"#),
+            "{html}"
+        );
+        assert!(html.contains(&format!(
+            "<a href=\"{EVIDENCE}\" rel=\"nofollow noopener\">\u{201c}every proof &lt;checked&gt;\u{201d}</a>"
+        )));
+        let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        app.meta.latest_version = Some("v2.0.0".into());
+        let html = page(&index);
+        assert!(
+            html.contains("Checked for v1.0.0; not looked at for v2.0.0 yet."),
+            "{html}"
+        );
+        assert!(!html.contains("every proof"), "words about another release");
     }
 
     #[test]

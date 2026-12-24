@@ -30,12 +30,12 @@ mod layout;
 mod people;
 #[path = "rattleyard-site/pictures.rs"]
 mod pictures;
+#[path = "rattleyard-site/proofs.rs"]
+mod proofs;
 #[path = "rattleyard-site/rattleyard.rs"]
 mod rattleyard;
 #[path = "rattleyard-site/shelves.rs"]
 mod shelves;
-#[path = "rattleyard-site/star_chart.rs"]
-mod star_chart;
 #[path = "rattleyard-site/static_files.rs"]
 mod static_files;
 #[cfg(test)]

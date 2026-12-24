@@ -170,7 +170,7 @@ impl RattleYard {
         }
         pages = pages
             .push(link(
-                pixels::FLAME,
+                pixels::SNAKE,
                 self.molt_label(),
                 on_page(Page::Molt),
                 Message::Nav(Page::Molt),

@@ -46,6 +46,8 @@ LEAVE_OUT = [
     # App requests and votes: a service that Rustyard runs and RattleYard does not.
     "votes-worker/",
     "crates/core/src/failed_search.rs", "crates/core/src/bin/rustyard-site/requests.rs",
+    # The chart of a project's stars over time.
+    "crates/core/src/bin/rustyard-site/star_chart.rs", "crates/xtask/tests/star_history.rs",
     # Written anew for RattleYard and kept up by hand: see the guide on what to read upstream.
     # The scripts that the workflows call, in .github and .github/app-check, still come from there.
     "CONTRIBUTING.md", "docs/*.md", "packaging/README.md", "worker/README.md", "crates/xtask/src/e2e.rs",

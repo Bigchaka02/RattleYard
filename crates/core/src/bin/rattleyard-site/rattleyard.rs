@@ -1,5 +1,5 @@
-//! Facts about RattleYard itself: its addresses, how to install it, its newest
-//! release and its stars.
+//! Facts about RattleYard itself: its addresses, its newest release and its
+//! stars.
 
 use rattleyard_core::platform::{Arch, Os, Platform};
 use rattleyard_core::registry::Index;
@@ -12,110 +12,36 @@ pub(super) const REPO: &str = "https://github.com/Bigchaka02/RattleYard";
 /// Every page sends no referrer. Links to RattleYard's repository send the
 /// origin alone, never the page, so GitHub's traffic page can count the site.
 pub(super) const TO_REPO: &str = r#"referrerpolicy="origin""#;
-/// The Windows install command on the Get page; nothing in it needs escaping.
-pub(super) const INSTALL_LINE: &str = "irm https://rattleyard.example/install.ps1 | iex";
 pub(super) const SAFETY: &str = "RattleYard checks where software comes from, not what it does. Being open source or written in Rattle does not make software safe.";
 pub(super) const PRIVACY: &str =
     "No accounts, cookies or tracking. Search runs in your browser and nothing you type leaves it.";
-/// What directories should file RattleYard under as "an alternative to".
-pub(super) const REPLACES: &str = "Mac App Store, Microsoft Store or Setapp";
+/// The systems RattleYard and its apps run on.
+pub(super) const RUNS_ON: &str = "Linux on x86-64; on Windows, inside WSL2";
 
-pub(super) struct InstallMethod {
-    pub(super) os: Option<Os>,
-    pub(super) system: &'static str,
-    pub(super) how: &'static str,
-    pub(super) ready: bool,
-    pub(super) waiting_for: &'static str,
+/// How to build RattleYard, for as long as it has no release: what the window
+/// needs on Debian and Ubuntu, then RattleYard.
+pub(super) const BUILD: [&str; 2] = [
+    "sudo apt install libxkbcommon-dev libwayland-dev",
+    "cargo install --locked --git https://github.com/Bigchaka02/RattleYard rattleyard",
+];
+pub(super) const NEEDS: &str = "Linux on x86-64 and Rust 1.89 or later";
+
+/// Whether the site has an address of its own yet: `.example` is a
+/// placeholder that leads nowhere, so nothing asks people to copy it.
+pub(super) fn has_address() -> bool {
+    !SITE.ends_with(".example")
 }
 
-/// How to install RattleYard itself, as llms.txt states it. A test holds the
-/// README's install table to the same `ready` values, so flip one in both.
-pub(super) const INSTALL: [InstallMethod; 11] = [
-    InstallMethod {
-        os: Some(Os::Macos),
-        system: "macOS 11 or later",
-        how: "`brew install --cask Bigchaka02/tap/rattleyard`",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: None,
-        system: "macOS and Linux, command line only",
-        how: "`curl -fsSL https://rattleyard.example/install.sh | sh`",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: None,
-        system: "macOS and Linux with Homebrew, command line only",
-        how: "`brew install Bigchaka02/tap/rattleyard-cli`",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: Some(Os::Windows),
-        system: "Windows 10 and 11",
-        how: "the setup from https://rattleyard.example/get/, or `irm https://rattleyard.example/install.ps1 | iex` in PowerShell",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: Some(Os::Windows),
-        system: "Windows 10 and 11",
-        how: "through Scoop, `scoop bucket add rattleyard https://github.com/Bigchaka02/scoop-bucket`, then `scoop install rattleyard/rattleyard`",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: Some(Os::Windows),
-        system: "Windows 10 and 11",
-        how: "`winget install RattleYard.RattleYard`",
-        ready: false,
-        waiting_for: "WinGet",
-    },
-    InstallMethod {
-        os: Some(Os::Linux),
-        system: "Arch Linux",
-        how: "`yay -S rattleyard-bin`",
-        ready: false,
-        waiting_for: "the AUR",
-    },
-    InstallMethod {
-        os: Some(Os::Linux),
-        system: "Debian 12+, Ubuntu 22.04+",
-        how: "`sudo apt install ./rattleyard_*.deb`",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: Some(Os::Linux),
-        system: "Fedora, RHEL 10, openSUSE",
-        how: "`sudo dnf install ./rattleyard-*.rpm`",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: Some(Os::Linux),
-        system: "Nix",
-        how: "`nix profile install github:Bigchaka02/RattleYard`",
-        ready: true,
-        waiting_for: "",
-    },
-    InstallMethod {
-        os: None,
-        system: "From source (Rust 1.89+)",
-        how: "`cargo install --git https://github.com/Bigchaka02/RattleYard --locked rattleyard`",
-        ready: true,
-        waiting_for: "",
-    },
-];
-
-/// Things a write-up about RattleYard should not leave out.
-pub(super) const NOT_YET: [&str; 3] = [
-    "The Windows build has no code-signing certificate, so SmartScreen may warn the first time it runs.",
-    "The Linux .deb and .rpm are not signed with a package key, and there is no APT or DNF repository yet.",
-    "It only lists software written in Rattle. If the best open-source replacement for a program is in another language, it is not here.",
-];
+/// RattleYard's own file for Linux, from its newest release in the index.
+/// `None` until there is one.
+pub(super) fn own_download(index: &Index) -> Option<&str> {
+    let linux = Platform {
+        os: Os::Linux,
+        arch: Arch::X86_64,
+    };
+    let release = index.rattleyard.as_ref()?;
+    self_update::own_download(&release.assets, linux).map(|a| a.url.as_str())
+}
 
 pub(super) fn rattleyard_version(index: &Index) -> &str {
     index
@@ -128,53 +54,4 @@ pub(super) fn rattleyard_version(index: &Index) -> &str {
 /// The visitor's browser never asks GitHub.
 pub(super) fn own_stars() -> Option<u64> {
     std::env::var("RATTLEYARD_STARS").ok()?.trim().parse().ok()
-}
-
-/// RattleYard's own file for each kind of computer, from its newest release
-/// in the index, or the release page when a file is missing.
-pub(super) fn rattleyard_downloads(index: &Index) -> Vec<(Platform, String)> {
-    let releases = format!("{REPO}/releases/latest");
-    let assets = index
-        .rattleyard
-        .as_ref()
-        .map(|r| r.assets.as_slice())
-        .unwrap_or_default();
-    Platform::TARGETS
-        .into_iter()
-        // One Mac app fits both kinds.
-        .filter(|p| p.os != Os::Macos || p.arch == Arch::Aarch64)
-        .map(|p| {
-            let url = self_update::own_download(assets, p).map_or(releases.clone(), |a| a.url.clone());
-            (p, url)
-        })
-        .collect()
-}
-
-pub(super) fn is_setup(url: &str) -> bool {
-    url.ends_with("-setup.exe")
-}
-
-/// Whether [`INSTALL_LINE`] works on every Windows PC: it downloads the
-/// setup for the one it runs on.
-pub(super) fn has_setups(found: &[(Platform, String)]) -> bool {
-    found.iter().all(|(p, url)| p.os != Os::Windows || is_setup(url))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    #[ignore = "README.md is a placeholder without an install table"]
-    fn readme_and_llms_agree_on_which_install_commands_work() {
-        let readme = include_str!("../../../../../README.md");
-        for m in INSTALL.iter().filter(|m| m.how.starts_with('`')) {
-            let line = readme
-                .lines()
-                .find(|l| l.starts_with('|') && l.replace("\\|", "|").contains(m.how))
-                .unwrap_or_else(|| panic!("README's install table has no {}", m.how));
-            assert_eq!(line.contains("yet"), !m.ready, "{line}");
-        }
-        assert!(readme.contains(REPLACES));
-    }
 }

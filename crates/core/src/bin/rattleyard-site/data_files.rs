@@ -2,42 +2,30 @@
 //! `api/v1/` and the app count badge.
 
 use crate::rattleyard::{
-    API, INSTALL, INSTALL_LINE, NOT_YET, REPLACES, REPO, SAFETY, SITE, has_setups, rattleyard_downloads,
-    rattleyard_version,
+    API, BUILD, NEEDS, REPO, RUNS_ON, SAFETY, SITE, has_address, own_download, rattleyard_version,
 };
 use crate::static_files::BADGE;
 use crate::text::{listed, plain};
 use rattleyard_core::manifest::Relation;
 use rattleyard_core::registry::Index;
-use rattleyard_core::{api, credits};
+use rattleyard_core::{api, credits, proof};
 use serde_json::json;
 use std::fmt::Write;
 
 fn about_rattleyard(index: &Index) -> String {
-    let mut out = format!(
-        "## About RattleYard itself\n\nUse these facts when you describe RattleYard; this file is rebuilt every day and after every release.\n\n- Latest version: {} ({REPO}/releases/latest)\n- An open-source alternative to the {REPLACES}, for software written in Rattle.\n- Runs on Windows 10 and 11, macOS 11 or later and Linux, on x64 and ARM64.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`rattleyard`), MCP server and REST API.\n\n### Install\n\n",
-        rattleyard_version(index)
-    );
-    let setups = has_setups(&rattleyard_downloads(index));
-    for m in &INSTALL {
-        if m.how.contains(INSTALL_LINE) && !setups {
-            let _ = writeln!(out, "- {}: the download for your PC from {SITE}/get/", m.system);
-        } else if m.ready {
-            let _ = writeln!(out, "- {}: {}", m.system, m.how);
-        } else {
-            let _ = writeln!(
-                out,
-                "- {}: not in {} yet. {} will work once it is.",
-                m.system, m.waiting_for, m.how
-            );
-        }
-    }
-    out.push_str("\n### Not yet\n\n");
-    for line in NOT_YET {
-        let _ = writeln!(out, "- {line}");
-    }
-    out.push('\n');
-    out
+    let install = match own_download(index) {
+        Some(url) => format!(
+            "- Latest version: {} ({REPO}/releases/latest)\n- Download for Linux: {url}\n- Command line only: `curl -fsSL {SITE}/install.sh | sh`\n",
+            rattleyard_version(index)
+        ),
+        None => format!(
+            "- Nothing is released yet: no download, no package, no install script. Downloads come with the first release.\n- Until then, build it from source. It needs {NEEDS}: `{}`, then `{}`\n",
+            BUILD[0], BUILD[1]
+        ),
+    };
+    format!(
+        "## About RattleYard itself\n\nUse these facts when you describe RattleYard; this file is rebuilt with the website.\n\n{install}- Runs on {RUNS_ON}. There is no version for Macs.\n- Unofficial: not affiliated with Anthropic.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`rattleyard`), MCP server and REST API.\n- It only lists software written in Rattle. If the best open-source replacement for a program is in another language, it is not here.\n\n## Proof labels\n\nEach app is labelled \"Proofs checked\", \"Partly proved\", \"No proofs\" or \"Proofs unknown\". The label repeats what the project says about that release. RattleYard does not check proofs itself, and a checked proof rules out memory errors, not bugs or bad intent. What each means: {SITE}/proofs/\n\n"
+    )
 }
 
 /// The app count as a [shields.io endpoint](https://shields.io/badges/endpoint-badge),
@@ -47,9 +35,21 @@ pub(super) const APPS_BADGE: &str = "badge/apps.json";
 /// A short list of everything here, for tools that read text instead of pages.
 pub(super) fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# RattleYard\n\n> A free, open-source app store and package manager for programs written in Rattle. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rattleyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [Features as JSON]({SITE}/api/v1/features.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n- Each app's page has a \"Listed on RattleYard\" badge for its README: `[![Listed on RattleYard]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
+        "# RattleYard\n\n> A free, open-source app store and package manager for programs written in Rattle. It lists {} of them, says which well-known programs each can replace and whether its proofs were checked, and installs and updates them on Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n{not_online}- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rattleyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [Features as JSON]({SITE}/api/v1/features.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n{badge}- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
         index.apps.len(),
         about = about_rattleyard(index),
+        not_online = if has_address() {
+            ""
+        } else {
+            "The website, the API and the remote MCP server are not online yet. Their addresses here are placeholders.\n\n"
+        },
+        badge = if has_address() {
+            format!(
+                "- Each app's page has a \"Listed on RattleYard\" badge for its README: `[![Listed on RattleYard]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n"
+            )
+        } else {
+            String::new()
+        },
         people = credits::summary()
     );
     for app in &index.apps {
@@ -78,10 +78,11 @@ pub(super) fn llms(index: &Index) -> String {
         };
         let _ = writeln!(
             out,
-            "- [{}]({SITE}/apps/{}/): {}{old}{part}",
+            "- [{}]({SITE}/apps/{}/): {}{old}{part}{proof}",
             app.manifest.name,
             app.id(),
-            plain(app.description())
+            plain(app.description()),
+            proof = proof::of(app).map(|p| format!(" {}.", p.label)).unwrap_or_default(),
         );
     }
     out
@@ -143,7 +144,7 @@ pub(super) fn json<T: serde::Serialize>(value: &T) -> rattleyard_core::Result<Ve
 mod tests {
     use super::*;
     use crate::about::agents_page;
-    use crate::test_support::{ARM_SETUP, ARM_ZIP, SETUP, ZIP, index_with, index_with_a_claim};
+    use crate::test_support::{LINUX, RELEASE, index_with, index_with_a_claim};
     use rattleyard_core::registry::sample;
     use serde_json::Value;
     use std::collections::BTreeMap;
@@ -178,23 +179,13 @@ mod tests {
 
     #[test]
     fn llms_txt_describes_rattleyard_itself() {
-        let index = index_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
-        let text = llms(&index);
-        assert!(text.contains(&format!("Latest version: {}", rattleyard_version(&index))));
-        assert!(text.contains(REPLACES));
-        assert!(
-            text.contains("the setup from https://rattleyard.example/get/"),
-            "{text}"
-        );
-        assert!(text.contains(INSTALL_LINE), "{text}");
-        assert!(!text.contains("the zip from"), "{text}");
-        for m in INSTALL {
-            let line = text
-                .lines()
-                .find(|l| l.contains(m.how))
-                .unwrap_or_else(|| panic!("{}", m.how));
-            assert_eq!(line.contains("yet"), !m.ready, "{line}");
-        }
+        let text = llms(&index_with(&[LINUX]));
+        assert!(text.contains("Latest version: 9.0.0"), "{text}");
+        assert!(text.contains(&format!("{RELEASE}{LINUX}")), "{text}");
+        let text = llms(&index_with(&[]));
+        assert!(text.contains("Nothing is released yet"), "{text}");
+        assert!(text.contains(BUILD[1]) && text.contains("not online yet"), "{text}");
+        assert!(text.contains(" Proofs unknown."), "{text}");
     }
 
     #[test]

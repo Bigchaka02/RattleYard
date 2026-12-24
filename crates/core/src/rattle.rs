@@ -173,12 +173,12 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// For a fact on the app's page, after "Compiled by Rattle:".
+    /// How the app was built, for a fact on its page.
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Native => "Yes",
-            Kind::Mixed => "Yes, joined with C or Rust code",
-            Kind::Partly => "Only some of its programs",
+            Kind::Native => "Rattle, native",
+            Kind::Mixed => "Rattle with C or Rust code",
+            Kind::Partly => "Only partly Rattle",
         }
     }
 }

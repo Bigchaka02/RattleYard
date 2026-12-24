@@ -1,5 +1,4 @@
-//! The front page's catalog: search, category, feature and system filters,
-//! sort, and the best matches dropped down under the search as the visitor
+//! The front page's catalog: search, category and feature filters, sort, and the best matches dropped down under the search as the visitor
 //! types. Nothing typed or pressed here leaves the browser.
 
 use std::cell::{Cell, RefCell};
@@ -10,6 +9,8 @@ use std::rc::Rc;
 use js_sys::{Array, JsString, Object};
 use rattleyard_core::api::coverage;
 use rattleyard_core::manifest::Relation;
+use rattleyard_core::platform::Os;
+use rattleyard_core::proof;
 use rattleyard_core::search::MOST_FEATURES;
 use wasm_bindgen::JsCast;
 use web_sys::{
@@ -18,9 +19,11 @@ use web_sys::{
 };
 
 use crate::dom::{data, elements, first, on};
-use crate::search::{Search, need_ids, parse_os, query_for};
+use crate::search::{Search, need_ids, query_for};
 
 const PAGE: usize = 24;
+/// What every listed app runs on, whatever the visitor's own computer is.
+const SYSTEM: Option<Os> = Some(Os::Linux);
 const DROP_IN: (&str, &str) = ("Drop-in for ", "Same job, same way of working.");
 const SIMILAR: (&str, &str) = ("Like ", "Covers much of the same, but works its own way.");
 
@@ -83,8 +86,9 @@ struct Catalog {
     cat_chips: Vec<HtmlElement>,
     /// The Features menu, shown once the search has loaded.
     features: Option<Features>,
+    /// The "Proofs checked" button beside the categories.
+    proofs: Option<HtmlElement>,
     unknown: Option<Unknown>,
-    os_chips: Vec<HtmlElement>,
     sort: Option<HtmlSelectElement>,
     /// The sort's first choice: the search's own ranking while something is
     /// typed, the page's order otherwise.
@@ -97,18 +101,16 @@ struct Catalog {
     /// The cards in the page's own order.
     all: Vec<HtmlElement>,
     cards: HashMap<String, Card>,
-    system: &'static str,
     search: Option<Search>,
     limit: Cell<usize>,
     category: RefCell<String>,
     /// Ids of the features pressed, in the order pressed.
     need: RefCell<Vec<String>>,
     include_unknown: Cell<bool>,
-    os: RefCell<String>,
     active: Cell<i64>,
 }
 
-pub fn start(window: &Window, document: &Document, system: &'static str) {
+pub fn start(window: &Window, document: &Document) {
     let Some(grid) = document.get_element_by_id("grid") else {
         return;
     };
@@ -124,7 +126,8 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
         .filter_map(|i| children.item(i)?.dyn_into().ok())
         .collect();
     let features = features_menu(document);
-    let with_features = features.is_some();
+    let proofs = html("proofs");
+    let with_features = features.is_some() || proofs.is_some();
     let cards = all
         .iter()
         .filter_map(|el| {
@@ -156,8 +159,8 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
         shelves: elements(document.query_selector_all(".shelf")),
         cat_chips: elements(document.query_selector_all(".filters [data-category]")),
         features,
+        proofs,
         unknown: unknown_line(document),
-        os_chips: elements(document.query_selector_all(".filters [data-os]")),
         sort: by_id("sort").and_then(|el| el.dyn_into().ok()),
         sort_default: html("sort-default"),
         more: html("more"),
@@ -169,13 +172,11 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
         filter,
         all,
         cards,
-        system,
         search,
         limit: Cell::new(PAGE),
         category: RefCell::new(param("category")),
         need: RefCell::new(need_ids(&param("need"))),
         include_unknown: Cell::new(param("include_unknown") == "1"),
-        os: RefCell::new(String::new()),
         active: Cell::new(-1),
     });
     catalog.listen();
@@ -200,7 +201,6 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
             }
         }
     }
-    // Also with nothing typed: apps for this system come first, as in the app.
     catalog.show();
 }
 
@@ -419,7 +419,7 @@ impl Catalog {
             return self.found(search, query);
         }
         let hits = search
-            .hits(query, parse_os(self.system))
+            .hits(query, SYSTEM)
             .into_iter()
             .map(|h| Hit {
                 id: h.app.id().to_string(),
@@ -439,9 +439,9 @@ impl Catalog {
     fn found(&self, search: &Search, query: &str) -> Results {
         let q = query_for(
             query,
-            parse_os(self.system),
+            SYSTEM,
             &self.category.borrow(),
-            parse_os(&self.os.borrow()),
+            None,
             &self.need.borrow().join(","),
             self.include_unknown.get(),
         );
@@ -476,7 +476,7 @@ impl Catalog {
 
     fn show(self: &Rc<Self>) {
         let query = self.query();
-        let (category, os) = (self.category.borrow().clone(), self.os.borrow().clone());
+        let category = self.category.borrow().clone();
         let mut shown = Vec::new();
         let Results { hits, unknown, nothing } = self.hits(&query);
         for hit in hits {
@@ -484,9 +484,6 @@ impl Catalog {
                 continue;
             };
             if !category.is_empty() && hit.category.as_deref() != Some(&category) {
-                continue;
-            }
-            if !os.is_empty() && !data(&card.el, "os").unwrap_or_default().split(' ').any(|o| o == os) {
                 continue;
             }
             // Like the app: name what the search matched, and how closely.
@@ -669,7 +666,8 @@ impl Catalog {
         let label = match (total, nothing) {
             (0, Some(nothing)) => nothing.to_owned(),
             (0, None) => format!("Nothing found for “{query}”"),
-            _ => format!("See all {}", plural(total, "result", "results")),
+            (1, _) => "See it in the catalog".to_owned(),
+            _ => format!("See all {total} results"),
         };
         if let Some(row) = self
             .span("all", &label)
@@ -741,18 +739,26 @@ impl Catalog {
         self.features.as_ref()?.rows.iter().find(|r| r.id == id)
     }
 
-    /// Keeps the features asked for in the address that the menu lists, and
-    /// shows the menu once the search can use them.
+    /// Whether the page has something to pick the feature with.
+    fn offers(&self, id: &str) -> bool {
+        self.feature_row(id).is_some() || self.proofs.is_some() && id == proof::FEATURE
+    }
+
+    /// Keeps the features asked for in the address that the page offers, and
+    /// shows the menu and the proofs button once the search can use them.
     fn start_features(&self) {
-        let (Some(features), Some(_)) = (&self.features, &self.search) else {
+        if self.search.is_none() {
             self.need.borrow_mut().clear();
-            self.include_unknown.set(false);
-            return;
-        };
-        self.need.borrow_mut().retain(|id| self.feature_row(id).is_some());
+        }
+        self.need.borrow_mut().retain(|id| self.offers(id));
         self.release_features_elsewhere();
         self.list_features();
-        features.root.set_hidden(false);
+        if self.search.is_some() {
+            let menu = self.features.as_ref().map(|f| &f.root);
+            for el in [menu, self.proofs.as_ref()].into_iter().flatten() {
+                el.set_hidden(false);
+            }
+        }
     }
 
     /// Releases picked features that do not apply to the category picked.
@@ -768,11 +774,23 @@ impl Catalog {
     /// Ticks the features picked, keeps the rest from being picked once
     /// [`MOST_FEATURES`] are, and shows those picked under the categories.
     fn press_features(&self) {
+        let need = self.need.borrow();
+        if need.is_empty() {
+            self.include_unknown.set(false);
+        }
+        if let Some(button) = &self.proofs {
+            let on = need.iter().any(|id| id == proof::FEATURE);
+            let _ = button.set_attribute("aria-pressed", if on { "true" } else { "false" });
+        }
         let Some(f) = &self.features else {
             return;
         };
-        let need = self.need.borrow();
         let full = need.len() >= MOST_FEATURES;
+        let need: Vec<String> = need
+            .iter()
+            .filter(|id| self.feature_row(id).is_some())
+            .cloned()
+            .collect();
         for row in &f.rows {
             let on = need.contains(&row.id);
             row.check.set_checked(on);
@@ -782,9 +800,6 @@ impl Catalog {
         f.count.set_text_content(Some(&need.len().to_string()));
         f.count.set_hidden(need.is_empty());
         self.show_picked(f, &need);
-        if need.is_empty() {
-            self.include_unknown.set(false);
-        }
     }
 
     /// A button for each feature picked, in the order picked, that takes it
@@ -831,8 +846,7 @@ impl Catalog {
         if f.panel.hidden() {
             return;
         }
-        let os = parse_os(&self.os.borrow()).or(parse_os(self.system));
-        let offered = search.offered(&self.query(), &self.category.borrow(), os);
+        let offered = search.offered(&self.query(), &self.category.borrow(), SYSTEM);
         let all: Vec<&str> = f.rows.iter().map(|r| r.id.as_str()).collect();
         let order = arrange(&offered, &all);
         let standing: Vec<String> = elements::<Element>(f.list.query_selector_all("[data-feature]"))
@@ -1111,15 +1125,9 @@ impl Catalog {
                 c.fresh();
             });
         }
-        for chip in &self.os_chips {
+        if let Some(proofs) = &self.proofs {
             let c = self.clone();
-            let value = data(chip, "os").unwrap_or_default();
-            on(chip, "click", move |_| {
-                c.os.replace(value.clone());
-                Self::press(&c.os_chips, "os", &value);
-                c.list_features();
-                c.fresh();
-            });
+            on(proofs, "click", move |_| c.toggle_feature(proof::FEATURE));
         }
         if let Some(sort) = &self.sort {
             let c = self.clone();

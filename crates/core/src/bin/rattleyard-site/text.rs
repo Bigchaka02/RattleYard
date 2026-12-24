@@ -80,6 +80,12 @@ pub(super) fn category_name(c: &str) -> String {
         .unwrap_or_default()
 }
 
+/// A count beside a filter: the number, and "apps" for screen readers.
+pub(super) fn chip_count(n: usize) -> String {
+    let apps = if n == 1 { "app" } else { "apps" };
+    format!(r#"<span class="n">{n}<span class="sr"> {apps}</span></span>"#)
+}
+
 pub(super) fn app_count(n: usize) -> String {
     match n {
         1 => "1 app".into(),

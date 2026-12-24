@@ -1,7 +1,7 @@
 //! Writes every file of the site to the output folder: the pages, the data
 //! files, the pictures and the browser code.
 
-use crate::about::{about_page, agents_page, signing_page, why_page};
+use crate::about::{about_page, agents_page};
 use crate::alternatives::{alternatives_index, alternatives_page};
 use crate::app_page::app_page;
 use crate::data_files::{APPS_BADGE, api_files, apps_badge, llms};
@@ -10,9 +10,9 @@ use crate::home::home;
 use crate::layout::{layout, with_script};
 use crate::people::{Faces, contributor_files, local_faces};
 use crate::pictures::{LOGO_NOTICES, local_icons, program_logos};
-use crate::rattleyard::SITE;
-use crate::star_chart::{own_star_times, star_chart_files, unix_now};
-use crate::static_files::{FILES, stylesheet, versioned};
+use crate::proofs::{self, proofs_page};
+use crate::rattleyard::{SITE, own_download};
+use crate::static_files::{FILES, INSTALL_SH, stylesheet, versioned};
 use rattleyard_core::registry::Index;
 use std::fmt::Write;
 use std::path::Path;
@@ -77,15 +77,13 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> rattleyard_
         (LOGO_NOTICES.0, LOGO_NOTICES.1.as_bytes()),
     ];
     let logos = logos.values().map(|l| (l.file.as_str(), l.png.as_slice()));
-    for (name, bytes) in files.into_iter().chain(FILES).chain(logos) {
+    let script = own_download(&index).map(|_| INSTALL_SH);
+    for (name, bytes) in files.into_iter().chain(FILES).chain(logos).chain(script) {
         let file = out.join(name);
         std::fs::create_dir_all(file.parent().expect("site files are in a folder"))?;
         std::fs::write(file, bytes)?;
     }
-    for (name, svg) in star_chart_files(&own_star_times(), unix_now())
-        .into_iter()
-        .chain(contributor_files(&faces.thanks))
-    {
+    for (name, svg) in contributor_files(&faces.thanks) {
         std::fs::write(out.join(name), svg)?;
     }
     Ok(pages.len())
@@ -145,8 +143,7 @@ pub(super) fn pages(index: &Index, faces: &Faces) -> Vec<(String, String)> {
         ("alternatives/".into(), alternatives_index(index)),
         ("agents/".into(), agents_page(index)),
         ("about/".into(), about_page(index, faces)),
-        ("why/".into(), why_page(index)),
-        ("code-signing/".into(), signing_page()),
+        (proofs::PATH.into(), proofs_page(index)),
     ];
     for app in &index.apps {
         out.push((format!("apps/{}/", app.id()), app_page(index, app)));
@@ -229,6 +226,8 @@ mod tests {
                 let link = link.split('"').next().unwrap().split(['#', '?']).next().unwrap();
                 let known = paths.contains(link)
                     || ["style.css", "favicon.png", "apple-touch-icon.png", LOGO_NOTICES.0].contains(&link)
+                    || link.starts_with("api/v1/")
+                    || link == INSTALL_SH.0
                     || FILES.iter().any(|(name, _)| *name == link);
                 assert!(known, "{path} links to /{link}");
             }
@@ -289,11 +288,11 @@ mod tests {
     }
 
     #[test]
-    fn the_sitemap_has_every_page_and_the_code_signing_policy() {
+    fn the_sitemap_has_every_page() {
         let index = Index::parse(sample().as_bytes()).unwrap();
         let pages = pages(&index, &Faces::default());
         let map = sitemap(&pages);
         assert_eq!(map.matches("<url>").count(), pages.len());
-        assert!(map.contains("<loc>https://rattleyard.example/code-signing/</loc>"));
+        assert!(map.contains("<loc>https://rattleyard.example/proofs/</loc>"));
     }
 }

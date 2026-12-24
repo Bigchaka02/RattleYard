@@ -2,20 +2,18 @@
 
 use crate::about::{person_ld, rattleyard_ld};
 use crate::cards::card;
-use crate::get_page::{install_command, install_systems};
-use crate::layout::{command, features, icon, json_ld, layout, os_icon};
+use crate::get_page::install_cta;
+use crate::layout::{features, icon, json_ld, layout};
 use crate::people::{contributed, own_contributed};
-use crate::rattleyard::{
-    INSTALL_LINE, REPO, SAFETY, SITE, TO_REPO, has_setups, own_stars, rattleyard_downloads, rattleyard_version,
-};
+use crate::proofs;
+use crate::rattleyard::{REPO, SAFETY, SITE, TO_REPO, own_stars};
 use crate::shelves::{popular, ranks, swaps, today};
-use crate::star_chart::star_history;
 use crate::static_files::asset;
-use crate::text::{app_count, category_name, esc, stars};
+use crate::text::{category_name, chip_count, esc, stars};
 use rattleyard_core::api;
 use rattleyard_core::credits::PEOPLE;
 use rattleyard_core::features::{Claim, Feature};
-use rattleyard_core::platform::Os;
+use rattleyard_core::proof::{self, Status};
 use rattleyard_core::registry::{App, Index};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -126,77 +124,23 @@ fn search_claim(c: &Claim) -> Value {
     claim
 }
 
-/// The front page's download: a macOS, Windows and Linux switch made of
-/// radio buttons, so it needs no script, and for the system picked the
-/// download, the command that installs it and what it runs on. A system
-/// with a build for each kind of processor goes to /get/, which picks the
-/// one for the visitor's computer.
-fn install_cta(index: &Index) -> String {
-    let systems = [(Os::Macos, "Mac"), (Os::Windows, "Windows"), (Os::Linux, "Linux")];
-    let files = rattleyard_downloads(index);
-    let version = esc(rattleyard_version(index));
-    let (mut radios, mut labels, mut links, mut cmds, mut notes) = (
-        String::new(),
-        String::new(),
-        String::new(),
-        String::new(),
-        String::new(),
-    );
-    for (i, (os, name)) in systems.iter().enumerate() {
-        let key = os.key();
-        let checked = if i == 0 { " checked" } else { "" };
-        let _ = write!(
-            radios,
-            r#"<input class="sr" type="radio" name="system" id="get-{key}"{checked}>"#
-        );
-        let _ = write!(labels, r#"<label for="get-{key}">{}{name}</label>"#, os_icon(*os));
-        let builds: Vec<&String> = files.iter().filter(|(p, _)| p.os == *os).map(|(_, u)| u).collect();
-        let url = match builds.as_slice() {
-            [only] => (*only).clone(),
-            _ => "/get/".to_string(),
-        };
-        let told = if url.starts_with(REPO) && !url.starts_with(&format!("{REPO}/releases/download/")) {
-            format!("{TO_REPO} ")
-        } else {
-            String::new()
-        };
-        let _ = write!(
-            links,
-            r#"<a class="button big {key}" {told}href="{}">{}Download for {name}{}</a>"#,
-            esc(&url),
-            icon("download"),
-            os_icon(*os)
-        );
-        let cmd = match os {
-            Os::Windows => has_setups(&files).then_some(INSTALL_LINE),
-            _ => install_command(*os),
-        };
-        if let Some(cmd) = cmd {
-            cmds.push_str(&command(cmd, key));
-        }
-        let _ = write!(
-            notes,
-            r#"<p class="note {key}">Free and open source · v{version} · {}</p>"#,
-            esc(&install_systems(*os))
-        );
-    }
-    format!(
-        r##"<fieldset class="install"><legend class="sr">Download RattleYard for</legend>{radios}
-<div class="seg">{labels}</div>
-<div class="go">{links}</div>
-{cmds}{notes}</fieldset>
-"##
-    )
+/// How many apps have the label "Proofs checked".
+fn checked(index: &Index) -> usize {
+    let known = index.apps.iter().filter_map(proof::of);
+    known.filter(|p| p.status == Status::Checked).count()
 }
 
-/// The catalog in three numbers: apps, systems and the star count.
-fn stats(apps: usize) -> String {
+/// The catalog in numbers: apps, those with their proofs checked, and the
+/// star count once it is known.
+fn stats(index: &Index) -> String {
     let mut out = format!(
         r##"<section class="stats shelf wrap" aria-label="The catalog in numbers"><div class="stat-row">
 <a class="stat" href="#apps"><span class="big">{apps}</span><span>Rattle apps you can install</span></a>
-<div class="stat"><span class="big">{systems}</span><span>systems: Windows, Mac and Linux</span></div>
+<a class="stat" href="/{path}"><span class="big">{checked}</span><span>with their proofs checked, as the projects say. <span class="add">What that means →</span></span></a>
 "##,
-        systems = Os::ALL.len(),
+        apps = index.apps.len(),
+        path = proofs::PATH,
+        checked = checked(index),
     );
     if let Some(n) = own_stars() {
         let _ = writeln!(
@@ -213,7 +157,7 @@ fn stats(apps: usize) -> String {
 fn why_rattleyard() -> String {
     format!(
         r#"<section id="why" class="why shelf wrap" aria-labelledby="why-title">
-<div class="shelf-head"><div><h2 id="why-title">Why RattleYard</h2><p>One app for finding, installing and updating Rattle software. <a href="/why/">Why it exists →</a></p></div></div>
+<div class="shelf-head"><div><h2 id="why-title">Why RattleYard</h2><p>One app for finding, installing and updating Rattle software.</p></div></div>
 {}</section>
 "#,
         features(&[
@@ -224,23 +168,23 @@ fn why_rattleyard() -> String {
             ),
             (
                 "verified",
-                "Verified installs",
-                "Every download is checked against a checksum, installed into your user account and removed cleanly. Each release is test-installed on Windows, macOS and Linux."
+                "Says what was proved",
+                r#"Rattle can prove that a program never corrupts its memory. Each app says whether its project had that checked. <a href="/proofs/">What the labels mean</a>."#
             ),
             (
                 "molt",
                 "Molt your computer",
-                "Finds programs you already have that a Rattle app can replace, and can make <code>jq</code> open rjq."
+                "Finds programs you already have that a Rattle app can replace, and can make <code>jq</code> open rjq. Undo it any time."
             ),
             (
-                "native",
-                "One native program",
-                "No Electron, no browser engine. The GUI draws with the GPU, and the command line does everything the app does."
+                "tools",
+                "Checked downloads",
+                "Before you approve an install you see how the file is checked. If it does not match its SHA-256, it is deleted. Apps go into your user account and are removed cleanly."
             ),
             (
                 "private",
                 "Private by default",
-                "No account, no telemetry, no background service. Works offline."
+                "One native program: no account, no telemetry, no background service. What it has loaded works offline."
             ),
             (
                 "agents",
@@ -274,12 +218,14 @@ pub(super) fn home(index: &Index) -> String {
     let n = apps.len();
     let cats = categories(index);
     let (features, picked) = feature_menu(index).unwrap_or_default();
+    let proofs_chip = proofs_chip(index);
+    let starred = index.apps.iter().any(|a| a.star_count().is_some());
     let mut body = format!(
         r##"<section class="hero" aria-labelledby="hero-title">
 <div class="hero-in wrap">
 <div class="pitch">
 <h1 id="hero-title">Software written in <span class="name">Rattle</span>, ready to run.</h1>
-<p class="lede">The RattleYard store has {n} free apps written in Rattle, for Windows, Mac and Linux.</p>
+<p class="lede">The RattleYard store has {n} free apps written in Rattle, for Linux.</p>
 <form role="search" action="/" method="get" class="search">
 <label class="sr" for="q">Search by the program you use</label>
 {search}<input id="q" name="q" type="search" placeholder="Search a program you use, like jq" autocomplete="off" autofocus role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"><kbd aria-hidden="true">/</kbd>
@@ -296,39 +242,40 @@ pub(super) fn home(index: &Index) -> String {
 <div class="filters">
 <div class="bar">
 <form class="filter" role="search" action="/#apps" method="get"><label class="sr" for="filter">Search the catalog</label>{search}<input id="filter" name="q" type="search" placeholder="Search apps, or a program you use" autocomplete="off"></form>
-<div class="chips os" role="group" aria-label="Works on"><button type="button" data-os="" aria-pressed="true" aria-label="Any system" title="Any system">{screen}</button><button type="button" data-os="windows" aria-pressed="false" aria-label="Windows" title="Windows">{windows}</button><button type="button" data-os="macos" aria-pressed="false" aria-label="Mac" title="Mac">{macos}</button><button type="button" data-os="linux" aria-pressed="false" aria-label="Linux" title="Linux">{linux}</button></div>
-{features}<label class="sort">Sort <select id="sort"><option value="" id="sort-default">Suggested</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label>
+{features}<label class="sort">Sort <select id="sort"><option value="" id="sort-default">Suggested</option>{by_stars}<option value="updated">Recently updated</option><option value="name">Name</option></select></label>
 </div>
-<div class="cats tiles" role="group" aria-label="Category"><button type="button" class="ink-green" data-category="" aria-pressed="true"><strong>All apps</strong><span class="n">{all}</span></button>"##,
+<div class="cats tiles" role="group" aria-label="Category"><button type="button" class="ink-green" data-category="" aria-pressed="true"><strong>All apps</strong>{all}</button>"##,
         search = icon("search"),
         arrow = icon("arrow"),
         popular = popular(index, n, &contributed(&added), today()),
         band = asset("art/band.svg"),
-        stats = stats(n),
+        stats = stats(index),
         see = see_it(index),
         why = why_rattleyard(),
         swaps = swaps(index),
         ranks = ranks(index),
-        all = app_count(n),
-        screen = icon("screen"),
-        windows = os_icon(Os::Windows),
-        macos = os_icon(Os::Macos),
-        linux = os_icon(Os::Linux),
+        all = chip_count(n),
+        by_stars = if starred {
+            r#"<option value="stars">Most stars</option>"#
+        } else {
+            ""
+        },
     );
     for (c, count) in &cats {
         let _ = write!(
             body,
-            r#"<button type="button" class="ink-{2}" data-category="{0}" aria-pressed="false"><strong>{1}</strong><span class="n">{3}</span></button>"#,
+            r#"<button type="button" class="ink-{2}" data-category="{0}" aria-pressed="false"><strong>{1}</strong>{3}</button>"#,
             esc(c),
             esc(&category_name(c)),
             ink(c),
-            app_count(*count)
+            chip_count(*count)
         );
     }
-    let unknown = if picked.is_empty() { "" } else { UNKNOWN_LINE };
+    let filters = !picked.is_empty() || !proofs_chip.is_empty();
+    let unknown = if filters { UNKNOWN_LINE } else { "" };
     let _ = write!(
         body,
-        r#"</div>
+        r#"{proofs_chip}</div>
 {picked}</div>
 <p id="count" class="shown" aria-live="polite">{n} applications</p>
 {unknown}<div class="grid" id="grid">
@@ -343,9 +290,8 @@ pub(super) fn home(index: &Index) -> String {
 <p class="more-row"><button id="more" class="button big quiet" type="button" hidden>Show more</button></p>
 <div id="none" class="empty" hidden><h3>Nothing found</h3><p>Try what the software does, like “search” or “terminal”, or <a {TO_REPO} href="{REPO}/issues/new">suggest an application</a>.</p></div>
 </section>
-{}{SEARCH_DATA}{}</script>
+{SEARCH_DATA}{}</script>
 "#,
-        star_history(),
         search_data(index)
     );
     // Who makes RattleYard, so search engines connect the names to it.
@@ -356,12 +302,12 @@ pub(super) fn home(index: &Index) -> String {
         "url": format!("{SITE}/"),
         "publisher": { "@id": format!("{SITE}/#organization") },
     })];
-    graph.extend(rattleyard_ld(rattleyard_version(index)));
+    graph.extend(rattleyard_ld(index));
     graph.extend(PEOPLE.iter().map(person_ld));
     body.push_str(&json_ld(graph));
     layout(
         "RattleYard: find and install Rattle alternatives to the apps you use",
-        "Free, open-source app store for apps written in Rattle. Find Rattle alternatives to jq, gzip or Hugo and install them on Linux.",
+        "Free, open-source app store for apps written in Rattle. Find Rattle alternatives to jq, gzip or Hugo, see whose proofs were checked, and install them on Linux.",
         "",
         &body,
     )
@@ -373,14 +319,31 @@ pub(super) fn home(index: &Index) -> String {
 const UNKNOWN_LINE: &str = r#"<p id="unknown" class="unknown sr" aria-live="polite"><span></span> <button type="button" hidden>Show them too</button></p>
 "#;
 
+/// "Proofs checked" beside the categories: narrows the catalog to the apps
+/// with that label. Like the Features menu it needs the search, so
+/// crates/site-web shows it once that has loaded. Empty when no app has it.
+fn proofs_chip(index: &Index) -> String {
+    match checked(index) {
+        0 => String::new(),
+        n => format!(
+            r#"<button type="button" id="proofs" class="proofs" data-feature="{}" aria-pressed="false" hidden><strong>{}</strong>{}</button>"#,
+            proof::FEATURE,
+            Status::Checked.label(),
+            chip_count(n)
+        ),
+    }
+}
+
 /// The Features menu in the catalog's bar, and the row under the categories
 /// that shows what was picked in it. The menu lists each feature some app is
 /// known to have, most known first, to narrow the catalog to apps known to
 /// have every one picked. That needs the search, so crates/site-web shows the
 /// menu once it has loaded, with the features the category picked offers and
-/// how many apps have each. `None` when no app is known to have a feature.
+/// how many apps have each. The proofs have a button of their own. `None` when
+/// no app is known to have a feature.
 fn feature_menu(index: &Index) -> Option<(String, String)> {
-    let features = api::offered_features(index, None, None);
+    let mut features = api::offered_features(index, None, None);
+    features.retain(|f| f.id != proof::FEATURE);
     if features.is_empty() {
         return None;
     }
@@ -418,9 +381,8 @@ fn feature_menu(index: &Index) -> Option<(String, String)> {
 mod tests {
     use super::*;
     use crate::shelves::{POPULAR_SHOWN, SWAP_ROWS};
-    use crate::test_support::{
-        ARM_SETUP, ARM_ZIP, SETUP, SIGNING_LINK, ZIP, feature_list, index_with, index_with_a_claim, page_at,
-    };
+    use crate::test_support::{feature_list, index_with, index_with_a_claim};
+    use rattleyard_core::platform::Os;
     use rattleyard_core::registry::sample;
     use rattleyard_core::search;
     use std::path::Path;
@@ -594,27 +556,13 @@ mod tests {
 
     #[test]
     fn the_front_page_has_the_yard_layout() {
-        let index = index_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
+        let index = index_with(&[]);
         let html = home(&index);
         let n = index.apps.len();
         assert!(html.contains(
             r#"<h1 id="hero-title">Software written in <span class="name">Rattle</span>, ready to run.</h1>"#
         ));
         assert!(html.contains(&format!(r#"<img class="band" src="{}""#, asset("art/band.svg"))));
-        assert!(html.contains(r#"<input class="sr" type="radio" name="system" id="get-macos" checked>"#));
-        assert!(html.contains("<code>brew install --cask Bigchaka02/tap/rattleyard</code>"));
-        assert!(html.contains("<code>nix profile install github:Bigchaka02/RattleYard</code>"));
-        for os in ["macos", "windows", "linux"] {
-            assert!(
-                html.contains(&format!(r#"<p class="cmd {os}">"#)),
-                "every system has a command, so switching never shifts the page"
-            );
-        }
-        assert!(html.contains(&format!("<code>{}</code>", esc(INSTALL_LINE))));
-        let version = format!("v{}", rattleyard_version(&index));
-        assert!(html.contains(&format!(
-            r#"<p class="note macos">Free and open source · {version} · macOS 11 or later</p>"#
-        )));
         let hero = &html[html.find(r#"class="hero""#).unwrap()..html.find(r#"<img class="band""#).unwrap()];
         assert!(
             hero.contains(r#"<input id="q" name="q" type="search""#),
@@ -635,21 +583,16 @@ mod tests {
         for gone in [r#"class="install""#, r#"class="safe""#] {
             assert!(!hero.contains(gone), "{gone}");
         }
-        assert!(hero.contains("Popular picks today"));
+        assert!(hero.contains("Popular picks today"), "the sample index has star counts");
         let window = hero.split(r#"<ul class="popular">"#).nth(1).unwrap();
         assert_eq!(window.matches("<li>").count(), POPULAR_SHOWN);
         assert!(window.contains(r##"<a class="button" href="#app">Molt"##));
         let app = &html[html.find(r#"<section id="app""#).unwrap()..html.find(r#"id="swaps""#).unwrap()];
         assert!(
-            app.contains(r#"<fieldset class="install">"#),
-            "the app's download is with the app"
+            app.contains(r#"<div class="install">"#),
+            "how to get the app is with the app"
         );
         assert!(!app.contains("badge"));
-        for (os, name) in [("macos", "Mac"), ("windows", "Windows"), ("linux", "Linux")] {
-            assert!(app.contains(&format!("Download for {name}<svg")), "{name}");
-            let label = app.split(&format!(r#"<label for="get-{os}">"#)).nth(1).unwrap();
-            assert!(label.split("</label>").next().unwrap().ends_with(name), "{name}");
-        }
         assert!(html.contains(&format!(
             r#"<span class="big">{}</span><span>Rattle apps you can install</span>"#,
             index.apps.len()
@@ -687,17 +630,34 @@ mod tests {
             );
         }
         assert!(html.contains(&format!(r#"<p class="safe">{SAFETY}</p>"#)));
-        for os in ["windows", "linux"] {
-            assert!(
-                html.contains(&format!(r#"<a class="button big {os}" href="/get/">"#)),
-                "{os} has a build for each processor, so /get/ picks one"
-            );
-        }
     }
 
+    /// What the front page may not say of a catalog like ours: 14 apps, all for
+    /// Linux, and nobody knows how popular each is.
     #[test]
-    fn the_home_page_links_to_the_code_signing_policy() {
-        assert!(page_at("").contains(SIGNING_LINK));
+    fn the_front_page_of_our_own_index_claims_nothing_it_does_not_know() {
+        let index = Index::parse(include_bytes!("../../../../../registry/index.json")).unwrap();
+        let html = home(&index);
+        assert!(index.apps.iter().all(|a| a.star_count().is_none()));
+        assert!(html.contains("Have a look at these") && !html.contains("Popular"));
+        assert!(!html.contains("Most stars"));
+        let shown = html.split(SEARCH_DATA).next().unwrap();
+        for gone in [
+            "for Windows",
+            "macOS",
+            "Mac ",
+            "brew",
+            "test-installed",
+            "winget",
+            "scoop",
+        ] {
+            assert!(!shown.contains(gone), "{gone}");
+        }
+        assert!(!html.contains("<h2>Desktop apps</h2>"), "one app is no list");
+        let chip = proofs_chip(&index);
+        assert!(chip.contains(&chip_count(checked(&index))), "{chip}");
+        assert!(html.contains(&chip));
+        assert_eq!(feature_menu(&index), None, "the proofs have a button of their own");
     }
 
     #[test]

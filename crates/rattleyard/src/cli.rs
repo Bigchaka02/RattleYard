@@ -919,7 +919,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 say!("  Stars:      {n}");
             }
             if let Some(kind) = a.rattle() {
-                say!("  Compiled by Rattle: {}", kind.label());
+                say!("  Built with: {}", kind.label());
             }
             let installed = receipts::load(&ctx.paths, a.id());
             if let Some((label, proof)) = proof::shown(a, ctx.host.platform, installed.as_ref()) {

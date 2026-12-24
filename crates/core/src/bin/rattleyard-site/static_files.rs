@@ -12,11 +12,9 @@ const STYLE: &str = include_str!("../../../../../site/style.css");
 pub(super) const BADGE: &str = "badge.svg";
 const LISTED_BADGE: &[u8] = include_bytes!("../../../../../site/badge.svg");
 
-/// `irm https://rattleyard.example/install.ps1 | iex` installs RattleYard on Windows.
-const INSTALL_PS1: &[u8] = include_bytes!("../../../../../site/install.ps1");
 /// `curl -fsSL https://rattleyard.example/install.sh | sh` installs the command
-/// on macOS and Linux.
-const INSTALL_SH: &[u8] = include_bytes!("../../../../../site/install.sh");
+/// on Linux. Served once there is a release for it to download.
+pub(super) const INSTALL_SH: (&str, &[u8]) = ("install.sh", include_bytes!("../../../../../site/install.sh"));
 
 /// Files the pages and the stylesheet load, each served at a
 /// versioned address (see [`asset`]).
@@ -29,10 +27,8 @@ macro_rules! PIXEL_ICON {
     };
 }
 
-pub(super) const FILES: [(&str, &[u8]); 30] = [
+pub(super) const FILES: [(&str, &[u8]); 28] = [
     ("theme.js", include_bytes!("../../../../../site/theme.js")),
-    ("install.ps1", INSTALL_PS1),
-    ("install.sh", INSTALL_SH),
     (BADGE, LISTED_BADGE),
     (
         "fonts/Geist-Regular.woff2",
@@ -255,8 +251,9 @@ mod tests {
 
     #[test]
     fn the_install_script_checks_the_setup_and_leaves_the_installing_to_it() {
-        let (_, script) = FILES.iter().find(|(n, _)| *n == "install.ps1").unwrap();
-        let script = std::str::from_utf8(script).unwrap().to_lowercase();
+        // The site does not serve it: there is no RattleYard for Windows.
+        assert!(FILES.iter().all(|(n, _)| !n.ends_with(".ps1")));
+        let script = include_str!("../../../../../site/install.ps1").to_lowercase();
         let code: Vec<&str> = script.lines().filter(|l| !l.trim_start().starts_with('#')).collect();
         let code = code.join("\n");
         for gone in ["invoke-restmethod", "expand-archive", "api.github.com"] {

@@ -1,7 +1,6 @@
 //! What tests of several modules share.
 
-use crate::generate::pages;
-use crate::people::{Contributor, Faces};
+use crate::people::Contributor;
 use crate::pictures::Picture;
 use rattleyard_core::features::{Claim, State};
 use rattleyard_core::platform::Os;
@@ -34,11 +33,7 @@ pub(super) fn thanks() -> Vec<Contributor> {
 }
 
 pub(super) const RELEASE: &str = "https://github.com/Bigchaka02/RattleYard/releases/download/v9.0.0/";
-pub(super) const ZIP: &str = "rattleyard-v9.0.0-x86_64-pc-windows-msvc.zip";
-pub(super) const SETUP: &str = "rattleyard-v9.0.0-x86_64-pc-windows-msvc-setup.exe";
-pub(super) const SETUP_SHA256: &str = "rattleyard-v9.0.0-x86_64-pc-windows-msvc-setup.exe.sha256";
-pub(super) const ARM_ZIP: &str = "rattleyard-v9.0.0-aarch64-pc-windows-msvc.zip";
-pub(super) const ARM_SETUP: &str = "rattleyard-v9.0.0-aarch64-pc-windows-msvc-setup.exe";
+pub(super) const LINUX: &str = "rattleyard-v9.0.0-x86_64-unknown-linux-gnu.tar.gz";
 
 /// The bundled index when RattleYard's newest release has these files.
 pub(super) fn index_with(names: &[&str]) -> Index {
@@ -59,28 +54,10 @@ pub(super) fn index_with(names: &[&str]) -> Index {
     index
 }
 
-pub(super) const SIGNING_LINK: &str = r#"<a href="/code-signing/">Code signing policy</a>"#;
-
-/// One page as [`pages`] has it.
-pub(super) fn page_at(path: &str) -> String {
-    let index = Index::parse(sample().as_bytes()).unwrap();
-    pages(&index, &Faces::default())
-        .into_iter()
-        .find(|(p, _)| p == path)
-        .unwrap_or_else(|| panic!("no page at /{path}"))
-        .1
-}
-
 /// What is inside `<main>`, so without the header and the footer.
 pub(super) fn main_of(html: &str) -> &str {
     let (_, main) = html.split_once(r#"<main id="main">"#).unwrap();
     main.split_once("</main>").unwrap().0
-}
-
-pub(super) fn without_tags(html: &str) -> String {
-    html.split('<')
-        .map(|s| s.split_once('>').map_or(s, |(_, text)| text))
-        .collect()
 }
 
 pub(super) const EVIDENCE: &str = "https://github.com/BurntSushi/ripgrep/blob/master/README.md";

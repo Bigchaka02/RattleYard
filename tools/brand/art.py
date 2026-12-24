@@ -165,7 +165,7 @@ def footer(night):
             low = int(level)
             pick = low + (noise(x, y, 11) < level - low)
             g.put(x, y, sky[min(pick, len(sky) - 1)])
-    cx, cy, r = 146, 27, 11
+    cx, cy, r = 181, 25, 10
     for y in range(cy - r, cy + r + 1):
         for x in range(cx - r, cx + r + 1):
             if (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 2 and not (not night and y > cy and y % 3 == 0):

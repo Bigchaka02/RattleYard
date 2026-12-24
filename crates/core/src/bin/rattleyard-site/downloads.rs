@@ -101,7 +101,7 @@ pub(super) fn buttons(app: &App) -> String {
     let mut out = download_buttons(&found);
     let _ = writeln!(
         out,
-        r#"<p class="hint" id="unavailable" hidden>{} has no download for your computer.</p>"#,
+        r#"<p class="hint" id="unavailable" hidden>{} runs on Linux on x86-64. On Windows, use it inside WSL2.</p>"#,
         esc(&m.name)
     );
     if !m.gui {
@@ -242,8 +242,9 @@ fn verdict(v: Verification) -> (&'static str, &'static str, &'static str) {
     }
 }
 
-/// Where each computer's download comes from and how RattleYard checks it,
-/// so careful visitors can see it before they run anything.
+/// Where each download comes from and how RattleYard checks it, so careful
+/// visitors can see it before they run anything. A computer without one has
+/// no row.
 pub(super) fn sources(index: &Index, app: &App) -> String {
     let mut rows = String::new();
     let mut version = None;
@@ -288,7 +289,7 @@ pub(super) fn sources(index: &Index, app: &App) -> String {
                         esc(&sig.name)
                     ));
                 }
-                (Some(plan.verification), what)
+                (plan.verification, what)
             }
             Route::Packages(list) => {
                 let named: Vec<String> = list
@@ -302,26 +303,23 @@ pub(super) fn sources(index: &Index, app: &App) -> String {
                         named.join(", ")
                     ),
                 };
-                (Some(Verification::PackageManager), what)
+                (Verification::PackageManager, what)
             }
-            Route::Nothing => (None, "No download for this computer.".to_string()),
+            Route::Nothing => continue,
         };
-        let (tone, name) = match kind {
-            Some(v) => {
-                if !used.contains(&v) {
-                    used.push(v);
-                }
-                let (tone, name, _) = verdict(v);
-                (tone, name)
-            }
-            None => ("na", "None"),
-        };
+        if !used.contains(&kind) {
+            used.push(kind);
+        }
+        let (tone, name, _) = verdict(kind);
         let notes: String = notes.iter().map(|n| format!("<p>{n}</p>")).collect();
         let _ = writeln!(
             rows,
             "<li><div class=\"row\"><strong>{}</strong><span class=\"check {tone}\">{name}</span></div><p class=\"file\">{what}</p>{notes}</li>",
             esc(&computer)
         );
+    }
+    if rows.is_empty() {
+        return rows;
     }
     let release = version
         .map(|v| format!(" from release {}", esc(version::display(&v))))
@@ -343,8 +341,8 @@ pub(super) fn sources(index: &Index, app: &App) -> String {
     let px = pixel("verified");
     format!(
         "<section class=\"block sources\" id=\"sources\"><h2>{px}Where the download comes from</h2>\n\
-         <p class=\"lead\">What RattleYard installs on each computer{release}, and how it checks the file first. \
-         A file that fails its check is deleted and nothing is installed.</p>\n\
+         <p class=\"lead\">What RattleYard installs{release}, and how it checks the file first. A file that fails its check \
+         is deleted and nothing is installed. Rattle compiles for Linux on x86-64 only.</p>\n\
          <ul>\n{rows}</ul>\n<dl class=\"key\">{key}</dl>\n\
          <p class=\"more\"><a {TO_REPO} href=\"{REPO}/blob/main/docs/HOW-IT-WORKS.md#security\" rel=\"noopener\">How RattleYard checks downloads</a></p></section>\n"
     )
@@ -355,8 +353,8 @@ mod tests {
     use super::*;
     use crate::app_page::app_page;
     use crate::generate::pages;
-    use crate::get_page::install_command;
     use crate::people::Faces;
+    use crate::rattleyard::BUILD;
     use rattleyard_core::registry::sample;
     use serde_json::json;
 
@@ -369,10 +367,8 @@ mod tests {
         }
         for (path, mut html) in pages(&index, &Faces::default()) {
             if path.is_empty() {
-                for os in Os::ALL {
-                    if let Some(cmd) = install_command(os) {
-                        html = html.replace(&esc(cmd), "");
-                    }
+                for cmd in BUILD {
+                    html = html.replace(&esc(cmd), "");
                 }
             }
             assert!(
@@ -520,7 +516,6 @@ mod tests {
             "{sources}"
         );
         assert!(sources.contains(verdict(Verification::PackageManager).2));
-        assert!(sources.contains("<strong>Linux on ARM</strong>"));
         assert!(!sources.contains("<script") && !sources.contains("rg-<x>"));
     }
 

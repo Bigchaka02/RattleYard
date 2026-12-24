@@ -1,53 +1,66 @@
 //! The front page's shelves: the rankings, the swaps and the store window.
 
 use crate::alternatives::replaced_programs;
-use crate::cards::{Place, flags, replaces, tile};
+use crate::cards::{proof_mark, replaces, tile};
 use crate::layout::{icon, shelf_head, star_count};
 use crate::static_files::asset;
 use crate::text::{category_name, esc, short_date};
 use rattleyard_core::manifest::Relation;
+use rattleyard_core::proof;
 use rattleyard_core::registry::{App, FEATURED, Incumbent, Index};
 use std::fmt::Write;
 
-/// The most starred desktop apps and the newest releases, as two short
-/// ranked lists like the app's Discover page.
+/// The newest releases, those with their proofs checked, and the desktop
+/// apps, as short lists like the app's Discover page. A list of one or two
+/// says less than the catalog below it, so it is left out.
 pub(super) fn ranks(index: &Index) -> String {
+    let mut recent: Vec<&App> = index.apps.iter().filter(|a| a.meta.released_at.is_some()).collect();
+    recent.sort_by(|a, b| b.meta.released_at.cmp(&a.meta.released_at));
+    let checked: Vec<&App> = recent
+        .iter()
+        .copied()
+        .filter(|a| proof::of(a).is_some_and(|p| p.status == proof::Status::Checked))
+        .collect();
     let mut desktop: Vec<&App> = index
         .apps
         .iter()
         .filter(|a| a.manifest.gui && !a.partial_rattle())
         .collect();
     desktop.sort_by_key(|a| std::cmp::Reverse(a.meta.stars));
-    desktop.truncate(RANKED);
-    let mut recent: Vec<&App> = index.apps.iter().filter(|a| a.meta.released_at.is_some()).collect();
-    recent.sort_by(|a, b| b.meta.released_at.cmp(&a.meta.released_at));
-    recent.truncate(RANKED);
-    format!(
-        "<section class=\"ranks shelf wrap\" aria-label=\"Desktop apps and new releases\">\n{}{}</section>\n",
-        ranked("Desktop apps", &desktop, |a| {
-            a.manifest.category.as_deref().map(category_name).unwrap_or_default()
-        }),
-        ranked("New releases", &recent, |a| {
-            let version = a.meta.latest_version.as_deref().unwrap_or_default();
-            match a.meta.released_at.as_deref().and_then(short_date) {
-                Some(day) => format!("{version} · {day}"),
-                None => version.to_string(),
-            }
-        }),
-    )
+    let category = |a: &App| a.manifest.category.as_deref().map(category_name).unwrap_or_default();
+    let released = |a: &App| {
+        let version = a.meta.latest_version.as_deref().unwrap_or_default();
+        match a.meta.released_at.as_deref().and_then(short_date) {
+            Some(day) => format!("{version} · {day}"),
+            None => version.to_string(),
+        }
+    };
+    let lists = [
+        short_list(proof::Status::Checked.label(), &checked, category),
+        short_list("New releases", &recent, released),
+        short_list("Desktop apps", &desktop, category),
+    ]
+    .concat();
+    if lists.is_empty() {
+        return lists;
+    }
+    format!("<section class=\"ranks shelf wrap\" aria-label=\"A few apps at a glance\">\n{lists}</section>\n")
 }
 
-const RANKED: usize = 5;
+/// The fewest and the most apps a short list shows.
+const LISTED: std::ops::RangeInclusive<usize> = 3..=5;
 
-fn ranked(title: &str, apps: &[&App], fact: impl Fn(&App) -> String) -> String {
+fn short_list(title: &str, apps: &[&App], fact: impl Fn(&App) -> String) -> String {
+    if apps.len() < *LISTED.start() {
+        return String::new();
+    }
     let rows: String = apps
         .iter()
-        .enumerate()
-        .map(|(i, app)| {
+        .take(*LISTED.end())
+        .map(|app| {
             format!(
-                r#"<li><a href="/apps/{id}/"><span class="rank">{n}</span>{tile}<span class="what"><strong>{name}</strong><span>{fact}</span></span>{stars}</a></li>"#,
+                r#"<li><a href="/apps/{id}/">{tile}<span class="what"><strong>{name}</strong><span>{fact}</span></span>{stars}</a></li>"#,
                 id = esc(app.id()),
-                n = i + 1,
                 tile = tile(app),
                 name = esc(&app.manifest.name),
                 fact = esc(&fact(app)),
@@ -128,8 +141,6 @@ pub(super) fn swaps(index: &Index) -> String {
     )
 }
 
-/// What RattleYard does, beside the animation from the README. The still
-/// picture stands in for it when the visitor asks for less motion.
 /// How many of the most starred apps the store window picks from.
 const POPULAR_POOL: usize = 24;
 /// How many apps the store window shows.
@@ -209,13 +220,19 @@ fn splitmix64(state: &mut u64) -> u64 {
     z ^ (z >> 31)
 }
 
-/// The store window beside the front page's search: today's picks from the
-/// most starred apps, each linking to its page.
+/// The store window beside the front page's search: today's picks, each
+/// linking to its page. They are called popular only when stars say so.
 pub(super) fn popular(index: &Index, apps: usize, added: &[(&str, &str)], day: u64) -> String {
+    let picks = store_picks(index, added, day);
+    let title = if picks.iter().all(|(a, _)| a.star_count().is_some()) {
+        "Popular picks today"
+    } else {
+        "Have a look at these"
+    };
     let mut out = format!(
-        r##"<section class="window" aria-labelledby="popular-title"><div class="window-head"><h2 id="popular-title">Popular picks today</h2><a href="#apps">See all {apps}</a></div><ul class="popular">"##
+        r##"<section class="window" aria-labelledby="popular-title"><div class="window-head"><h2 id="popular-title">{title}</h2><a href="#apps">See all {apps}</a></div><ul class="popular">"##
     );
-    for (app, added_by) in store_picks(index, added, day) {
+    for (app, added_by) in picks {
         let what = match (replaces(index, app).first(), &app.manifest.category) {
             (Some(old), _) => format!("for {}", esc(old)),
             (None, Some(c)) => esc(&category_name(c)),
@@ -236,11 +253,8 @@ pub(super) fn popular(index: &Index, apps: usize, added: &[(&str, &str)], day: u
         };
         let _ = write!(
             out,
-            r#"<li{class}><a href="/apps/{id}/">{crown}{tile}<strong>{name}</strong><span class="for">{what}</span>{by}{flags}</a></li>"#,
-            flags = match flags(app, Place::Card) {
-                f if f.is_empty() || added_by.is_some() => String::new(),
-                f => format!(r#"<span class="flags">{}</span>"#, f.trim_start()),
-            },
+            r#"<li{class}><a href="/apps/{id}/">{crown}{tile}<strong>{name}</strong><span class="for">{what}</span>{by}{proof}</a></li>"#,
+            proof = proof_mark(app),
             id = esc(app.id()),
             tile = tile(app),
             name = esc(&app.manifest.name),
@@ -248,7 +262,7 @@ pub(super) fn popular(index: &Index, apps: usize, added: &[(&str, &str)], day: u
     }
     let _ = writeln!(
         out,
-        r##"</ul><div class="window-foot"><p><strong>Molt your stack.</strong> Find a Rattle alternative for every program you use.</p><a class="button" href="#app">Molt{}</a></div></section>"##,
+        r##"</ul><div class="window-foot"><p><strong>Molt your stack.</strong> See which of your programs have a Rattle alternative.</p><a class="button" href="#app">Molt{}</a></div></section>"##,
         icon("arrow")
     );
     out

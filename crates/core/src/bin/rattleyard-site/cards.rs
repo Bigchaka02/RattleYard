@@ -41,15 +41,8 @@ pub(super) fn replaces(index: &Index, app: &App) -> Vec<String> {
         .collect()
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Place {
-    Card,
-    Page,
-}
-
-/// The labels on an app. The store window leaves out how the app was built
-/// (Verified build, Unverified build, Large repo): the app's page explains it.
-pub(super) fn flags(app: &App, place: Place) -> String {
+/// The labels beside an app's name on its page.
+pub(super) fn flags(app: &App) -> String {
     let mut flag = String::new();
     if let Some(note) = app.unofficial_note() {
         let _ = write!(flag, r#" <span class="flag" title="{}">Unofficial</span>"#, esc(&note));
@@ -68,28 +61,26 @@ pub(super) fn flags(app: &App, place: Place) -> String {
             esc(&note)
         );
     }
-    if place == Place::Page {
-        if let Some(note) = app.verified_build_note() {
-            let _ = write!(
-                flag,
-                r#" <span class="flag ok" title="{}">Verified build</span>"#,
-                esc(&note)
-            );
-        }
-        if let Some(note) = app.unverified_build_note() {
-            let _ = write!(
-                flag,
-                r#" <span class="flag" title="{}">Unverified build</span>"#,
-                esc(&note)
-            );
-        }
-        if let Some(note) = app.large_repo_note() {
-            let _ = write!(
-                flag,
-                r#" <span class="flag large" title="{}">Large repo</span>"#,
-                esc(&note)
-            );
-        }
+    if let Some(note) = app.verified_build_note() {
+        let _ = write!(
+            flag,
+            r#" <span class="flag ok" title="{}">Verified build</span>"#,
+            esc(&note)
+        );
+    }
+    if let Some(note) = app.unverified_build_note() {
+        let _ = write!(
+            flag,
+            r#" <span class="flag" title="{}">Unverified build</span>"#,
+            esc(&note)
+        );
+    }
+    if let Some(note) = app.large_repo_note() {
+        let _ = write!(
+            flag,
+            r#" <span class="flag large" title="{}">Large repo</span>"#,
+            esc(&note)
+        );
     }
     flag
 }
@@ -167,16 +158,22 @@ pub(super) fn proof_mark(app: &App) -> String {
     let Some(proof) = proof::of(app) else {
         return String::new();
     };
-    let class = match proof.status {
-        proof::Status::Checked => "yes",
-        proof::Status::Partly | proof::Status::Skipped => "partly",
-        proof::Status::Unknown => "neutral",
-    };
     format!(
-        r#"<span class="state {class}" title="{}">{}</span>"#,
+        r#"<span class="state {}" title="{}">{}</span>"#,
+        proof_class(proof.status),
         esc(&proof.note),
         esc(&proof.label)
     )
+}
+
+/// The tone of a proof label. A release without proofs is normal for the
+/// language today, so it is as quiet as one nobody knows about.
+pub(super) fn proof_class(status: proof::Status) -> &'static str {
+    match status {
+        proof::Status::Checked => "yes",
+        proof::Status::Partly => "partly",
+        proof::Status::Skipped | proof::Status::Unknown => "neutral",
+    }
 }
 
 const DROP_IN_LEAD: &str = r#"<span class="lead" title="Same job, same way of working.">Drop-in for </span>"#;
@@ -371,20 +368,11 @@ mod tests {
     }
 
     #[test]
-    fn a_card_leaves_out_how_the_app_was_built() {
-        let mut index = Index::parse(sample().as_bytes()).unwrap();
-        let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
-        app.meta.verified_build = Some(true);
-        assert!(flags(app, Place::Page).contains(">Verified build</span>"));
-        assert!(!flags(app, Place::Card).contains("Verified build"));
-    }
-
-    #[test]
     fn the_unofficial_label_says_what_it_means_on_hover() {
         let mut index = Index::parse(sample().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
         app.meta.unofficial = Some("Example".into());
-        let flags = flags(app, Place::Page);
+        let flags = flags(app);
         assert!(
             flags.contains(
                 r#"<span class="flag" title="Unofficial Example client: not made or approved by Example.">Unofficial</span>"#

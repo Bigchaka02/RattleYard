@@ -30,56 +30,11 @@ concurrency:
 # gap between jobs gives GitHub time to list it, and a failed deploy can be
 # re-run on its own.
 jobs:
-  # GitHub lists a repository's stargazers only to its admins and
-  # collaborators, so no workflow token can read when each star was given.
-  # The registry release keeps stars.txt, one time a line, oldest first. Each
-  # run adds a line per new star at the time it sees it, and drops the newest
-  # lines when stars are taken back.
-  stars:
+  build:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (vars.RATTLEYARD_LIVE == 'true' && vars.RATTLEYARD_SITE == 'true' &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Add new stars to the star history
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          # --clobber deletes the old file before it uploads the new one, so a
-          # failure in between loses it. stars-copy.txt goes first: one of the
-          # two is always whole, and a run without stars.txt puts it back.
-          fetch() { gh release download registry -p "$1" -O stars.txt --clobber && [ -s stars.txt ]; }
-          if ! fetch stars.txt; then
-            if ! fetch stars-copy.txt; then
-              echo "::warning::Neither stars.txt nor its copy could be read, so the star history is not updated"
-              exit 0
-            fi
-            echo "::warning::stars.txt could not be read, so it is put back from its copy"
-            gh release upload registry stars.txt --clobber
-          fi
-          count=$(gh api "repos/$GH_REPO" --jq .stargazers_count)
-          have=$(wc -l < stars.txt)
-          if [ "$count" -gt "$have" ]; then
-            now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-            for _ in $(seq "$have" $((count - 1))); do echo "$now"; done >> stars.txt
-          elif [ "$count" -lt "$have" ]; then
-            head -n "$count" stars.txt > kept.txt
-            mv kept.txt stars.txt
-          else
-            exit 0
-          fi
-          cp stars.txt stars-copy.txt
-          gh release upload registry stars-copy.txt --clobber
-          gh release upload registry stars.txt --clobber
-
-  build:
-    needs: stars
-    # Without the stars too, but not when that job was asleep.
-    if: ${{ !cancelled() && needs.stars.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,10 +61,6 @@ jobs:
             sleep 10
           done
           RATTLEYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
-          { gh release download registry -p stars.txt -O stars.txt --clobber && [ -s stars.txt ]; } \
-            || gh release download registry -p stars-copy.txt -O stars.txt --clobber || : > stars.txt
-          [ -s stars.txt ] || echo "::warning::No star times, so the star chart is left out"
-          RATTLEYARD_STAR_TIMES=$PWD/stars.txt
           # Authors of merged pull requests, most first, then anyone else
           # GitHub counts commits for. rattleyard-site leaves out the team and bots.
           {
@@ -126,7 +77,7 @@ jobs:
             --jq '.[] | "\(.sha) \(.author.login // "")"' > authors.txt || : > authors.txt
           awk 'NR == FNR { if (NF == 2) login[$1] = $2; next } $1 in login { print $2, login[$1] }' authors.txt added.txt > contributed.txt
           RATTLEYARD_CONTRIBUTED=$PWD/contributed.txt
-          export RATTLEYARD_STARS RATTLEYARD_STAR_TIMES RATTLEYARD_CONTRIBUTORS RATTLEYARD_CONTRIBUTED
+          export RATTLEYARD_STARS RATTLEYARD_CONTRIBUTORS RATTLEYARD_CONTRIBUTED
           cargo run -q -p rattleyard-core --features site --bin rattleyard-site -- index.json _site target/site-web
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -134,8 +85,6 @@ jobs:
 
   deploy:
     needs: build
-    # Without an `if`, a failed stars job would skip this one too.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -8,9 +8,7 @@ use js_sys::{Array, Date, Function, Intl, Object, Promise, Reflect};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{
-    AddEventListenerOptions, Document, Element, HtmlElement, HtmlInputElement, HtmlTimeElement, Navigator, Window,
-};
+use web_sys::{AddEventListenerOptions, Document, Element, HtmlElement, HtmlTimeElement, Navigator, Window};
 
 use crate::dom::{data, elements, first, js_round, on};
 
@@ -25,16 +23,6 @@ pub fn system(user_agent: &str) -> &'static str {
         "macos"
     } else {
         "linux"
-    }
-}
-
-/// Selects the visitor's system in the hero's macOS/Windows/Linux switch.
-pub fn pick_system(document: &Document, system: &str) {
-    if let Some(input) = document
-        .get_element_by_id(&format!("get-{system}"))
-        .and_then(|el| el.dyn_into::<HtmlInputElement>().ok())
-    {
-        input.set_checked(true);
     }
 }
 

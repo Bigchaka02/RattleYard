@@ -2027,7 +2027,7 @@ impl RattleYard {
             ),
             fact("GitHub stars", value(app.star_count().map_or("–".into(), thousands))),
             fact(
-                "Compiled by Rattle",
+                "Built with",
                 value(app.rattle().map_or("Not looked at yet", |k| k.label()).into())
             ),
             fact("License", value(app.meta.license.clone().unwrap_or_else(|| "–".into()))),

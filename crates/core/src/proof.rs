@@ -61,6 +61,8 @@ pub struct Proof {
     pub note: String,
     /// The project's page that says so.
     pub evidence: Option<String>,
+    /// The project's own words there, when they are about this release.
+    pub quote: Option<String>,
     /// The status is the project's own answer, not one that looking at the
     /// file, or a newer release, changed.
     #[serde(skip)]
@@ -120,7 +122,10 @@ fn judge(app: &App) -> Proof {
             State::No => format!("Built without checking proofs in {then}"),
             _ => format!("Partly proved in {then}"),
         };
-        return proof(Status::Unknown, format!("{was}; {now}."), Some(c));
+        return Proof {
+            quote: None,
+            ..proof(Status::Unknown, format!("{was}; {now}."), Some(c))
+        };
     }
     let kind = app.rattle();
     let status = match (c.state, kind) {
@@ -184,6 +189,7 @@ fn proof(status: Status, note: String, claim: Option<&Claim>) -> Proof {
         label: status.label().into(),
         note,
         evidence: claim.map(|c| c.evidence.clone()),
+        quote: claim.and_then(|c| c.quote.clone()),
         by_project: false,
     }
 }

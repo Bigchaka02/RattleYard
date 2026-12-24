@@ -1,10 +1,10 @@
 //! The page around every page's content, and the parts pages share.
 
+use crate::proofs;
 use crate::rattleyard::{PRIVACY, REPO, SITE, TO_REPO, own_stars};
 use crate::static_files::asset;
 use crate::text::{esc, stars};
 use rattleyard_core::credits;
-use rattleyard_core::platform::Os;
 use serde_json::{Value, json};
 
 /// A pixel moon, shown in the light theme, and a pixel sun, shown in the dark.
@@ -40,7 +40,6 @@ pub(super) fn features(items: &[(&str, &str, &str)]) -> String {
 pub(super) fn icon(name: &str) -> String {
     let paths = match name {
         "search" => r#"<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>"#,
-        "screen" => r#"<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>"#,
         "star" => {
             r#"<path class="fill" d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>"#
         }
@@ -104,11 +103,11 @@ pub(super) fn breadcrumbs(steps: &[(&str, &str)]) -> Value {
     json!({ "@type": "BreadcrumbList", "itemListElement": items })
 }
 
-/// Where to read about and add to the project, for the closing pitch and the
-/// footer.
-pub(super) fn project_links() -> String {
+/// Where to read about and add to the project, for the footer.
+fn project_links() -> String {
     format!(
-        r#"<a href="/agents/#mcp">MCP server</a><a href="/agents/#api">API</a><a {TO_REPO} href="{REPO}/tree/main/registry">Registry</a><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an app</a>"#
+        r#"<a href="/{}">Proof labels</a><a href="/agents/#mcp">MCP server</a><a href="/agents/#api">API</a><a {TO_REPO} href="{REPO}/tree/main/registry">Registry</a><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an app</a>"#,
+        proofs::PATH
     )
 }
 
@@ -182,7 +181,7 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
 <footer class="bottom">
 <div class="yard"><img class="wordmark" src="{wordmark}" width="521" height="94" alt=""></div>
 <div class="bottom-in">
-<div class="row"><p>Made by <a href="/about/">{authors}</a>, based on <a href="{based_on_url}">{based_on}</a>. {unofficial}</p><nav aria-label="Footer"><a href="/#apps">Apps</a><a href="/alternatives/">Alternatives</a>{links}<a href="/code-signing/">Code signing policy</a></nav></div>
+<div class="row"><p>Made by <a href="/about/">{authors}</a>, based on <a href="{based_on_url}">{based_on}</a>. {unofficial}</p><nav aria-label="Footer"><a href="/#apps">Apps</a><a href="/alternatives/">Alternatives</a>{links}</nav></div>
 <div class="row"><p class="quiet">{PRIVACY}</p><div class="repo"><a class="pill" {TO_REPO} href="{REPO}">{footer_count}MIT licensed, open source</a><a class="gh-button" {TO_REPO} href="{REPO}" aria-label="RattleYard on GitHub">{gh}</a></div></div>
 </div>
 </footer>
@@ -229,20 +228,6 @@ pub(super) fn command(cmd: &str, class: &str) -> String {
     )
 }
 
-pub(super) fn os_icon(os: Os) -> &'static str {
-    match os {
-        Os::Macos => {
-            r#"<svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>"#
-        }
-        Os::Windows => {
-            r#"<svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M0 3.449 9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>"#
-        }
-        Os::Linux => {
-            r#"<svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M5.2 15.2a6.8 7.6 0 1 0 13.6 0a6.8 7.6 0 1 0-13.6 0zM8 16.6a4 4.8 0 1 0 8 0a4 4.8 0 1 0-8 0zM7.2 7a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0-9.6 0zM9.2 6.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM12.6 6.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM10.8 8.5h2.4L12 10z"/><path d="M4.8 22.6a3.2 1.4 0 1 0 6.4 0a3.2 1.4 0 1 0-6.4 0zM12.8 22.6a3.2 1.4 0 1 0 6.4 0a3.2 1.4 0 1 0-6.4 0z"/></svg>"#
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,15 +237,15 @@ mod tests {
     use crate::get_page::get_page;
     use crate::home::home;
     use crate::people::Faces;
-    use crate::rattleyard::{INSTALL_LINE, SAFETY};
+    use crate::rattleyard::{BUILD, SAFETY};
     use crate::static_files::FILES;
-    use crate::test_support::{ARM_SETUP, ARM_ZIP, SETUP, ZIP, index_with};
+    use crate::test_support::index_with;
     use rattleyard_core::credits::PEOPLE;
     use rattleyard_core::registry::{Index, sample};
 
     #[test]
     fn commands_to_run_can_be_copied_and_samples_cannot() {
-        let index = index_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
+        let index = index_with(&[]);
         let commands = |html: &str| -> Vec<String> {
             html.split(r#"<p class="cmd"#)
                 .skip(1)
@@ -275,10 +260,8 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(
-            commands(&get_page(&index)),
-            [INSTALL_LINE, "curl -fsSL https://rattleyard.example/install.sh | sh"]
-        );
+        assert_eq!(commands(&get_page(&index)), BUILD);
+        assert_eq!(commands(&home(&index)), BUILD);
         let agents = agents_page(&index);
         assert_eq!(
             commands(&agents),
@@ -288,7 +271,6 @@ mod tests {
             ]
         );
         assert!(agents.contains("<pre><code>GET https://"));
-        assert_eq!(commands(&home(&index)).len(), Os::ALL.len());
         for html in [get_page(&index), agents, home(&index)] {
             assert!(!html.contains("<button type=\"button\" class=\"copy"), "no dead button");
         }
@@ -313,10 +295,9 @@ mod tests {
 
     #[test]
     fn readme_icons_sit_in_their_headings_and_cards() {
-        let index = Index::parse(sample().as_bytes()).unwrap();
+        let index = index_with(&[]);
         let get = get_page(&index);
-        assert!(get.contains(&format!("<h2>{}In a terminal</h2>", pixel("tools"))));
-        assert_eq!(get.matches(r#"class="px""#).count(), 1);
+        assert!(get.contains(&format!("<h2>{}Build it from source</h2>", pixel("tools"))));
         let home = home(&index);
         assert_eq!(home.matches(&format!("<li>{}<h3>", pixel("search"))).count(), 1);
         assert!(about_page(&index, &Faces::default()).contains(r#"<h3>Add an app</h3>"#));

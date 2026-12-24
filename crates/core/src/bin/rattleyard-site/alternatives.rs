@@ -1,7 +1,7 @@
 //! The pages per program an application can replace, and the list of them.
 
 use crate::app_page::{callouts, standing};
-use crate::cards::{Place, card_replacing, card_version, flags, relation_badge, tile};
+use crate::cards::{card_replacing, card_version, flags, relation_badge, tile};
 use crate::downloads::buttons;
 use crate::get_page::get_panel;
 use crate::layout::{breadcrumbs, icon, json_ld, layout, star_count, trail};
@@ -74,7 +74,7 @@ fn sole_alternative(inc: &Incumbent, app: &App, relation: Relation, note: Option
          {callouts}{standing}<div class=\"get-app\">\n{buttons}<p class=\"about-app\"><a class=\"more\" href=\"/apps/{id}/\">More about {name}{arrow}</a></p>\n</div>\n</section>\n\
          <section class=\"panel how\"><h2>How it compares with {old}</h2>\n{how}</section>\n</div>\n",
         tile = tile(app),
-        flags = flags(app, Place::Page),
+        flags = flags(app),
         about = esc(app.description()),
         callouts = callouts(app),
         standing = standing(app),
