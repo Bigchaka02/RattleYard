@@ -325,7 +325,17 @@ impl RattleYard {
         let filter = button(
             row![
                 text(proof::Status::Checked.label()).size(13),
-                apps.map(|n| faint(n.to_string()).size(12.5)),
+                apps.map(|n| {
+                    let n = text(n.to_string()).size(12.5);
+                    // Faint would not show on the ground of a filter that is on.
+                    if on {
+                        n
+                    } else {
+                        n.style(|t: &Theme| text::Style {
+                            color: Some(style::faint(t)),
+                        })
+                    }
+                }),
             ]
             .spacing(6)
             .height(FILL)

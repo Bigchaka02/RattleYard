@@ -1446,10 +1446,12 @@ impl RattleYard {
             .spacing(12)
             .align_y(Alignment::Center),
             row![
-                match self.need.is_empty() {
-                    true => Element::from(sorts),
-                    false => faint("Apps known to have them fully come first").size(13).into(),
-                },
+                self.need.is_empty().then_some(sorts),
+                // Said of a mix of features: the proofs alone need no word on it.
+                self.need
+                    .iter()
+                    .any(|id| id != proof::FEATURE)
+                    .then(|| faint("Apps known to have them fully come first").size(13)),
                 self.proofs_filter(),
                 desktop,
                 Space::new().width(FILL)
