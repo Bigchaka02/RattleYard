@@ -12,11 +12,11 @@ As of 24 December 2026:
 
 - Nothing is released, published or deployed. There are no downloads and no website.
 - The code is [Rustyard](https://github.com/rustyardorg/rustyard) v0.49.1, renamed, with Rattle's rules added: recognising Rattle programs, refusing processors that cannot run them, and proof labels.
-- A first catalogue of [14 apps](#the-first-14-apps) is built into the program. You can install them from a source build.
+- A first catalogue of [13 apps](#the-first-13-apps) is built into the program. You can install them from a source build.
 
 The [plan](docs/plan/README.md) has the steps and what is left.
 
-## The first 14 apps
+## The first 13 apps
 
 | App | What it is | Replaces | Proof label |
 |---|---|---|---|
@@ -24,7 +24,6 @@ The [plan](docs/plan/README.md) has the steps and what is left.
 | gz | Compresses and unpacks `.gz` files | gzip (in part), pigz (in part) | Proofs checked |
 | lastcopy | Finds identical files and moves copies to quarantine | fdupes (in part), dupeGuru (in part) | Proofs checked |
 | Mojian | Markdown viewer and printer, with a window | Typora (in part) | Partly proved |
-| pcapinfo | Reads classic pcap headers and packet times | Wireshark (in part) | Proofs checked |
 | plotlet | Turns a table of text into a PNG or SVG chart | Matplotlib (in part), gnuplot (in part) | Proofs checked |
 | rablog | Static blog from Markdown | Hugo (in part), Jekyll (in part) | No proofs |
 | ratshade | Renders 3D model files to pictures | MeshLab (in part) | Proofs checked |
@@ -35,7 +34,7 @@ The [plan](docs/plan/README.md) has the steps and what is left.
 | spex | Cleans up pixel art and makes sprite sheets | Aseprite (in part) | Proofs checked |
 | strictpatch | Exact search-and-replace edits | patch (in part) | Proofs checked |
 
-8 are labelled Proofs checked, 1 Partly proved, 3 No proofs and 2 Proofs unknown. A label is the project's own claim about one release, not a test by us. All are native Rattle programs except Mojian, which is mixed. All are labelled **New project**.
+7 are labelled Proofs checked, 1 Partly proved, 3 No proofs and 2 Proofs unknown. A label is the project's own claim about one release, not a test by us. All are native Rattle programs except Mojian, which is mixed. All are labelled **New project**.
 
 Every file was matched to its release and SHA-256. The installs were tested end to end on one Linux machine. **We never started or vetted any of the programs.**
 

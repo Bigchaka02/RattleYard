@@ -4,6 +4,12 @@ What changed, by date. Nothing has been released.
 
 ## 24 December 2026
 
+### First run on GitHub
+
+- `develop` and `upstream` were pushed and pull request 1 was opened. CI, Registry, Dependencies and Workflows passed on their first run.
+- Rattle programs are still recognised when a project rewrites the start of the file, as Bob does since 1.2.1.
+- pcapinfo is out: GitHub lists no stable release of it. 13 apps: 7 checked, 1 partly, 3 no proofs, 2 unknown.
+
 ### Fixes from the third review
 
 - The New app check can work in a private repository.

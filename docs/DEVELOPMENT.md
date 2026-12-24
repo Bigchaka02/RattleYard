@@ -63,7 +63,7 @@ macOS does not ship. The task is kept for upstream merges: `cargo xtask macos-ap
 
 ## Workflows
 
-The files are in `.github/workflows/`. None has run on GitHub yet. Publishing, deploying, scheduled runs and the New app check of a pull request sleep until the repository variable `RATTLEYARD_LIVE` is `true` ([decision 0006](decisions/0006-asleep-until-launch.md)). The website also needs `RATTLEYARD_SITE`. Each workflow that sleeps can still be started by hand.
+The files are in `.github/workflows/`. CI, Registry (its pull request part), Dependencies and Workflows ran on GitHub for the first time on 24 December 2026 and passed. The others have not run yet. Publishing, deploying, scheduled runs and the New app check of a pull request sleep until the repository variable `RATTLEYARD_LIVE` is `true` ([decision 0006](decisions/0006-asleep-until-launch.md)). The website also needs `RATTLEYARD_SITE`. Each workflow that sleeps can still be started by hand.
 
 | Workflow | What it does | Before launch, by itself |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ The Release workflow builds the desktop app, a static command-line build, a `.de
 
 Every binary contains a registry index, so that a first start without a network shows the catalogue. `crates/core/build.rs` embeds the committed `registry/index.json`, which tests, development builds and builds from source use. To embed another one, set `RATTLEYARD_INDEX` to its absolute path when building, as the Release workflow does with the published index.
 
-The committed index holds the first 14 apps. It was first made by hand, without GitHub's API, so it has no stars, GitHub ids, icons, donation links or build provenance. The first Registry run replaces it ([what to remove then](plan/README.md#remove-after-the-first-registry-run)).
+The committed index holds the first 13 apps. It was first made by hand, without GitHub's API, so it has no stars, GitHub ids, icons, donation links or build provenance. The first Registry run replaces it ([what to remove then](plan/README.md#remove-after-the-first-registry-run)).
 
 ## Pages we own
 

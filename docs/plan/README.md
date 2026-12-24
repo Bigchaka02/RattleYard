@@ -13,23 +13,23 @@ Status as of 24 December 2026.
 | 1. Foundation | Rustyard imported by script and renamed, now at v0.49.1 | Done |
 | 2. Rattle rules | Recognising Rattle programs, the processor check, proof status, no Cargo | Done |
 | 3. First catalogue and command line | Real apps that install, replace and uninstall | Done, including the move to Rustyard 0.49.1 |
-| 4. Safety and automation | The checks as workflows, adapted to Rattle and asleep until launch | Done. None has run on GitHub |
+| 4. Safety and automation | The checks as workflows, adapted to Rattle and asleep until launch | Done. The checks of a pull request passed on GitHub on 24 December 2026; the rest has not run yet |
 | 5. Window, website, API and MCP | Every surface says what is true of RattleYard | Done |
 | 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | Done: three bug reviews and one optimization review, with one item left open |
 | 7. Launch | Needs the owner | Not started |
 
-Version 0.1.0. Nothing is pushed, published or deployed.
+Version 0.1.0. `develop` and `upstream` are on GitHub, and pull request 1 is open. Nothing is published or deployed.
 
 Only the launch is left, and it needs the owner.
 
-The last full test run was at `c147838`: 1,169 tests passed and one failed, `uninstalling_rattleyard_with_its_apps_clears_the_names_last`. The guarded `rm` of the workspace where we build breaks it, and it also fails there on Rustyard's untouched code. Two small window fixes followed in `5337326`, checked with the window's tests only.
+The last full test run was on GitHub, for pull request 1 at `6740180`: every step of CI passed. `uninstalling_rattleyard_with_its_apps_clears_the_names_last`, which fails in the workspace where we build because of its guarded `rm`, passed there too.
 
 ## Learned so far
 
 - A native Rattle program can be told from its first 480 bytes, even when stripped. A mixed one is told by its `.rattle.text` section.
 - Some projects about Rattle are tools written in Rust, so the store has to look at the program.
 - An executable does not record its proofs, and a new release can change the answer, so a proof claim names its release.
-- A first catalogue of 14 apps installs from a source build. Every file was matched to its release and SHA-256, and the installs were tested end to end on one Linux machine. None of the programs was started or vetted by us.
+- A first catalogue of 13 apps installs from a source build. Every file was matched to its release and SHA-256, and the installs were tested end to end on one Linux machine. None of the programs was started or vetted by us.
 - A proof claim has to be about the released file, not about what the source can prove.
 
 ## Launch
