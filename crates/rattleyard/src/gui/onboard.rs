@@ -601,8 +601,10 @@ impl RattleYard {
                     row![
                         self.framed(app.id(), &app.manifest.name, 44.0),
                         Space::new().width(FILL),
+                        self.proof(app).map(proof_mark),
                         tick
                     ]
+                    .spacing(10)
                     .align_y(Alignment::Start),
                     column![
                         text(app.manifest.name.clone()).size(17).font(style::SEMIBOLD),

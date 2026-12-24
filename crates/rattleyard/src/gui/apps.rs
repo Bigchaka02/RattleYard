@@ -407,6 +407,19 @@ fn empty_search<'a>(query: &str) -> Element<'a, Message> {
     muted(nothing_found(query)).size(14).into()
 }
 
+/// The order to show apps in: the most starred first. Where nobody knows the
+/// stars, those with their proofs checked, then the newest releases.
+fn by_standing(a: &App, b: &App) -> std::cmp::Ordering {
+    let stars = b.meta.stars.cmp(&a.meta.stars);
+    stars
+        .then_with(|| proofs_checked(b).cmp(&proofs_checked(a)))
+        .then_with(|| b.meta.released_at.cmp(&a.meta.released_at))
+}
+
+fn proofs_checked(app: &App) -> bool {
+    proof::of(app).is_some_and(|p| p.status == proof::Status::Checked)
+}
+
 impl RattleYard {
     /// The single Install / Update / Open control for an application.
     pub(super) fn action<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
@@ -577,6 +590,7 @@ impl RattleYard {
                     }),
                 text(app.manifest.name.clone()).size(20).font(style::SEMIBOLD),
                 fit(rel),
+                self.proof(app).map(proof_mark),
             ]
             .spacing(6);
             let card = column![
@@ -767,7 +781,12 @@ impl RattleYard {
             None => "FEATURED".into(),
         };
         let words = column![
-            text(eyebrow).size(12).font(style::SEMIBOLD).color(style::GREEN),
+            text(eyebrow)
+                .size(12)
+                .font(style::SEMIBOLD)
+                .style(|t: &Theme| text::Style {
+                    color: Some(style::accent(t)),
+                }),
             text(line)
                 .size(36)
                 .font(style::SEMIBOLD)
@@ -841,6 +860,7 @@ impl RattleYard {
             return None;
         }
         let total = rows.len();
+        let cols = if self.page_width() > 860.0 { 4 } else { 2 };
         let mut order: Vec<&(String, &App, Relation, bool)> = rows.iter().collect();
         order.sort_by_key(|(_, app, ..)| self.receipt(app.id()).is_some());
         let swap_all = self.replace_all(&rows);
@@ -863,14 +883,15 @@ impl RattleYard {
                 small(format!("Swap in all {}", swap_all.len()), style::secondary)
                     .on_press(Message::Install(swap_all.clone(), Intent::Replace))
             }),
-            button(text(format!("See all {total} \u{2192}")).size(14).font(style::SEMIBOLD))
-                .padding([0, 4])
-                .style(style::link)
-                .on_press(Message::Nav(Page::Molt)),
+            (total > cols).then(|| {
+                button(text(format!("See all {total} \u{2192}")).size(14).font(style::SEMIBOLD))
+                    .padding([0, 4])
+                    .style(style::link)
+                    .on_press(Message::Nav(Page::Molt))
+            }),
         ]
         .spacing(14)
         .align_y(Alignment::End);
-        let cols = if self.page_width() > 860.0 { 4 } else { 2 };
         let cards: Vec<Element<'_, Message>> = order
             .into_iter()
             .take(cols)
@@ -907,6 +928,7 @@ impl RattleYard {
                     .spacing(10)
                     .align_y(Alignment::Center),
                     fit(*rel),
+                    self.proof(app).map(proof_mark),
                     row![Space::new().width(FILL), control],
                 ]
                 .spacing(10);
@@ -933,22 +955,14 @@ impl RattleYard {
     }
 
     /// An app on Discover in a compact card: its logo, name, two lines on
-    /// what it is, its stars and category, and its one action.
+    /// what it is, its stars and proof label, and its one action.
     fn shop_card<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
-        let theme = self.theme();
-        let count = app.star_count().map(short_number);
-        let meta = rich_text![
-            span::<(), _>(if count.is_some() { "★ " } else { "" }).color(style::GREEN),
-            span(count.clone().unwrap_or_default()).color(style::muted(&theme)),
-            span(match &app.manifest.category {
-                Some(c) if count.is_some() => format!("  ·  {}", capitalize(c)),
-                Some(c) => capitalize(c),
-                None => String::new(),
-            })
-            .color(style::faint(&theme)),
-        ]
-        .size(12.5)
-        .wrapping(text::Wrapping::None);
+        let mut meta = row![self.stars(app)].spacing(10).align_y(Alignment::Center);
+        meta = match (self.proof(app), &app.manifest.category) {
+            (Some(proof), _) => meta.push(proof_mark(proof)),
+            (None, Some(c)) => meta.push(faint(capitalize(c)).size(12.5)),
+            (None, None) => meta,
+        };
         let info = column![shop_name(&app.manifest.name), shop_about(app)]
             .spacing(4)
             .width(FILL);
@@ -970,7 +984,7 @@ impl RattleYard {
         .into()
     }
 
-    /// Applications for this system, most starred first.
+    /// Applications for this system, in the order [`by_standing`] gives.
     fn popular(&self) -> Vec<&App> {
         let os = self.host.platform.os;
         let mut apps: Vec<&App> = self
@@ -979,8 +993,14 @@ impl RattleYard {
             .iter()
             .filter(|a| a.manifest.kind == Kind::Application && a.supports(os))
             .collect();
-        apps.sort_by_key(|a| std::cmp::Reverse(a.meta.stars));
+        apps.sort_by(|a, b| by_standing(a, b));
         apps
+    }
+
+    /// Whether the registry knows how many stars its apps have. Without them
+    /// nothing here is called popular.
+    fn knows_stars(&self) -> bool {
+        self.index.apps.iter().any(|a| a.star_count().is_some())
     }
 
     fn category_tiles(&self) -> Element<'_, Message> {
@@ -996,7 +1016,7 @@ impl RattleYard {
                     container(
                         column![
                             text(capitalize(&c)).size(16).font(style::SEMIBOLD),
-                            faint(format!("{n} apps")).size(13),
+                            faint(if n == 1 { "1 app".into() } else { format!("{n} apps") }).size(13),
                         ]
                         .spacing(2)
                     )
@@ -1017,14 +1037,22 @@ impl RattleYard {
         grid(tiles, cols)
     }
 
-    /// A short ranked list in a card: number, logo, name, a fact, action.
-    fn ranked<'a>(&'a self, title: &str, apps: Vec<&'a App>, fact: impl Fn(&App) -> String) -> Element<'a, Message> {
+    /// A short list in a card: logo, name, a fact, action. A list of one or
+    /// two apps says less than the shelf above it, so it is left out.
+    fn short_list<'a>(
+        &'a self,
+        title: &str,
+        apps: Vec<&'a App>,
+        fact: impl Fn(&App) -> String,
+    ) -> Option<Element<'a, Message>> {
+        if apps.len() < 3 {
+            return None;
+        }
         let mut rows = column![].spacing(2);
-        for (i, app) in apps.into_iter().enumerate() {
+        for app in apps.into_iter().take(5) {
             rows = rows.push(
                 button(
                     row![
-                        faint((i + 1).to_string()).size(14).font(style::MONO).width(18),
                         self.framed(app.id(), &app.manifest.name, 38.0),
                         column![
                             text(clip(&app.manifest.name, 26)).size(14.5).font(style::SEMIBOLD),
@@ -1044,11 +1072,13 @@ impl RattleYard {
                 .on_press(Message::Open(app.id().to_string())),
             );
         }
-        container(column![group_title(title), rows].spacing(10))
-            .padding([18, 16])
-            .width(FILL)
-            .style(style::card)
-            .into()
+        Some(
+            container(column![group_title(title), rows].spacing(10))
+                .padding([18, 16])
+                .width(FILL)
+                .style(style::card)
+                .into(),
+        )
     }
 
     /// The front of the marketplace, or what a search found.
@@ -1063,42 +1093,47 @@ impl RattleYard {
         col = col.push(self.featured_view());
         col = col.push(match self.found_shelf() {
             Some(shelf) => shelf,
-            None => column![group_title("Popular swaps"), self.swaps()].spacing(14).into(),
+            None => column![group_title("Find by the program you use"), self.swaps()]
+                .spacing(14)
+                .into(),
         });
+        // Without stars nobody knows what is popular, so what was proved goes
+        // first instead.
+        let (title, mut apps, all) = if self.knows_stars() {
+            ("Most popular", self.popular(), Message::Nav(Page::Browse))
+        } else {
+            ("Proofs checked", self.popular(), Message::ProofsChecked)
+        };
+        if !self.knows_stars() {
+            apps.retain(|a| proofs_checked(a));
+        }
         let (cols, _) = self.columns();
-        let cards: Vec<Element<'_, Message>> = self
-            .popular()
-            .into_iter()
-            .take(cols * 2)
-            .map(|a| self.shop_card(a))
-            .collect();
-        col = col.push(
+        let more = apps.len() > cols * 2;
+        let cards: Vec<Element<'_, Message>> = apps.into_iter().take(cols * 2).map(|a| self.shop_card(a)).collect();
+        col = col.push((!cards.is_empty()).then(|| {
             column![
                 row![
-                    group_title("Most popular").width(FILL),
-                    button(text("See all \u{2192}").size(14).font(style::SEMIBOLD))
-                        .padding([0, 4])
-                        .style(style::link)
-                        .on_press(Message::Nav(Page::Browse)),
+                    group_title(title).width(FILL),
+                    more.then(|| {
+                        button(text("See all \u{2192}").size(14).font(style::SEMIBOLD))
+                            .padding([0, 4])
+                            .style(style::link)
+                            .on_press(all)
+                    }),
                 ]
                 .align_y(Alignment::End),
                 grid(cards, cols)
             ]
-            .spacing(14),
-        );
+            .spacing(14)
+        }));
         col = col.push(column![group_title("Browse by category"), self.category_tiles()].spacing(14));
-        let desktop: Vec<&App> = self.popular().into_iter().filter(|a| a.manifest.gui).take(5).collect();
-        let mut recent: Vec<&App> = self
-            .popular()
-            .into_iter()
-            .filter(|a| a.meta.released_at.is_some())
-            .collect();
+        let category = |a: &App| capitalize(a.manifest.category.as_deref().unwrap_or("app"));
+        let shown = self.popular();
+        let mut recent: Vec<&App> = shown.iter().copied().filter(|a| a.meta.released_at.is_some()).collect();
         recent.sort_by(|a, b| b.meta.released_at.cmp(&a.meta.released_at));
-        recent.truncate(5);
-        let desktop = self.ranked("Desktop apps", desktop, |a| {
-            capitalize(a.manifest.category.as_deref().unwrap_or("app"))
-        });
-        let recent = self.ranked("New releases", recent, |a| {
+        let checked = recent.iter().copied().filter(|a| proofs_checked(a)).collect();
+        let desktop = shown.into_iter().filter(|a| a.manifest.gui).collect();
+        let released = |a: &App| {
             let version = a.meta.latest_version.as_deref().map(version::display).unwrap_or("");
             let day = a.meta.released_at.as_deref().and_then(dates::day);
             [Some(version.to_string()), day]
@@ -1106,11 +1141,19 @@ impl RattleYard {
                 .flatten()
                 .collect::<Vec<_>>()
                 .join("  ·  ")
-        });
+        };
+        let lists = [
+            self.knows_stars()
+                .then(|| self.short_list(proof::Status::Checked.label(), checked, category))
+                .flatten(),
+            self.short_list("New releases", recent, released),
+            self.short_list("Desktop apps", desktop, category),
+        ];
+        let lists = lists.into_iter().flatten().take(2);
         col = col.push(if self.page_width() > 760.0 {
-            Element::from(row![desktop, recent].spacing(18))
+            Element::from(Row::with_children(lists).spacing(18))
         } else {
-            column![desktop, recent].spacing(18).into()
+            Column::with_children(lists).spacing(18).into()
         });
         col.into()
     }
@@ -1172,28 +1215,19 @@ impl RattleYard {
 
     /// What a search found, the closest first.
     fn results(&self) -> Element<'_, Message> {
-        let os = self.host.platform.os;
         let filters = self.search_filters;
-        let active = filters.desktop || filters.current_os;
+        let active = filters.desktop;
         let (total, count, hits, unknown) = self.found(self.shown);
         if total == 0 && !active && self.need.is_empty() {
             return empty_search(&self.query);
         }
         let mut controls = row![
+            self.proofs_filter(),
             filter_button(
                 "Desktop apps only",
                 filters.desktop,
                 Message::FilterSearch(SearchFilters {
                     desktop: !filters.desktop,
-                    ..filters
-                }),
-            ),
-            filter_button(
-                format!("For {}", os.label()),
-                filters.current_os,
-                Message::FilterSearch(SearchFilters {
-                    current_os: !filters.current_os,
-                    ..filters
                 }),
             ),
         ]
@@ -1290,7 +1324,7 @@ impl RattleYard {
             .take(limit)
             .map(|(at, replaces)| (&self.index.apps[*at], replaces.clone()))
             .collect();
-        let count = if self.search_filters.desktop || self.search_filters.current_os {
+        let count = if self.search_filters.desktop {
             shown.len() + matching.count()
         } else {
             hits.len()
@@ -1359,7 +1393,7 @@ impl RattleYard {
             .filter(|at| self.in_category(&all[*at]) && (!self.desktop_only || all[*at].manifest.gui))
             .collect();
         match self.sort {
-            Sort::Popular => apps.sort_by_key(|at| std::cmp::Reverse(all[*at].meta.stars)),
+            Sort::Popular => apps.sort_by(|a, b| by_standing(&all[*a], &all[*b])),
             Sort::Recent => apps.sort_by_key(|at| std::cmp::Reverse(&all[*at].meta.released_at)),
             Sort::Name => apps.sort_by_cached_key(|at| all[*at].manifest.name.to_lowercase()),
         }
@@ -1382,7 +1416,7 @@ impl RattleYard {
         };
         let sorts = container(
             row![
-                segment("Popular", Sort::Popular),
+                segment(if self.knows_stars() { "Popular" } else { "Suggested" }, Sort::Popular),
                 segment("Recently updated", Sort::Recent),
                 segment("A–Z", Sort::Name)
             ]
@@ -1416,6 +1450,7 @@ impl RattleYard {
                     true => Element::from(sorts),
                     false => faint("Apps known to have them fully come first").size(13).into(),
                 },
+                self.proofs_filter(),
                 desktop,
                 Space::new().width(FILL)
             ]
@@ -1634,7 +1669,8 @@ impl RattleYard {
             notices.push(notice(notice_text(note), Tone::Rattle));
         }
         if let Some((label, proof)) = self.proof(app) {
-            let more = proof.evidence.clone().map(|page| {
+            let said = proof.quote.map(|q| muted(format!("“{q}”")).size(NOTICE_SIZE));
+            let more = proof.evidence.map(|page| {
                 button(text("What it says").size(13))
                     .padding([6, 14])
                     .style(style::secondary)
@@ -1642,13 +1678,17 @@ impl RattleYard {
             });
             notices.push(notice(
                 row![
-                    rich_text![
-                        span::<(), _>(format!("{label}.")).font(style::SEMIBOLD),
-                        span(" "),
-                        span(proof.note)
+                    column![
+                        rich_text![
+                            span::<(), _>(format!("{label}.")).font(style::SEMIBOLD),
+                            span(" "),
+                            span(proof.note)
+                        ]
+                        .size(NOTICE_SIZE)
+                        .line_height(NOTICE_LINE),
+                        said,
                     ]
-                    .size(NOTICE_SIZE)
-                    .line_height(NOTICE_LINE)
+                    .spacing(6)
                     .width(FILL),
                     more,
                 ]
@@ -1861,28 +1901,30 @@ impl RattleYard {
         )
     }
 
-    /// Three more apps of the same category, the most starred first.
+    /// More apps of the same category.
     fn more_in_category<'a>(&'a self, app: &'a App) -> Option<Element<'a, Message>> {
         let category = app.manifest.category.as_deref()?;
         let others: Vec<&App> = self
             .popular()
             .into_iter()
             .filter(|a| a.id() != app.id() && a.manifest.category.as_deref() == Some(category))
-            .take(3)
             .collect();
         if others.is_empty() {
             return None;
         }
-        let (cols, _) = self.columns();
+        let cols = self.columns().0.min(3);
+        let more = others.len() > cols;
         let cards = others.into_iter().take(cols).map(|a| self.shop_card(a)).collect();
         Some(
             column![
                 row![
                     group_title(&format!("More in {}", capitalize(category))).width(FILL),
-                    button(text("See all \u{2192}").size(14).font(style::SEMIBOLD))
-                        .padding([0, 4])
-                        .style(style::link)
-                        .on_press(Message::Category(Some(category.to_string()))),
+                    more.then(|| {
+                        button(text("See all \u{2192}").size(14).font(style::SEMIBOLD))
+                            .padding([0, 4])
+                            .style(style::link)
+                            .on_press(Message::Category(Some(category.to_string())))
+                    }),
                 ]
                 .align_y(Alignment::End),
                 grid(cards, cols)
@@ -2025,7 +2067,7 @@ impl RattleYard {
                         .unwrap_or_else(|| "No".into())
                 )
             ),
-            fact("GitHub stars", value(app.star_count().map_or("–".into(), thousands))),
+            app.star_count().map(|n| fact("GitHub stars", value(thousands(n)))),
             fact(
                 "Built with",
                 value(app.rattle().map_or("Not looked at yet", |k| k.label()).into())
@@ -3066,6 +3108,39 @@ mod tests {
                 assert!(!shell.is_layout_invalid(), "{tag} with the mouse {cursor:?}");
             }
         }
+    }
+
+    #[test]
+    fn without_stars_discover_starts_with_what_was_proved_and_calls_nothing_popular() {
+        let renderer = software_renderer();
+        let mut app = opened("no-stars");
+        let ours = concat!(env!("CARGO_MANIFEST_DIR"), "/../../registry/index.json");
+        let mut index = Index::parse(&std::fs::read(ours).unwrap()).unwrap();
+        for app in &mut index.apps {
+            app.meta.stars = 0;
+        }
+        app.index = Arc::new(index);
+        app.host.platform = rattleyard_core::platform::Platform {
+            os: Os::Linux,
+            arch: rattleyard_core::platform::Arch::X86_64,
+        };
+        let texts = |view: Element<'_, Message>| -> Vec<String> {
+            let room = Size::new(900.0, 10_000.0);
+            lay_out(view, room, &renderer).1.into_iter().map(|(t, _)| t).collect()
+        };
+        let discover = texts(app.discover());
+        assert!(discover.iter().any(|t| t == "Proofs checked"), "{discover:?}");
+        assert!(
+            !discover.iter().any(|t| t.to_lowercase().contains("popular")),
+            "{discover:?}"
+        );
+
+        let _ = app.update(Message::ProofsChecked);
+        assert!(app.page == Page::Browse && app.feature_filters().is_none());
+        let checked = app.index.apps.iter().filter(|a| proofs_checked(a)).count();
+        assert_eq!(app.browsed().0.len(), checked);
+        assert!(app.browsed().0.into_iter().all(proofs_checked));
+        assert!(texts(app.browse()).iter().any(|t| *t == checked.to_string()));
     }
 
     #[test]

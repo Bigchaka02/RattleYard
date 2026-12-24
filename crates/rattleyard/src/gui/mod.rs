@@ -230,6 +230,8 @@ enum Message {
     /// Require this feature, by id, in the list shown, or stop requiring it.
     Need(String),
     ClearNeeds,
+    /// All apps with their proofs checked, as a list.
+    ProofsChecked,
     /// Also list apps no claim speaks of for a feature required.
     IncludeUnknown(bool),
     /// Open the Features menu, or close it.
@@ -411,7 +413,6 @@ struct RattleYard {
 #[derive(Debug, Clone, Copy, Default)]
 struct SearchFilters {
     desktop: bool,
-    current_os: bool,
 }
 
 impl RattleYard {
@@ -420,8 +421,7 @@ impl RattleYard {
     }
 
     fn matches_search_filters(&self, app: &App) -> bool {
-        (!self.search_filters.desktop || app.manifest.gui)
-            && (!self.search_filters.current_os || self.available_here(app))
+        !self.search_filters.desktop || app.manifest.gui
     }
 }
 
@@ -742,16 +742,25 @@ fn trust_marks<'a>(
         (None, Place::Card) => None,
     };
     let build = build.map(|(label, tone, note)| (label.to_string(), tone, note));
-    let proof = proof.map(|(label, proof)| (label, proof_tone(proof.status), proof.note));
-    [build, proof].map(|mark| mark.map(|(label, tone, note)| hint(pill(label, tone), note, tooltip::Position::Bottom)))
+    let build = build.map(|(label, tone, note)| hint(pill(label, tone), note, tooltip::Position::Bottom));
+    [build, proof.map(proof_mark)]
+}
+
+/// The proof label, with what it means on hover.
+fn proof_mark<'a>((label, proof): (String, proof::Proof)) -> Element<'a, Message> {
+    hint(
+        pill(label, proof_tone(proof.status)),
+        proof.note,
+        tooltip::Position::Bottom,
+    )
 }
 
 fn proof_tone(status: proof::Status) -> Tone {
     match status {
         proof::Status::Checked => Tone::Patina,
-        proof::Status::Partly => Tone::Rattle,
-        proof::Status::Skipped => Tone::Warn,
-        proof::Status::Unknown => Tone::Neutral,
+        proof::Status::Partly => Tone::Warn,
+        // Normal for the language today, so as quiet as not knowing.
+        proof::Status::Skipped | proof::Status::Unknown => Tone::Neutral,
     }
 }
 
@@ -1689,44 +1698,15 @@ mod tests {
     }
 
     #[test]
-    fn search_filters_combine_and_clear_without_losing_the_query() {
+    fn the_search_filter_clears_without_losing_the_query() {
         let mut app = opened();
         let mut candidate = app.index.apps[0].clone();
-        let os = app.host.platform.os;
-        candidate.meta.platforms.clear();
         candidate.manifest.gui = false;
         let _ = app.update(Message::Query("editor".into()));
         assert!(app.matches_search_filters(&candidate));
         let _ = app.update(Message::More);
-        let _ = app.update(Message::FilterSearch(SearchFilters {
-            desktop: true,
-            current_os: true,
-        }));
+        let _ = app.update(Message::FilterSearch(SearchFilters { desktop: true }));
         assert_eq!(app.shown, PAGE);
-        candidate.manifest.gui = true;
-        assert!(!app.matches_search_filters(&candidate));
-        let id = candidate.id().to_owned();
-        app.plans.insert(id.clone(), Err("no package".into()));
-        assert!(!app.matches_search_filters(&candidate));
-        let plan = Plan {
-            id: id.clone(),
-            name: candidate.manifest.name.clone(),
-            version: "1".into(),
-            action: Action::Package {
-                manager: Manager::Cargo,
-                package: id.clone(),
-                job: install::PackageJob::Install,
-            },
-            verification: Verification::PackageManager,
-            notes: vec![],
-            elevated: false,
-        };
-        app.plans.insert(id.clone(), Ok(plan));
-        assert!(app.matches_search_filters(&candidate));
-        app.plans.remove(&id);
-        candidate.meta.platforms.push(os);
-        assert!(app.matches_search_filters(&candidate));
-        candidate.manifest.gui = false;
         assert!(!app.matches_search_filters(&candidate));
         let _ = app.update(Message::FilterSearch(SearchFilters::default()));
         assert!(app.matches_search_filters(&candidate));

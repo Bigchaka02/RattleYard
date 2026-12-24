@@ -3,7 +3,7 @@
 //! and what is said about apps no claim speaks of.
 
 use super::*;
-use iced::widget::{Column, Row, checkbox, column};
+use iced::widget::{Column, checkbox, column};
 use rattleyard_core::api::{self, Coverage};
 use rattleyard_core::features::{Feature, state_of};
 use rattleyard_core::wording;
@@ -262,7 +262,8 @@ impl RattleYard {
     /// takes it off, and the menu itself while it is open. `None` when no
     /// app here is known to have any feature.
     pub(super) fn feature_filters(&self) -> Option<Element<'_, Message>> {
-        let features = self.menu_features();
+        let mut features = self.menu_features();
+        features.retain(|(f, _)| f.id != proof::FEATURE);
         if features.is_empty() {
             return None;
         }
@@ -283,8 +284,9 @@ impl RattleYard {
         .padding([0, 12])
         .style(style::filter(false))
         .on_press(Message::ToggleFeatures);
-        let mut bar = Row::new().spacing(8).align_y(Alignment::Center).push(toggle);
-        for f in self.need.iter().filter_map(|id| self.index.feature(id)) {
+        let mut bar = row![toggle].spacing(8).align_y(Alignment::Center);
+        let picked = self.need.iter().filter(|id| *id != proof::FEATURE);
+        for f in picked.filter_map(|id| self.index.feature(id)) {
             bar = bar.push(
                 button(
                     row![text(f.name.as_str()).size(13), text("×").size(14)]
@@ -312,6 +314,31 @@ impl RattleYard {
             menu = menu.push(self.feature_menu(&features));
         }
         Some(menu.into())
+    }
+
+    /// "Proofs checked", a filter of its own: it keeps only the apps with that
+    /// label, and says how many there are. `None` when no app here has it.
+    pub(super) fn proofs_filter<'a>(&self) -> Option<Element<'a, Message>> {
+        let features = self.menu_features();
+        let (_, apps) = features.into_iter().find(|(f, _)| f.id == proof::FEATURE)?;
+        let on = self.need.iter().any(|id| id == proof::FEATURE);
+        let filter = button(
+            row![
+                text(proof::Status::Checked.label()).size(13),
+                apps.map(|n| faint(n.to_string()).size(12.5)),
+            ]
+            .spacing(6)
+            .height(FILL)
+            .align_y(Alignment::Center),
+        )
+        .height(30)
+        .padding([0, 12])
+        .style(style::filter(on))
+        .on_press_maybe(
+            self.can_press(proof::FEATURE)
+                .then(|| Message::Need(proof::FEATURE.into())),
+        );
+        Some(filter.into())
     }
 
     /// The open Features menu: a field to find one by name, and a box to
