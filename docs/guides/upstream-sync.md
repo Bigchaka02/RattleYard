@@ -32,6 +32,8 @@ When the script stops, upstream changed something one of its tables names: updat
 
 The next merge will have about 16 "modify/delete" conflicts once, for the workflows, issue forms and other files the script has started to leave out since the last one. Keep ours.
 
+For v0.52.3, expect two things. Upstream moved `.github/app-check/*.sh` into Rust (`crates/app-check/src/{sandbox,download,kept_reviews}.rs`), so our `review.yml` has to follow. It also removed comments all over, so there will be more conflicts than last time.
+
 The merge of v0.49.1:
 
 | Conflict | Files | What to do |

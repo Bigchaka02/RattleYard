@@ -6,7 +6,7 @@ Do for [Rattle](https://github.com/anthropics/rattle) what [Rustyard](https://gi
 
 ## Steps
 
-Status as of 22 December 2026.
+Status as of 24 December 2026.
 
 | Step | What it delivers | Status |
 |---|---|---|
@@ -14,13 +14,13 @@ Status as of 22 December 2026.
 | 2. Rattle rules | Recognising Rattle programs, the processor check, proof status, no Cargo | Done |
 | 3. First catalogue and command line | Real apps that install, replace and uninstall | Done, including the move to Rustyard 0.49.1 |
 | 4. Safety and automation | The checks as workflows, adapted to Rattle and asleep until launch | Done. None has run on GitHub |
-| 5. Window, website, API and MCP | Every surface says what is true of RattleYard ([what to do](step-5.md)) | Not started, comes next |
-| 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | Two rounds done. A last one follows step 5 |
+| 5. Window, website, API and MCP | Every surface says what is true of RattleYard ([what to do](step-5.md)) | In progress |
+| 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | Three bug reviews. The third one's fixes are in progress. A last review follows step 5 |
 | 7. Launch | Needs the owner | Not started |
 
 Version 0.1.0. Nothing is pushed, published or deployed.
 
-**Paused on 22 December 2026, after step 4 and the fixes from the second review.** To resume: step 5, a last review of steps 4 and 5, one full test run, then the launch, which needs the owner. The full test run was last done at `4928c9e`; the commits after it were tested by module only.
+**Left to do:** step 5 and the third review's fixes, a last review of step 5, one full test run, then the launch, which needs the owner. The full test run was last done at `4928c9e`; the commits after it were tested by module only.
 
 ## Learned so far
 
@@ -37,6 +37,12 @@ The safety checks run before launch, not after it. The [launch guide](../guides/
 Needed from the owner: a VirusTotal key, an Anthropic key, and for the website and API an address (`rattleyard.example` and `api.rattleyard.example` are placeholders that nobody can register) and a Cloudflare token.
 
 As of now the first apps have not been through VirusTotal, a source review or a sandbox.
+
+## After the launch
+
+| What | Notes |
+|---|---|
+| Take a newer Rustyard | Upstream is at v0.52.3. We stay on v0.49.1 until after the launch, on purpose: 215 files changed, mostly restructuring, and nothing in them is something we depend on for safety ([how to take it](../guides/upstream-sync.md)) |
 
 ## Remove after the first Registry run
 

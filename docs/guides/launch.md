@@ -65,8 +65,36 @@ The run is green only when every app is clear. Then the summary says "Every chec
 | ⚠️ | Worth knowing | Read it |
 | ➖ | Could not be confirmed | Read it |
 | ⏳ | Not finished | Wait some minutes and run it again with `all`. What Claude already read is not read again |
-| 👀 | Did not run, or you decide | "Not run" usually means a key is missing: check the two names in stage 2. Otherwise read the reason and decide |
+| 👀 | Did not run, or you decide | For "Not run", see below. Otherwise read the reason and decide |
 | ❌ | Failed | Read the app's section. Keep it only if you understand why it is wrong |
+
+**"Not run"** means a key is missing or a part of the run failed. Check the two names in stage 2. Then open the run and look for a red job, and open it to read why.
+
+**The run is also not green** in these cases, even with no ❌. Read the open points at the top of the summary.
+
+| Found | What to do |
+|---|---|
+| Red flags found something | Read which file and why. You decide: go on, or pull the app |
+| The sandbox run found something | Read what the program did. You decide: go on, or pull the app |
+| A program could not start | Do not offer an app that does not start. Pull it, or give the message to whoever works on the code |
+
+One flag is expected: **bob** keeps its compiled program in its repository. So expect this run to end red. That alone does not stop the launch.
+
+**To accept a VirusTotal false alarm.** Do this only after you have opened the file's VirusTotal page (the `report` link beside the file in the summary) and are satisfied.
+
+1. Copy the file's SHA-256 from that page. An alert from stage 4 (an issue named "Registry alert: …") prints the whole entry, ready to paste.
+2. Open `registry/security.toml` on the `develop` branch and tap the pencil.
+3. At the end of the file, paste the entry from the alert, or write it like this:
+
+   ```toml
+   [[accept]]
+   app = "the-app-id"
+   sha256 = ["the 64 characters"]
+   ```
+
+4. Commit the change to `develop`, then do stage 1 again.
+
+The entry lets the Registry offer exactly that file. This check still shows the flag if you run it again.
 
 **To pull an app or one release:**
 

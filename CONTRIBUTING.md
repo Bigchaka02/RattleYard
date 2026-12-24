@@ -258,14 +258,9 @@ kind = "application"         # or "library" / "framework": searchable, never ins
 unofficial = "Instagram"     # an unofficial client of this service
 keywords = ["slides", "pptx"]  # up to 12 words people search for that the name
                              # and description don't contain
-
-[packages]                   # package names, for people who use a package manager
-apt = "example"
-pacman = "example"
-homebrew = "example"
 ```
 
-The package fields are `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf` and `pacman`. They do not replace the Linux x86-64 release download. There is no Cargo option ([decision 0005](docs/decisions/0005-no-cargo.md)). List a package only after checking, in that manager's own source, that it points to the app's repository. The same name is not enough.
+For applications, `[packages]`, `[install.windows]` and `[install.macos]` are going to be refused. RattleYard offers one file of an app, the Linux x86-64 one it read and scanned ([decision 0010](docs/decisions/0010-one-app-one-file.md)), and these fields could offer a file nobody scanned. Leave them out. There is no Cargo option either ([decision 0005](docs/decisions/0005-no-cargo.md)).
 
 ### Alternatives
 
@@ -295,7 +290,7 @@ An unofficial client of someone else's service must set `unofficial` to the serv
 
 ### Platform overrides
 
-When RattleYard can't match an app's release files on its own, add `[install.linux]`. The code also accepts `[install.windows]` and `[install.macos]`, but only Linux ships.
+When RattleYard can't match an app's release files on its own, add `[install.linux]`.
 
 | `type` | Means |
 |---|---|

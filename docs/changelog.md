@@ -2,6 +2,20 @@
 
 What changed, by date. Nothing has been released.
 
+## 24 December 2026
+
+### Fixes from the third review (in progress)
+
+- The New app check can work in a private repository.
+- A run by hand is not green when the sandbox or the red flags found something.
+- The sandbox does not pass a program that could not start.
+- The registry refuses `[install.windows]`, `[install.macos]` and `[packages]` for applications.
+- The `[[accept]]` entry in an alert can be pasted as it is.
+
+### Window, website, API and MCP server (step 5)
+
+- In progress. To be filled in.
+
 ## 22 December 2026
 
 ### Automation (step 4)

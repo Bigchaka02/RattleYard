@@ -1,6 +1,6 @@
 # Step 5: window, website, API and MCP server
 
-What to do, written before the pause on 22 December 2026. Not started.
+What to do, written before the pause on 22 December 2026. In progress.
 
 ## Goal
 
