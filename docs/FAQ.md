@@ -40,7 +40,7 @@ RattleYard checks where software comes from, not what it does. Being open source
 - Downloads come only over HTTPS, from sources in the registry.
 - A download is checked against a publisher checksum, a SHA-256 pinned in the registry, or GitHub's upload digest, and RattleYard shows which before you approve. A mismatch deletes the download and installs nothing. With no checksum, you are told it is unverified.
 - Archives are unpacked with protection against path traversal and symlink tricks.
-- RattleYard never changes or removes a program it did not install, unless you choose to let it manage an app your package manager installed.
+- RattleYard never changes or removes a program it did not install.
 
 The first apps have not been through VirusTotal, a source review or a sandbox. Their installs were tested end to end on one Linux machine, but we never started or vetted the programs. The full model is in [How RattleYard works](HOW-IT-WORKS.md#security). To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
 

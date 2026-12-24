@@ -50,12 +50,14 @@ You should see both names in the list. GitHub does not show the values again.
 
 ## 3. Check the apps
 
-This is the first time the listed apps are scanned, source-reviewed and run in a sandbox. Claude reads about 1.3 million tokens, which you pay for.
+This is the first time the listed apps are scanned, source-reviewed and run in a sandbox. Claude Haiku 5.5 reads about 1.3 million tokens, which you pay for. At the prices of 24 December 2026 that should stay around a dollar or less ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)).
 
 1. Open **Actions → New app check**.
 2. Tap **Run workflow**. Leave the branch on `main`.
 3. In the box "Listed apps to check", type `all`. Tap **Run workflow**.
 4. When the run ends, read its summary. It is headed "New app check, by hand", with one row for each app.
+
+**Your first run will not be green**, because of [two expected flags](#two-expected-flags). That is not a failure to fix: read them and go on.
 
 The run is green only when every app is clear. Then the summary says "Every check that decides ran and passed." Nothing is commented on, merged or changed by this run.
 
@@ -78,7 +80,23 @@ The run is green only when every app is clear. Then the summary says "Every chec
 | The sandbox run found something | Read what the program did. You decide: go on, or pull the app |
 | A program could not start | Do not offer an app that does not start. Pull it, or give the message to whoever works on the code |
 
-One flag is expected: **bob** keeps its compiled program in its repository. So expect this run to end red. That alone does not stop the launch.
+### Two expected flags
+
+The open points at the top of the summary should include these two:
+
+| App | What the line says | Why it is expected | How to check |
+|---|---|---|---|
+| bob | `dist/bob-linux-x86_64 (Linux)`: a compiled file in the source | bob keeps its compiled program in its repository | The only file named is `dist/bob-linux-x86_64`. It is also why bob has no Verified build badge |
+| rjq | `src/regex/tables.rs:314`: a hidden payload? 2000+ characters of base64 or hex | A very long line in a table of Unicode characters looks like encoded data | Open that file at rjq's release `v0.3.0`. The top says it is generated from the Unicode database, and line 314 is one string in a table |
+
+Treat it as something real, and find out before you go on, if:
+
+- the line names another file, or more than one,
+- it says something else, for example that something runs what it decodes, or reads keys or passwords,
+- the same app also has ❌ anywhere, or a finding from the sandbox run,
+- another app is flagged.
+
+If an app has a newer release than the one above, the line number can differ. Check the file again.
 
 **To accept a VirusTotal false alarm.** Do this only after you have opened the file's VirusTotal page (the `report` link beside the file in the summary) and are satisfied.
 

@@ -41,9 +41,9 @@ Any other client: run `rattleyard mcp` as a stdio MCP server.
 | `molt` | Programs on this computer that have a Rattle alternative. | No |
 | `install` | Install an app the user asked for. | Yes |
 | `update` | Update an app RattleYard installed. | Yes |
-| `uninstall` | Remove an app RattleYard installed. Leaves apps a package manager had before RattleYard managed them, or with no record of who installed them. | Yes |
+| `uninstall` | Remove an app RattleYard installed. | Yes |
 
-Each change needs your approval. The server refuses downloads without a checksum, system installers, anything that needs administrator rights and package managers other than Homebrew, and returns the command for you to run yourself instead. The full rules are in [How RattleYard works](HOW-IT-WORKS.md#for-ai-agents).
+Each change needs your approval. The server refuses downloads without a checksum and anything that needs administrator rights, and returns the command for you to run yourself instead. The full rules are in [How RattleYard works](HOW-IT-WORKS.md#for-ai-agents).
 
 ## Remote MCP server
 
@@ -63,7 +63,7 @@ It runs on the same Cloudflare Worker as the [REST API](API.md).
 
 ## Rattle and proofs
 
-App records carry `rattle` (`native`, `mixed`, `partly` or `null`) and `proof` (`status`, `label`, `note`, `evidence`; `null` for libraries and frameworks), as in the [REST API](API.md#rattle-and-proof-fields). `unknown` is not the same as `skipped`, and RattleYard does not check proofs itself. An install plan shows the proof note unless the status is `checked`. The local server refuses to install a Rattle app on a processor older than x86-64-v3.
+App records carry `rattle` (`native`, `mixed`, `partly` or `null`) and `proof` (`status`, `label`, `note`, `evidence`, `quote`; `null` for libraries and frameworks), as in the [REST API](API.md#rattle-and-proof-fields). `quote` holds the project's words about the offered release, or `null`. `unknown` is not the same as `skipped`, and RattleYard does not check proofs itself. Both servers tell agents to pass on the label and note as they are. An install plan shows the proof note unless the status is `checked`. The local server refuses to install a Rattle app on a processor older than x86-64-v3.
 
 ## Features
 

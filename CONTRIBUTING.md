@@ -260,7 +260,7 @@ keywords = ["slides", "pptx"]  # up to 12 words people search for that the name
                              # and description don't contain
 ```
 
-For applications, `[packages]`, `[install.windows]` and `[install.macos]` are going to be refused. RattleYard offers one file of an app, the Linux x86-64 one it read and scanned ([decision 0010](docs/decisions/0010-one-app-one-file.md)), and these fields could offer a file nobody scanned. Leave them out. There is no Cargo option either ([decision 0005](docs/decisions/0005-no-cargo.md)).
+For applications, `[packages]`, `[install.windows]` and `[install.macos]` are refused. RattleYard offers one file of an app, the Linux x86-64 one it read and scanned ([decision 0010](docs/decisions/0010-one-app-one-file.md)), and these fields could offer a file nobody scanned. Leave them out. There is no Cargo option either ([decision 0005](docs/decisions/0005-no-cargo.md)).
 
 ### Alternatives
 

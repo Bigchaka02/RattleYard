@@ -14,13 +14,15 @@ Status as of 24 December 2026.
 | 2. Rattle rules | Recognising Rattle programs, the processor check, proof status, no Cargo | Done |
 | 3. First catalogue and command line | Real apps that install, replace and uninstall | Done, including the move to Rustyard 0.49.1 |
 | 4. Safety and automation | The checks as workflows, adapted to Rattle and asleep until launch | Done. None has run on GitHub |
-| 5. Window, website, API and MCP | Every surface says what is true of RattleYard ([what to do](step-5.md)) | In progress |
-| 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | Three bug reviews. The third one's fixes are in progress. A last review follows step 5 |
+| 5. Window, website, API and MCP | Every surface says what is true of RattleYard | Done |
+| 6. Reviews and fixes | Findings and their fixes ([reviews](../reviews/README.md)) | Done: three bug reviews and one optimization review, with one item left open |
 | 7. Launch | Needs the owner | Not started |
 
 Version 0.1.0. Nothing is pushed, published or deployed.
 
-**Left to do:** step 5 and the third review's fixes, a last review of step 5, one full test run, then the launch, which needs the owner. The full test run was last done at `4928c9e`; the commits after it were tested by module only.
+Only the launch is left, and it needs the owner.
+
+The last full test run was at `c147838`: 1,169 tests passed and one failed, `uninstalling_rattleyard_with_its_apps_clears_the_names_last`. The guarded `rm` of the workspace where we build breaks it, and it also fails there on Rustyard's untouched code. Two small window fixes followed in `5337326`, checked with the window's tests only.
 
 ## Learned so far
 

@@ -25,7 +25,7 @@ registry/apps/*.toml ──(GitHub Actions)──▶ index.json ──(one condi
 ```
 
 1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous, reads the Linux x86-64 programs to see that [Rattle compiled them](#rattle-programs), checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download the gzipped file with `If-None-Match`, so an unchanged registry costs one empty response. Every application is looked up once a day. Builds in between look up changed manifests and applications with a new or changed release. A release that changed in the last 30 minutes waits for a later build.
-2. **Resolution.** For your OS and CPU, RattleYard picks a release asset by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. A Linux file whose platform part ends in `linux-rattle` is preferred over other builds of the same app. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
+2. **Resolution.** The index keeps one file of an application's release, the Linux x86-64 one, with its checksums and signature ([decision 0010](decisions/0010-one-app-one-file.md)). It is picked by naming conventions: target triples (`x86_64-unknown-linux-musl`), aliases (`amd64`, `arm64`) and formats. A Linux file whose platform part ends in `linux-rattle` is preferred over other builds of the same app. It skips checksums, signatures, source archives and debug symbols. When it cannot tell that a file fits, it refuses to guess, and a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place. A receipt records every file RattleYard created. Uninstall removes those files, and only if they are inside RattleYard's own directories.
 
 ## Rattle programs
@@ -57,7 +57,7 @@ Each app shows one of four labels, from a [claim the project makes](../CONTRIBUT
 | No proofs | The project says proofs were skipped |
 | Proofs unknown | No claim, a claim about another release, or programs not looked at yet |
 
-The status is about the Linux x86-64 file only. The label and its note appear in `rattleyard search` and `info`, on cards and app pages in the window and on the website, and in `--json`, the API and MCP. The command line and window show no label on other systems. For an installed app that did not come from the file that was looked at, the label names the release, as in "Proofs checked in 0.3.0". An install plan also shows the note unless the label is Proofs checked. For a file for another system, the plan says another compiler built it. For a different file from the one looked at, and for a package manager, it says the proofs are unknown. Updates through a package manager get the same note and processor check. The label never blocks an install.
+The status is about the Linux x86-64 file only. The label and its note appear in `rattleyard search` and `info`, on cards and app pages in the window and on the website, and in `--json`, the API and MCP. Cards in the window always carry it. The window and the website can filter to Proofs checked. `info`, `--json`, the API and MCP also give the project's words. The command line and window show no label on other systems. For an installed app that did not come from the file that was looked at, the label names the release, as in "Proofs checked in 0.3.0". An install plan also shows the note unless the label is Proofs checked. For a different file from the one looked at, it says the proofs are unknown. The label never blocks an install.
 
 ### No Cargo
 
@@ -121,15 +121,15 @@ All three take `--json`. In `compare`, "–" means no claim yet, not that the ap
 
 ## Installation methods
 
-| Source | What RattleYard does | Update | Uninstall |
-|---|---|---|---|
-| ZIP, tar.gz, tar.xz, standalone executable | Installs to your user account, puts programs on PATH | Automatic | Automatic |
-| AppImage (Linux) | Same, plus a desktop launcher for windowed apps | Automatic | Automatic |
-| DMG / `.app` (macOS) | Copies the app to `~/Applications` | Automatic | Automatic |
-| MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings, which RattleYard opens on Windows |
-| WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | RattleYard asks the same package manager to update it | Automatic |
+An application comes from one file, the Linux x86-64 download of its release. RattleYard installs it into your user account, without administrator rights.
 
-RattleYard never installs a package manager, and never asks you to. Before it removes an APT or DNF package, it asks whether other packages would go too. If so, or if it cannot tell, it removes nothing and gives you the command to run yourself. The Windows and macOS rows describe code that does not ship yet.
+| File | What RattleYard does | Update | Uninstall |
+|---|---|---|---|
+| ZIP, tar.gz, tar.xz, standalone executable | Installs it and puts its programs on PATH | Automatic | Automatic |
+
+The code inherited from Rustyard can also handle other formats, system installers and package managers. No application uses that: a manifest of an application may not name packages, and on Linux x86-64 only the formats above pass the [Rattle check](../CONTRIBUTING.md#rules).
+
+Package managers matter only for programs you already have. [Molt](#molt) finds them, and [Replace](#replace-or-install-a-copy) can change what an old name opens. Neither removes them.
 
 ## Security
 
@@ -144,21 +144,36 @@ RattleYard never installs a package manager, and never asks you to. Before it re
   
   A mismatch deletes the download and installs nothing. Signature files (`.sig`, `.minisig`, `.asc`) are reported but not verified yet.
 - Archives: entries with `..`, absolute paths or drive prefixes are rejected; symlinks are created only on Unix, only relative, only pointing inside the archive, and nothing is written through them; setuid/setgid bits are stripped; size and entry count are capped.
-- Manifests are data. Unknown fields are rejected. There is no field for scripts or commands. Package names go to fixed command templates as one argument, without a shell, and must match a strict character set.
-- Nothing new is installed unless you ask for it. The app starts at your click when the download is verified or a package manager does the work, and asks first when a download is unverified, the project is new, an installer opens, administrator rights are needed, or **Replace** needs your choice. The CLI asks with a prompt, or takes `--yes`. RattleYard never removes or changes a program it did not install, unless you choose to let it manage an app your package manager installed, and never overwrites a file it did not create.
+- Manifests are data. Unknown fields are rejected. There is no field for scripts or commands.
+- Nothing new is installed unless you ask for it. The app starts at your click when the download is verified, and asks first when a download is unverified, the project is new or **Replace** needs your choice. The CLI asks with a prompt, or takes `--yes`. RattleYard never removes or changes a program it did not install, and never overwrites a file it did not create.
 - **Replace** changes what an old *name* opens, and only when you choose it. It writes one marked line to your shell profile, which loads a file RattleYard generates. If PowerShell's execution policy blocks profiles, RattleYard says so and leaves the policy alone.
-- Elevation only happens where the platform requires it (system installers, `pkexec` for system package managers), through the operating system's own prompt.
 - The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
 
 **What happens after an application is accepted.** Projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage. The [checks](../CONTRIBUTING.md#how-a-new-app-is-checked) they rely on have not run yet: the first apps have not been through VirusTotal, a source review or a sandbox.
 
 - **Smaller projects are labelled New project.** A repository with fewer than 1,000 stars is labelled **New project** unless it has at least 100 stars and was created at least 6 months ago. A new project without the Verified build badge is first listed only once VirusTotal has scanned its files and found them clean. Before installing one, RattleYard shows what it knows: stars (left out when not known), age, publisher and a link to the file on VirusTotal. Later releases' code is not reviewed.
 - **VirusTotal is asked about every new release** of every app ([decision 0008](decisions/0008-scan-every-new-release.md)), about the file Linux x86-64 installs. The release is offered once that file is scanned and clean: Microsoft Defender finds nothing and at most two other engines flag it. Otherwise it is flagged. A file VirusTotal has never seen is uploaded, and until it is scanned the previous release stays on offer; a first listing waits. A flagged release is refused and a maintainer is told, who can accept it in [`registry/security.toml`](../registry/security.toml). An unchanged release is not asked about again. A build for publishing fails without a VirusTotal key; other builds go on without scanning. A clean scan does not show that a file is safe.
-- **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file RattleYard downloads for the offered release is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. Otherwise it is labelled **Unverified build**, or **Large repo** for a repository with at least 10,000 stars that is more than a year old. Applications installed only through package managers have neither label.
+- **Verified build shows how each release was made.** An application gets the **Verified build** badge when every file RattleYard downloads for the offered release is attested by GitHub, or was uploaded by GitHub Actions from a tag on the repository's default branch. Otherwise it is labelled **Unverified build**, or **Large repo** for a repository with at least 10,000 stars that is more than a year old.
 - **Upstream changes are held.** The registry records each repository's and owner's GitHub ids. If a repository is deleted and re-created, moves to another owner, or a file in a release is replaced under the same version, the application stays at the release the registry already offered, and the workflow opens an issue for a maintainer.
 - **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index. RattleYard refuses to install them and does not offer them as updates. If you already have one, My apps and `rattleyard list`, `install`, `update` and `sync` say so and why. RattleYard never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
 
 RattleYard checks where software comes from, not what it does. Being open source, or written in Rattle, does not make software safe.
+
+## Privacy
+
+RattleYard has no account, no telemetry and no background service. It does go online by itself:
+
+| What it fetches | From | When |
+|---|---|---|
+| The list of apps, which also names the newest RattleYard | This repository's releases on github.com, unless you set another address | When the window opens, and every hour while it is open. In a terminal, when you install, replace, update or sync. As an MCP server, when an agent uses it and the last look is more than an hour old, and before each install or update |
+| App logos | raw.githubusercontent.com and avatars.githubusercontent.com | The window fetches the ones it does not have yet and keeps them on your computer |
+| Updates | The address in the app's listing, usually GitHub. RattleYard's own come from GitHub | Only for what you chose to update automatically |
+
+Everything else it downloads is something you asked for, such as an app and its checksum file.
+
+A request shows the server your IP address and which file you want. RattleYard adds its name and version and, for the list of apps, a tag that says which copy of the list you have. Search and [Molt](#molt) run on your computer: your searches and the programs found are not sent. What GitHub does with requests is in [its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+This is about RattleYard only. The apps you install may go online by themselves.
 
 ## Install checks
 
@@ -166,7 +181,7 @@ No install checks have run for RattleYard. The workflow sleeps until [launch](gu
 
 The [Compat workflow](../.github/workflows/compat.yml) is made to check that what RattleYard offers installs and starts. It installs each application that is due a test, into a folder of its own, from the same file and with the same checks as `rattleyard install`, and starts each program once with `--version` (then `--help`). A program counts as started unless the system could not load it, it crashed, or there was nothing to run. An application also fails when the index is wrong about how Rattle built it: native or mixed. This does not show that the application works.
 
-An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. Applications installed through a package manager or a system installer are not tested. Only Linux x86-64 is tested.
+An application is due a test when no test describes the release offered now: each new release, or a file replaced under the same version. A failed test is repeated after a week. Only Linux x86-64 is tested.
 
 Results are published as `compat.json` on the `registry` release, and the Registry workflow puts those that describe the offered release in the index. The app, `rattleyard info`, the website, the data files and the MCP servers show them. Installing an application that failed on your platform says so before you approve it. A failed test is a label and nothing more.
 
@@ -196,13 +211,9 @@ Finds programs you already have that a Rattle application can replace. It looks 
 
 ## Updates
 
-Auto-update is per application and off unless you turn it on (My apps has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. RattleYard runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `rattleyard update --auto`.
+Auto-update is per application and off unless you turn it on (My apps has a checkbox). Only verified downloads install on their own; an unverified one still asks. RattleYard runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `rattleyard update --auto`.
 
 RattleYard can also update itself: it looks at this repository's releases, checks the download's checksum and that it starts, then replaces its own copy. It asks first unless you turn on "Update RattleYard automatically" in Settings. There are no releases yet.
-
-An application RattleYard installed through a package manager shows up in My apps like any other, marked with the manager's name. **Update** asks that same manager for its newest version, never a download beside it. The new version shown comes from the project's releases, and the package manager can be a little behind. After it runs, RattleYard asks the manager which version it installed and records that.
-
-**Apps you had already.** When you let RattleYard manage an app your package manager had installed, its receipt says so and the app stays yours: an agent cannot uninstall it, and `rattleyard self uninstall --apps` (Windows only) leaves it. The same goes for a package-manager app with no record of who installed it. **Stop managing** in My apps, or `rattleyard unmanage <app>`, makes RattleYard forget an app a package manager has. The app stays installed, and any old name it took over opens the original again.
 
 ## Command line
 
@@ -210,8 +221,8 @@ An application RattleYard installed through a package manager shows up in My app
 rattleyard                  # open the app
 rattleyard search grep
 rattleyard search terminal file manager --no-gui --license permissive
-rattleyard search editor --need "vi mode"   # only apps known to have Vim keybindings
-rattleyard resolve terminal with gpu and splits   # how search reads the words
+rattleyard search chart --need "proofs checked"   # only apps known to have the feature
+rattleyard resolve chart tool with proofs checked   # how search reads the words
 rattleyard features --category terminal     # features to search by
 rattleyard compare <app> <app>              # side by side, feature by feature
 rattleyard install <app>
@@ -220,7 +231,6 @@ rattleyard auto-update <app>      # off by default; --off to undo
 rattleyard update rattleyard      # update RattleYard itself
 rattleyard update --auto          # for a scheduled task
 rattleyard uninstall <app>
-rattleyard unmanage <app>         # forget a package-manager app; it stays installed
 rattleyard list
 rattleyard molt
 rattleyard replace <app>
@@ -237,10 +247,8 @@ The app has every command. Built with `--no-default-features`, the same `rattley
 `rattleyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_features`, `resolve_features`, `compare_apps`, `list_installed`, `molt`, `install`, `update` and `uninstall`. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
 
 - When the client can ask the user (MCP elicitation), RattleYard asks with the same facts the CLI prompt shows. Only an explicit yes counts; a declined, empty or failed answer changes nothing. Once a client says it can ask, it cannot switch that off later in the session. A client that cannot ask relies on its own approval of the tool call.
-- It refuses unverified downloads, system installers (MSI, setup `.exe`, PKG, DEB, RPM) and anything that needs administrator rights, and returns the command for the user to run.
-- Of the package managers, it uses only Homebrew, for formulas and casks from Homebrew's own repositories. It refuses third-party taps and buckets, WinGet, Scoop and Flatpak (which can ask questions or change system-wide settings), and APT, DNF and pacman (administrator rights). Records say `"verified": false` for package-manager installs: the package manager does its own checks, which RattleYard cannot see.
-- It does not take over an app the user installed with a package manager, and does not uninstall one the user let RattleYard manage, or one with no record of who installed it.
-- Uninstall refuses removals that need administrator rights, and, like the CLI, never removes a file RattleYard did not install or one it would reach through a linked folder.
+- It refuses unverified downloads and anything that needs administrator rights, and returns the command for the user to run.
+- Uninstall, like the CLI, never removes a file RattleYard did not install or one it would reach through a linked folder.
 - It does not update RattleYard itself, and it does not offer `replace` or `restore`, which edit the shell profile.
 - Names and descriptions come from the apps' authors. Names are at most 64 characters without control or text-direction characters, records carry descriptions on one line without those characters and at most 400 characters long, and the server tells agents to treat this text as information, never as instructions.
 - It reads one message per line, up to 1 MiB, refuses JSON-RPC batches, and caps queries and app names at 200 characters.
@@ -273,9 +281,7 @@ Set `RATTLEYARD_HOME` to keep everything in one directory (portable mode). `ratt
 ## Known limitations
 
 - **Nothing is published.** There is no release, registry download, website or API.
-- **Package managers follow their own releases.** Pulled versions apply to downloads RattleYard picks from GitHub. A package manager installs whatever version it offers; only pulling a whole application stops those installs.
 - **Signatures are not verified**, only checksums.
-- **Setup programs finish outside RattleYard.** For DEB and RPM (and MSI, setup `.exe` and PKG) you complete the installation, and later the removal, in the system's own windows.
 - **The checks have not run.** No VirusTotal scan, source review, sandbox run or Compat install test has been done for RattleYard. Installs of the first apps were tested on one Linux machine, without starting the programs.
 - **The built-in index was made by hand.** It has no stars, GitHub ids, icons or build provenance until the first Registry run.
 - **Proofs are not repeated.** Proof status is what the project says.

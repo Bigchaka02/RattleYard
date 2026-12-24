@@ -7,7 +7,6 @@ RattleYard is early and not launched. Pages that mention a website, an API addre
 | Page | What it covers |
 |---|---|
 | [Plan](plan/README.md) | Objective, steps with their status, what is left for launch |
-| [Step 5](plan/step-5.md) | What to do next, written before the pause |
 | [Changelog](changelog.md) | What changed, by date |
 | [Reviews](reviews/README.md) | What the reviews found and what was done |
 | [Product](PRODUCT.md) | Who it is for, what it shows, its principles and brand |
@@ -33,7 +32,7 @@ RattleYard is early and not launched. Pages that mention a website, an API addre
 | Page | What it covers |
 |---|---|
 | [Install](INSTALL.md) | Building from source, and updates |
-| [How RattleYard works](HOW-IT-WORKS.md) | Search, installing, security, replace, Molt, the command line |
+| [How RattleYard works](HOW-IT-WORKS.md) | Search, installing, security, privacy, replace, Molt, the command line |
 | [FAQ](FAQ.md) | Short answers |
 | [REST API and data files](API.md) | For scripts and other programs |
 | [MCP server](MCP.md) | For AI agents |

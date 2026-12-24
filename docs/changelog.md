@@ -4,7 +4,7 @@ What changed, by date. Nothing has been released.
 
 ## 24 December 2026
 
-### Fixes from the third review (in progress)
+### Fixes from the third review
 
 - The New app check can work in a private repository.
 - A run by hand is not green when the sandbox or the red flags found something.
@@ -14,7 +14,12 @@ What changed, by date. Nothing has been released.
 
 ### Window, website, API and MCP server (step 5)
 
-- In progress. To be filled in.
+- The website says Linux only. Until there is a release it shows how to build from source; download buttons then appear by themselves.
+- The website has a [proof labels](HOW-IT-WORKS.md#proof-status) page at `/proofs/`, a "Proofs checked" filter and a figure for how many apps have it.
+- The Why and Code signing pages and the star chart are gone. What RattleYard sends over the network is now under [Privacy](HOW-IT-WORKS.md#privacy).
+- The window shows a proof label on every card, has the "Proofs checked" filter and calls nothing popular.
+- The `proof` object in the API and MCP answers has `quote`, the project's words. `rattleyard info` shows them.
+- The MCP servers' texts use our examples and no longer speak of other systems or package managers.
 
 ## 22 December 2026
 

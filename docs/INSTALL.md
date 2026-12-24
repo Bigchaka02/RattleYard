@@ -4,20 +4,26 @@ Nothing is published yet. There are no downloads, no packages, no install script
 
 ## From source
 
-You need Linux and Rust 1.89 or later. Build from a checkout of the `develop` branch.
+You need Linux on x86-64, Rust 1.89 or later and git. On Windows, use WSL2.
 
-The desktop app and the command line together:
+This way works before and after the launch's first merge, because it names the `develop` branch:
 
 ```bash
 sudo apt install libxkbcommon-dev libwayland-dev   # Debian and Ubuntu; other systems name them differently
-cargo build --release -p rattleyard
+git clone --branch develop https://github.com/Bigchaka02/RattleYard
+cd RattleYard
+cargo build --release --locked -p rattleyard
 ```
 
-The command line only, for terminals, servers and containers:
+For the command line only, for terminals, servers and containers, leave out the first line and build with:
 
 ```bash
-cargo build --release -p rattleyard --no-default-features
+cargo build --release --locked -p rattleyard --no-default-features
 ```
+
+It needs `develop` to be on GitHub, which it is not yet. Until then, build in the copy of the code you have. While the repository is private, you also need access to it.
+
+The website shows a shorter command, `cargo install --locked --git https://github.com/Bigchaka02/RattleYard rattleyard`. It builds the `main` branch, which has the code only **after** the first merge ([launch guide, stage 1](guides/launch.md#1-put-the-code-on-main)).
 
 The program is `target/release/rattleyard`. Copy it to a folder on your PATH if you like. The window needs X11 or Wayland.
 

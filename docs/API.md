@@ -52,7 +52,7 @@ Every app record has both. They describe the Linux x86-64 file only.
 | Field | What it holds |
 |---|---|
 | `rattle` | How Rattle built the programs in the Linux x86-64 download: `native`, `mixed` (joined with C or Rust code) or `partly` (some programs are not Rattle's). `null`: not looked at |
-| `proof` | `status`, `label`, `note` and `evidence`. `null` for libraries and frameworks |
+| `proof` | `status`, `label`, `note`, `evidence` and `quote`. `null` for libraries and frameworks |
 
 | `proof.status` | `proof.label` |
 |---|---|
@@ -67,13 +67,15 @@ Every app record has both. They describe the Linux x86-64 file only.
   "status": "unknown",
   "label": "Proofs unknown",
   "note": "The project does not say whether this release was built with its proofs checked.",
-  "evidence": null
+  "evidence": null,
+  "quote": null
 }
 ```
 
 - Show the `note` with the label. It says what the status does and does not mean, and may carry a remark from the claim.
 - `unknown` is not `skipped`. It also covers a claim about an earlier release, and then `evidence` is set.
 - `evidence` is the project's page that says so. RattleYard does not check proofs itself.
+- `quote` is the project's words on that page, when they are about the offered release, otherwise `null`. Show it as the project's words, with the link.
 - The feature `proofs-checked` follows the status: `checked` is `yes`, `partly` is `partial`, `skipped` is `no`, and `unknown` leaves the feature out. `need=proofs-checked` returns only fully checked apps, not partly proved ones. The feature answers nothing for Windows or macOS.
 
 `stars` can be `null`: not known. Do not read it as zero.

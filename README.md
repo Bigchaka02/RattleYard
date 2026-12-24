@@ -8,7 +8,7 @@ RattleYard is an app store and package manager for programs made with [Rattle](h
 
 ## State
 
-As of 22 December 2026:
+As of 24 December 2026:
 
 - Nothing is released, published or deployed. There are no downloads and no website.
 - The code is [Rustyard](https://github.com/rustyardorg/rustyard) v0.49.1, renamed, with Rattle's rules added: recognising Rattle programs, refusing processors that cannot run them, and proof labels.
@@ -81,15 +81,20 @@ Until the catalogue is published online, RattleYard may also say that it could n
 
 ## Install
 
-The only way today is to build from source on Linux, from a checkout of the `develop` branch. You need Rust 1.89 or later.
+The only way today is to build from source on Linux (on Windows, in WSL2). You need Rust 1.89 or later and git.
 
 ```bash
-# The desktop app and the command line (needs libxkbcommon-dev and libwayland-dev)
-cargo build --release -p rattleyard
+git clone --branch develop https://github.com/Bigchaka02/RattleYard
+cd RattleYard
 
-# The command line only
-cargo build --release -p rattleyard --no-default-features
+# The desktop app and the command line (needs libxkbcommon-dev and libwayland-dev)
+cargo build --release --locked -p rattleyard
+
+# Or the command line only
+cargo build --release --locked -p rattleyard --no-default-features
 ```
+
+The `develop` branch is not on GitHub yet, and the repository is private. [Install](docs/INSTALL.md) says what works before and after the first merge.
 
 The program is `target/release/rattleyard`. Run `target/release/rattleyard --help` for the commands. No catalogue is published online yet; the program uses the one built into it. More in [Install](docs/INSTALL.md).
 
@@ -122,6 +127,7 @@ Its manifest is data only, with no commands or scripts. See [Add an app](CONTRIB
 - A build with proofs skipped gives no guarantees: even safe code can corrupt memory. A proved build rules out undefined behaviour under listed assumptions. It does not rule out bugs.
 - Each app is labelled **Proofs checked**, **Partly proved**, **No proofs** or **Proofs unknown**. It is about the Linux x86-64 file only, and is the project's own claim about one release, with a link. RattleYard does not repeat the proofs. See [what the labels mean](docs/FAQ.md#what-do-the-proof-labels-mean).
 - A matching checksum shows you got the file the project released, not that it is safe.
+- RattleYard has no account and no telemetry. See [what it sends over the network](docs/HOW-IT-WORKS.md#privacy).
 - The first apps have not been through VirusTotal, a source review or a sandbox, and we never started them. Those checks are to run before anything is public.
 
 ## Documentation
