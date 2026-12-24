@@ -1,6 +1,6 @@
 [proofs-checked]
-version = "v1.1.1"
+version = "v1.3"
 state = "no"
 source = "extracted"
-evidence = "https://github.com/Bndrwe/bob/blob/fa751c580499ac53bb37fe0824a94208cdcaca1f/BUILD.bazel"
+evidence = "https://github.com/Bndrwe/bob/blob/f899abce6d7add180bce23f9413791fc6e7f9896/BUILD.bazel"
 quote = "is the release build, with proofs skipped"

@@ -35,7 +35,9 @@ pub fn detect(program: &[u8]) -> Option<Build> {
 
 /// Rattle's own linker writes one fixed layout: seven program headers right
 /// after the file header, and its build id right after them. It is there in
-/// a stripped file too, which can have no section names left.
+/// a stripped file too, which can have no section names left. The first four
+/// say what to load, and a project's own tool may arrange those anew, as
+/// Bob's does since 1.2.1: they may be any mix, and the rest must be Rattle's.
 fn is_native(elf: &[u8]) -> Option<bool> {
     const LOAD: u32 = 1;
     const DYNAMIC: u32 = 2;
@@ -43,17 +45,11 @@ fn is_native(elf: &[u8]) -> Option<bool> {
     const PHDR: u32 = 6;
     const GNU_STACK: u32 = 0x6474_e551;
     const R: u32 = 4;
-    const RX: u32 = 5;
     const RW: u32 = 6;
-    const SEGMENTS: [(u32, u32); 7] = [
-        (PHDR, R),
-        (LOAD, R),
-        (LOAD, RX),
-        (LOAD, RW),
-        (DYNAMIC, R),
-        (GNU_STACK, RW),
-        (NOTE, R),
-    ];
+    /// The headers that say what to load, and those after them.
+    const LOADED: usize = 4;
+    const REST: [(u32, u32); 3] = [(DYNAMIC, R), (GNU_STACK, RW), (NOTE, R)];
+    const HEADERS: usize = LOADED + REST.len();
     const HEADERS_AT: usize = 64;
     const HEADER_SIZE: usize = 56;
     const NOTE_AT: usize = 456;
@@ -63,17 +59,22 @@ fn is_native(elf: &[u8]) -> Option<bool> {
     let header = u16_at(elf, 16)? == 3
         && u64_at(elf, 32)? == HEADERS_AT as u64
         && usize::from(u16_at(elf, 54)?) == HEADER_SIZE
-        && usize::from(u16_at(elf, 56)?) == SEGMENTS.len();
+        && usize::from(u16_at(elf, 56)?) == HEADERS;
     if !header {
         return Some(false);
     }
-    for (i, segment) in SEGMENTS.iter().enumerate() {
+    for i in 0..HEADERS {
         let at = HEADERS_AT + i * HEADER_SIZE;
-        if (u32_at(elf, at)?, u32_at(elf, at + 4)?) != *segment {
+        let (kind, flags) = (u32_at(elf, at)?, u32_at(elf, at + 4)?);
+        let as_rattle_does = match i.checked_sub(LOADED) {
+            None => matches!(kind, PHDR | LOAD),
+            Some(i) => (kind, flags) == REST[i],
+        };
+        if !as_rattle_does {
             return Some(false);
         }
     }
-    let note = HEADERS_AT + (SEGMENTS.len() - 1) * HEADER_SIZE;
+    let note = HEADERS_AT + (HEADERS - 1) * HEADER_SIZE;
     Some(
         u64_at(elf, note + 8)? == NOTE_AT as u64
             && u64_at(elf, note + 32)? == 24
@@ -282,6 +283,17 @@ mod tests {
             assert_eq!(bytes.len(), NATIVE_PREFIX, "{name}");
             let expected = (!name.starts_with("rust-")).then_some(Build::Native);
             assert_eq!(detect(&bytes), expected, "{name}");
+        }
+    }
+
+    /// Bob 1.3 has its own four headers that say what to load, and no others.
+    #[test]
+    fn a_header_that_is_not_rattles_is_not_native() {
+        let bob = include_bytes!("../tests/data/elf/bob-1.3");
+        for header in 0..7 {
+            let mut other = bob.to_vec();
+            other[64 + header * 56..][..4].copy_from_slice(&0x6474_e552_u32.to_le_bytes());
+            assert_eq!(detect(&other), None, "GNU_RELRO as header {header}");
         }
     }
 

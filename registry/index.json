@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-22T22:24:56Z",
+  "generated_at": "2026-12-24T17:08:51Z",
   "apps": [
     {
       "manifest": {
@@ -35,20 +35,20 @@
         "license": "MIT",
         "homepage": null,
         "archived": false,
-        "pushed_at": "2026-12-22T10:39:46Z",
-        "latest_version": "v1.1.1",
-        "released_at": "2026-12-22T14:05:08Z",
+        "pushed_at": "2026-12-24T16:17:01Z",
+        "latest_version": "v1.3",
+        "released_at": "2026-12-24T16:17:01Z",
         "assets": [
           {
             "name": "bob-linux-x86_64",
-            "url": "https://github.com/Bndrwe/bob/releases/download/v1.1.1/bob-linux-x86_64",
-            "size": 1163344,
-            "digest": "sha256:ac8e9990103e0cabaada052241586de190082c1b7d0b679f98769a3d685bc47d"
+            "url": "https://github.com/Bndrwe/bob/releases/download/v1.3/bob-linux-x86_64",
+            "size": 1253449,
+            "digest": "sha256:fa9dfb012445d6ab010b5dea0eb769cd670c84f156440b87eafbb2426641693a"
           },
           {
             "name": "SHA256SUMS",
-            "url": "https://github.com/Bndrwe/bob/releases/download/v1.1.1/SHA256SUMS",
-            "size": 83
+            "url": "https://github.com/Bndrwe/bob/releases/download/v1.3/SHA256SUMS",
+            "size": 337
           }
         ],
         "platforms": [
@@ -68,7 +68,7 @@
             {
               "name": "bob",
               "build": "native",
-              "size": 1163344
+              "size": 1253449
             }
           ]
         },
@@ -79,9 +79,9 @@
             "feature": "proofs-checked",
             "state": "no",
             "source": "extracted",
-            "evidence": "https://github.com/Bndrwe/bob/blob/fa751c580499ac53bb37fe0824a94208cdcaca1f/BUILD.bazel",
+            "evidence": "https://github.com/Bndrwe/bob/blob/f899abce6d7add180bce23f9413791fc6e7f9896/BUILD.bazel",
             "quote": "is the release build, with proofs skipped",
-            "version": "v1.1.1"
+            "version": "v1.3"
           }
         ]
       }
