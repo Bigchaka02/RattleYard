@@ -347,7 +347,7 @@ pub(super) fn alternatives_index(index: &Index) -> String {
     body.push_str("</section>\n");
     layout(
         "Programs with an alternative written in Rattle",
-        "A list of well-known programs and the alternatives to them written in Rattle, for Windows, Mac and Linux.",
+        "A list of well-known programs and the alternatives to them written in Rattle, for Linux.",
         "alternatives/",
         &body,
     )
