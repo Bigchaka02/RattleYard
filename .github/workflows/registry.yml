@@ -214,7 +214,9 @@ jobs:
                 --body "$(cat "$f")"$'\n\n'"Raised by $RUN_URL. To pull a release or accept the change, edit registry/security.toml."
             else
               seen=$(gh issue view "$num" --json body,comments --jq '[.body] + [.comments[].body] | join("\n")')
-              new=$(grep '^- ' "$f" | grep -vxF -f <(printf '%s\n' "$seen") || true)
+              # A point and the lines under it, unless its first line is known.
+              new=$(awk 'NR == FNR { seen[$0]; next } /^- / { fresh = !($0 in seen) } fresh' \
+                <(printf '%s\n' "$seen") "$f")
               if [ -n "$new" ]; then
                 gh issue comment "$num" --body "$new"$'\n\n'"Raised by $RUN_URL."
               fi

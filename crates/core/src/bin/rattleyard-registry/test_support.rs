@@ -91,3 +91,9 @@ pub(super) fn new_project(files: &[&str]) -> App {
     a.meta.new_project = true;
     a
 }
+
+/// The policy with only the entry that an alert says to paste.
+pub(super) fn pasted(alert: &str) -> rattleyard_core::policy::Policy {
+    let block = alert.split("```toml\n").nth(1).and_then(|b| b.split("```").next());
+    rattleyard_core::policy::Policy::parse(block.unwrap_or_else(|| panic!("no block in {alert}"))).unwrap()
+}

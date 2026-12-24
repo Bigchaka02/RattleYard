@@ -8,7 +8,7 @@
 //! looked at before is neither downloaded nor asked about again.
 
 use super::audit::{Check, Outcome, plain};
-use super::reconcile::release_blocked;
+use super::reconcile::{accept_with, release_blocked};
 use super::release_files::{LinuxDownload, linux_download};
 use super::resolve::Resolved;
 use super::review::Scanner;
@@ -151,8 +151,8 @@ fn scan(app: &App, file: &Fetched, policy: &Policy, scans: &mut Scans<'_>) -> Re
                 return Ok(());
             }
             Err(Why::Refused(format!(
-                "{flags}. If that is a mistake, add `[[accept]] app = \"{id}\" sha256 = [\"{}\"]` to security.toml",
-                file.sha256
+                "{flags}. If that is a mistake, {}",
+                accept_with(id, &format!("sha256 = [\"{}\"]", file.sha256))
             )))
         }
         Lookup::Unknown if scans.may_ask() => {
@@ -414,7 +414,7 @@ impl Drop for Work {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::app;
+    use crate::test_support::{app, pasted};
 
     const NAME: &str = "tool-x86_64-linux";
 
@@ -540,7 +540,7 @@ mod tests {
         let (m, _) = scanned("v2", &before, &none, flagged(3), 9);
         assert!(m.resolved.is_empty() && m.kept.is_empty());
         assert!(
-            m.failed[0].1.contains("(3 of 60 engines)") && m.failed[0].1.contains("app = \"tool\" sha256 = [\""),
+            m.failed[0].1.contains("(3 of 60 engines)") && m.failed[0].1.contains("sha256 = [\""),
             "{:?}",
             m.failed
         );
@@ -592,15 +592,14 @@ mod tests {
 
     #[test]
     fn a_flagged_file_is_accepted_by_its_hash_only() {
-        let accept = |what: &str| Policy::parse(&format!("[[accept]]\napp = \"tool\"\n{what}\n")).unwrap();
-        let (m, _) = scanned("v2", &listed(), &accept("version = \"v2\""), flagged(9), 9);
+        let version = Policy::parse("[[accept]]\napp = \"tool\"\nversion = \"v2\"\n").unwrap();
+        let (m, _) = scanned("v2", &listed(), &version, flagged(9), 9);
         assert_eq!(
             m.resolved.len(),
             0,
             "yes to a file made by hand is not yes to its flags"
         );
-        let accepted = accept(&format!("sha256 = [\"{}\"]", net::sha256(&elf("rjq"))));
-        let (m, _) = scanned("v2", &listed(), &accepted, flagged(9), 9);
+        let (m, _) = scanned("v2", &listed(), &pasted(&m.failed[0].1), flagged(9), 9);
         assert_eq!(m.resolved.len(), 1);
     }
 

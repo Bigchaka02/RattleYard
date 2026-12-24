@@ -1,7 +1,7 @@
 //! Extra checks on a new project: how each release's files were made.
 
 use super::build::same_manifest;
-use super::reconcile::{Alerts, release_blocked, with_repo_facts};
+use super::reconcile::{Alerts, accept_with, release_blocked, with_repo_facts};
 use super::release_files::offered_files;
 use super::verified;
 use rattleyard_core::policy::Policy;
@@ -71,9 +71,8 @@ pub(super) fn hold_weaker_releases(
         alerts.add(
             app.id(),
             format!(
-                "Held: {change}. If that is expected, add \
-                 `[[accept]] app = \"{}\" version = \"{fresh}\"` to security.toml",
-                app.id()
+                "Held: {change}. If that is expected, {}",
+                accept_with(app.id(), &format!("version = \"{fresh}\""))
             ),
         );
         alerts.add(
@@ -152,7 +151,7 @@ pub(super) fn check_attestations(
 mod tests {
     use super::*;
     use crate::resolve::by_actions;
-    use crate::test_support::{NEW, SHA, TAR, new_project, release};
+    use crate::test_support::{NEW, SHA, TAR, new_project, pasted, release};
     use rattleyard_core::github;
 
     fn attest(apps: &mut [App], before: &BTreeMap<String, App>, answer: bool) -> u32 {
@@ -205,7 +204,7 @@ mod tests {
         assert_eq!(apps[0].meta.latest_version.as_deref(), Some("v1"));
         assert!(alerts.0["tool"][0].starts_with("Held: v2's files were uploaded by a person"));
 
-        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nversion = \"v2\"\n").unwrap();
+        let accepted = pasted(&alerts.0["tool"][0]);
         let mut apps = [fresh.clone()];
         hold_weaker_releases(&mut apps, &before, &accepted, &mut Alerts::default());
         assert_eq!(apps[0].meta.latest_version.as_deref(), Some("v2"));

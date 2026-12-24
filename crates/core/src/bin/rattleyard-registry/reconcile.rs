@@ -17,6 +17,12 @@ pub(super) struct Verdict {
     pub(super) warn: Vec<String>,
 }
 
+/// Ends an alert with the entry in registry/security.toml that accepts what it
+/// is about: a block to paste as it is, indented to stay in the alert's item.
+pub(super) fn accept_with(app: &str, what: &str) -> String {
+    format!("add this to `registry/security.toml`:\n\n  ```toml\n  [[accept]]\n  app = \"{app}\"\n  {what}\n  ```")
+}
+
 pub(super) fn compare(prev: &App, fresh: &App, policy: &Policy) -> Verdict {
     let id = fresh.manifest.id.as_str();
     let (p, f) = (&prev.meta, &fresh.meta);
@@ -27,8 +33,8 @@ pub(super) fn compare(prev: &App, fresh: &App, policy: &Policy) -> Verdict {
     {
         v.hold.push(format!(
             "the repository's GitHub id changed from {a} to {b}: it was deleted and re-created, \
-             or the manifest now points to another repository. If that is expected, add \
-             `[[accept]] app = \"{id}\" repo_id = {b}` to security.toml"
+             or the manifest now points to another repository. If that is expected, {}",
+            accept_with(id, &format!("repo_id = {b}"))
         ));
     }
     if let (Some(a), Some(b)) = (p.owner_id, f.owner_id)
@@ -36,8 +42,8 @@ pub(super) fn compare(prev: &App, fresh: &App, policy: &Policy) -> Verdict {
         && !policy.accepts_owner(id, b)
     {
         v.hold.push(format!(
-            "the repository moved to another owner (GitHub owner id {a} to {b}). If that is expected, \
-             add `[[accept]] app = \"{id}\" owner_id = {b}` to security.toml"
+            "the repository moved to another owner (GitHub owner id {a} to {b}). If that is expected, {}",
+            accept_with(id, &format!("owner_id = {b}"))
         ));
     }
     let version = f.latest_version.as_deref().unwrap_or("the release");
@@ -55,9 +61,9 @@ pub(super) fn compare(prev: &App, fresh: &App, policy: &Policy) -> Verdict {
                 }
                 v.hold.push(format!(
                     "{version}: the file {} was replaced after it was released ({x} became {y}). \
-                     If the new file is the publisher's own, add \
-                     `[[accept]] app = \"{id}\" sha256 = [\"{hex}\"]` to security.toml",
-                    fa.name
+                     If the new file is the publisher's own, {}",
+                    fa.name,
+                    accept_with(id, &format!("sha256 = [\"{hex}\"]"))
                 ));
             }
         }
@@ -226,7 +232,7 @@ pub(super) fn keep_failed(
     }
     let mut kept = Vec::new();
     for (id, why) in failed {
-        alerts.add(&id, format!("Not looked up: {why}"));
+        alerts.add(&id, format!("Not updated: {why}"));
         match before.get(&id).filter(|prev| !release_blocked(prev, policy)) {
             Some(prev) => {
                 let version = prev.meta.latest_version.as_deref().unwrap_or("its previous entry");
@@ -245,7 +251,7 @@ pub(super) fn keep_failed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{TAR, app};
+    use crate::test_support::{TAR, app, pasted};
     use rattleyard_core::funding;
 
     #[test]
@@ -254,8 +260,7 @@ mod tests {
         let fresh = app("v2", Some(2), Some(9), &[]);
         let v = compare(&prev, &fresh, &Policy::default());
         assert_eq!(v.hold.len(), 1, "{v:?}");
-        assert!(v.hold[0].contains("repo_id = 2"), "{v:?}");
-        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nrepo_id = 2\n").unwrap();
+        let accepted = pasted(&v.hold[0]);
         assert_eq!(compare(&prev, &fresh, &accepted), Verdict::default());
     }
 
@@ -263,8 +268,9 @@ mod tests {
     fn a_new_owner_is_held_unless_accepted() {
         let prev = app("v1", Some(1), Some(9), &[]);
         let fresh = app("v1", Some(1), Some(10), &[]);
-        assert_eq!(compare(&prev, &fresh, &Policy::default()).hold.len(), 1);
-        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nowner_id = 10\n").unwrap();
+        let held = compare(&prev, &fresh, &Policy::default()).hold;
+        assert_eq!(held.len(), 1);
+        let accepted = pasted(&held[0]);
         assert!(compare(&prev, &fresh, &accepted).hold.is_empty());
     }
 
@@ -278,9 +284,8 @@ mod tests {
         assert_eq!(compare(&prev, &same, &Policy::default()), Verdict::default());
         let held = compare(&prev, &swapped, &Policy::default()).hold;
         assert_eq!(held.len(), 1);
-        assert!(held[0].contains(&format!("sha256 = [\"{new}\"]")), "{held:?}");
         assert_eq!(compare(&prev, &next, &Policy::default()), Verdict::default());
-        let accepted = Policy::parse(&format!("[[accept]]\napp = \"tool\"\nsha256 = [\"{new}\"]\n")).unwrap();
+        let accepted = pasted(&held[0]);
         assert_eq!(compare(&prev, &swapped, &accepted), Verdict::default());
         let other = Policy::parse(&format!(
             "[[accept]]\napp = \"tool\"\nsha256 = [\"{}\"]\n",
@@ -398,11 +403,11 @@ mod tests {
         assert_eq!(kept, [prev]);
         let md = alerts.markdown();
         assert!(
-            md.contains("### tool\n\n- Not looked up: tool: not mainly Rattle\n- RattleYard keeps offering v1"),
+            md.contains("### tool\n\n- Not updated: tool: not mainly Rattle\n- RattleYard keeps offering v1"),
             "{md}"
         );
         assert!(
-            md.contains("### fresh\n\n- Not looked up: fresh: repository not found\n- Left out"),
+            md.contains("### fresh\n\n- Not updated: fresh: repository not found\n- Left out"),
             "{md}"
         );
 
