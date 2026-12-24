@@ -2,7 +2,8 @@
 //! `incumbents.toml`, `security.toml`, `features.toml` and `claims/`.
 
 use rattleyard_core::features::{Claim, Feature};
-use rattleyard_core::manifest::Manifest;
+use rattleyard_core::manifest::{Kind, Manifest};
+use rattleyard_core::platform::Os;
 use rattleyard_core::policy::{Policy, now_secs, rfc3339};
 use rattleyard_core::registry::{Incumbent, normalize};
 use rattleyard_core::self_update;
@@ -14,6 +15,25 @@ use std::path::Path;
 #[serde(deny_unknown_fields)]
 struct IncumbentsFile {
     incumbent: Vec<Incumbent>,
+}
+
+const ONE_FILE: &str =
+    "RattleYard offers one file of each, its Linux x86-64 download, because that is the one it reads and has scanned";
+
+/// The parts of an application's manifest that would offer a file nobody
+/// looked at.
+fn other_files(m: &Manifest) -> impl Iterator<Item = &'static str> {
+    let has = |os| m.install.contains_key(&os);
+    let parts = [
+        ("[install.windows]", has(Os::Windows)),
+        ("[install.macos]", has(Os::Macos)),
+        ("[packages]", !m.packages.is_empty()),
+    ];
+    let app = m.kind == Kind::Application;
+    parts
+        .into_iter()
+        .filter(move |(_, there)| app && *there)
+        .map(|(part, _)| part)
 }
 
 pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<String>> {
@@ -39,7 +59,12 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
             Ok(m) if m.id == self_update::ID => {
                 errors.push(format!("apps/{stem}.toml: `{stem}` means RattleYard itself"))
             }
-            Ok(m) => manifests.push(m),
+            Ok(m) => {
+                errors.extend(
+                    other_files(&m).map(|f| format!("apps/{stem}.toml: {f} is not for an application: {ONE_FILE}")),
+                );
+                manifests.push(m)
+            }
             Err(e) => errors.push(format!("apps/{stem}.toml: {e}")),
         }
     }
@@ -343,6 +368,28 @@ mod tests {
             errors,
             ["apps/one.toml: `ack` is not in incumbents.toml. Add it there, or use a name or alias it already has."]
         );
+    }
+
+    #[test]
+    fn an_application_offers_one_file_and_a_library_may_offer_more() {
+        let dir = registry("one-file", &[("one", "a/one")]);
+        let file = dir.join("apps/one.toml");
+        let plain = std::fs::read_to_string(&file).unwrap();
+        let more = format!(
+            "{plain}{{kind}}[packages]\nhomebrew = \"one\"\n[install.windows]\ntype = \"zip\"\n[install.macos]\ntype = \"zip\"\n"
+        );
+        std::fs::write(&file, more.replace("{kind}", "")).unwrap();
+        let errors = validate(&dir).unwrap_err();
+        std::fs::write(&file, more.replace("{kind}", "kind = \"library\"\n")).unwrap();
+        let library = validate(&dir);
+        std::fs::remove_dir_all(dir).unwrap();
+        let named: Vec<&str> = errors.iter().filter_map(|e| e.split(' ').nth(1)).collect();
+        assert_eq!(
+            named,
+            ["[install.windows]", "[install.macos]", "[packages]"],
+            "{errors:?}"
+        );
+        assert!(library.is_ok(), "{library:?}");
     }
 
     #[test]
