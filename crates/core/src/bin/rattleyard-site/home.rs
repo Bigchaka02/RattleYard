@@ -164,7 +164,7 @@ fn why_rattleyard() -> String {
             (
                 "search",
                 "Search by what you use",
-                "Type <code>jq</code>, <code>gzip</code> or <code>wireshark</code>. Each match says whether it is a drop-in or similar, and what it can’t do yet."
+                "Type <code>jq</code>, <code>gzip</code> or <code>hugo</code>. Each match says whether it is a drop-in or similar, and what it can’t do yet."
             ),
             (
                 "verified",
