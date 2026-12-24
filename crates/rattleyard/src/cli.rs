@@ -71,7 +71,7 @@ pub enum Command {
         /// Only apps under this family of license: permissive (MIT, Apache-2.0, BSD...) or copyleft (GPL, AGPL, MPL...).
         #[arg(long, value_parser = parse_license)]
         license: Option<LicenseFamily>,
-        /// Only apps known to have this feature ("splits", "vi mode"). Repeat it or separate with commas.
+        /// Only apps known to have this feature ("proofs checked"). Repeat it or separate with commas.
         #[arg(long, value_delimiter = ',')]
         need: Vec<String>,
         /// Leave out apps known to have this feature. Apps no claim speaks of stay.
@@ -81,7 +81,7 @@ pub enum Command {
         #[arg(long)]
         include_unknown: bool,
     },
-    /// Show how search reads words as features ("terminal with gpu and splits").
+    /// Show how search reads words as features ("chart tool with proofs checked").
     Resolve {
         words: Vec<String>,
         /// Print the reading as JSON, for scripts and AI agents.
@@ -156,7 +156,7 @@ pub enum Command {
         off: bool,
     },
     /// Choose how applications are installed: `direct`, or a package manager
-    /// on this computer such as `winget`. Without a choice, show it.
+    /// on this computer such as `homebrew`. Without a choice, show it.
     InstallWith { choice: Option<String> },
     /// Remove an application RattleYard installed.
     Uninstall {
@@ -186,8 +186,8 @@ pub enum Command {
     /// Serve the Model Context Protocol on stdin and stdout, so AI agents
     /// (Claude Code, Codex, Cursor) can search and install through RattleYard.
     Mcp,
-    /// Install or remove RattleYard itself.
-    #[command(name = "self", subcommand)]
+    /// Install or remove RattleYard itself, on Windows.
+    #[command(name = "self", subcommand, hide = cfg!(not(windows)))]
     SelfCmd(SelfCommand),
     /// Open the graphical interface (the default with no command).
     Gui,
@@ -589,6 +589,8 @@ fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
     let Some(release) = self_update::offered(&ctx.index, VERSION, managed.as_ref()) else {
         if self_update::available(&ctx.index, VERSION).is_some() {
             say!("RattleYard {VERSION} is the newest version Homebrew has.");
+        } else if ctx.index.rattleyard.is_none() {
+            say!("RattleYard has no release to update to yet. To get a newer one, build the newer source.");
         } else {
             say!("RattleYard {VERSION} is the newest version.");
         }
@@ -924,6 +926,9 @@ pub fn run(cmd: Command) -> Result<()> {
             let installed = receipts::load(&ctx.paths, a.id());
             if let Some((label, proof)) = proof::shown(a, ctx.host.platform, installed.as_ref()) {
                 say!("  {label}: {}", proof.note);
+                if let Some(said) = &proof.quote {
+                    say!("    “{}”", api::clean(said, rattleyard_core::features::TEXT_MAX));
+                }
                 if let Some(page) = &proof.evidence {
                     say!("    {}", api::clean(page, rattleyard_core::features::URL_MAX));
                 }

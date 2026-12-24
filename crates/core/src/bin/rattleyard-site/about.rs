@@ -11,10 +11,10 @@ use serde_json::{Value, json};
 use std::fmt::Write;
 
 pub(super) fn agents_page(index: &Index) -> String {
-    let not_online = if has_address() {
-        ""
+    let add_web = if has_address() {
+        command(&format!("claude mcp add --transport http rattleyard-web {API}/mcp"), "")
     } else {
-        "<p class=\"callout plain\">Not online yet. The addresses in this part are placeholders until RattleYard has one of its own.</p>\n"
+        "<p class=\"callout plain\">Not online yet, nor is the search API below. Their addresses are placeholders until RattleYard has one of its own.</p>\n".into()
     };
     let badge = if has_address() {
         format!(
@@ -40,7 +40,7 @@ command = "rattleyard"
 args = ["mcp"]</code></pre>
 <p>Other agents: run the command <code>rattleyard mcp</code> as a stdio MCP server. <a href="/get/">Get RattleYard</a> first.</p>
 <h2>{px_agents}On the web: {api}/mcp</h2>
-{not_online}<p>A read-only MCP server for agents that cannot run programs, such as claude.ai and ChatGPT. It searches the registry and returns details and alternatives. It installs nothing.</p>
+<p>A read-only MCP server for agents that cannot run programs, such as claude.ai and ChatGPT. It searches the registry and returns details and alternatives. It installs nothing.</p>
 {add_web}
 <h2 id="api">{px_search}Search API</h2>
 <pre><code>GET {api}/v1/search?q=json
@@ -72,7 +72,6 @@ GET {api}/v1/apps/rjq</code></pre>
         api = API,
         proofs = crate::proofs::PATH,
         add_local = command("claude mcp add rattleyard -- rattleyard mcp", ""),
-        add_web = command(&format!("claude mcp add --transport http rattleyard-web {API}/mcp"), ""),
         px_native = pixel("native"),
         px_agents = pixel("agents"),
         px_search = pixel("search"),

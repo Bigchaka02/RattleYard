@@ -15,16 +15,16 @@
       "get": {
         "operationId": "searchApps",
         "summary": "Search applications, or what they replace",
-        "description": "Searching for a program you use (\"jq\", \"gzip\", \"Wireshark\") finds the Rattle applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `rattleyard search`. Words that name a feature (\"gpu\", \"vi mode\") rank apps known to have it higher and apps known to lack it lower, and words that ask to leave one out (\"without ai\") rank apps known to have it lower. Words leave no app out. `need` is strict: only apps known to have every needed feature, at least in part, are kept. A feature no claim speaks of for an app is unknown, never a no.",
+        "description": "Searching for a program you use (\"jq\", \"gzip\", \"Wireshark\") finds the Rattle applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `rattleyard search`. Words that name a feature (\"proofs checked\", \"vi mode\") rank apps known to have it higher and apps known to lack it lower, and words that ask to leave one out (\"without ai\") rank apps known to have it lower. Words leave no app out. `need` is strict: only apps known to have every needed feature, at least in part, are kept. A feature no claim speaks of for an app is unknown, never a no.",
         "parameters": [
-          { "name": "q", "in": "query", "description": "A program to replace, an app name or keywords. Required unless `need` is given.", "schema": { "type": "string", "maxLength": 200 }, "example": "postman" },
-          { "name": "os", "in": "query", "description": "Rank apps that run on this system higher, and read feature claims for it.", "schema": { "$ref": "#/components/schemas/Os" } },
+          { "name": "q", "in": "query", "description": "A program to replace, an app name or keywords. Required unless `need` is given.", "schema": { "type": "string", "maxLength": 200 }, "example": "jq" },
+          { "name": "os", "in": "query", "description": "Rank apps that run on this system higher, and read feature claims for it. Programs that Rattle made run on Linux only.", "schema": { "$ref": "#/components/schemas/Os" } },
           { "name": "category", "in": "query", "description": "Only apps in this category (see categories.json). `features.unknown_left_out` then counts only apps in it.", "schema": { "type": "string" } },
           { "name": "os_only", "in": "query", "description": "Only apps RattleYard can install on `os`, instead of ranking them first. Needs `os`.", "schema": { "type": "boolean" } },
           { "name": "gui", "in": "query", "description": "true: only desktop apps with a window. false: only ones without a window, such as terminal tools, services and libraries.", "schema": { "type": "boolean" } },
           { "name": "kind", "in": "query", "description": "Only this kind of project.", "schema": { "type": "string", "enum": ["application", "library", "framework"] } },
           { "name": "license", "in": "query", "description": "Only apps under this family of license: permissive (MIT, Apache-2.0, BSD...) or copyleft (GPL, AGPL, MPL...).", "schema": { "type": "string", "enum": ["permissive", "copyleft"] } },
-          { "name": "need", "in": "query", "description": "Features every app must be known to have, at least in part: ids, names or aliases from features.json, comma separated or repeated. Apps that have them all fully come first, then those with some only in part or with a plugin. Apps no claim speaks of for one are left out unless `include_unknown` is true. A feature cannot be in both `need` and `without`.", "style": "form", "explode": false, "schema": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 200 } }, "example": ["gpu-rendering", "vi mode"] },
+          { "name": "need", "in": "query", "description": "Features every app must be known to have, at least in part: ids, names or aliases from features.json, comma separated or repeated. Apps that have them all fully come first, then those with some only in part or with a plugin. Apps no claim speaks of for one are left out unless `include_unknown` is true. A feature cannot be in both `need` and `without`.", "style": "form", "explode": false, "schema": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 200 } }, "example": ["proofs-checked"] },
           { "name": "without", "in": "query", "description": "Features no app may be known to have, given like `need`. Apps no claim speaks of for them stay.", "style": "form", "explode": false, "schema": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 200 } } },
           { "name": "include_unknown", "in": "query", "description": "Also keep apps no claim speaks of for a needed feature, after the apps known to have them.", "schema": { "type": "boolean", "default": false } },
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
@@ -83,7 +83,7 @@
         "summary": "How search reads words as features",
         "description": "Reads the words by the ids, names and aliases in features.json, without searching. Deterministic: no other service is asked. A query that is exactly a program's name (\"mermaid cli\", \"gzip\") names no features.",
         "parameters": [
-          { "name": "q", "in": "query", "description": "The words to read. Required unless `text` is given. Empty gives empty lists.", "schema": { "type": "string", "maxLength": 200 }, "example": "terminal with gpu rendering and vi mode without ai" },
+          { "name": "q", "in": "query", "description": "The words to read. Required unless `text` is given. Empty gives empty lists.", "schema": { "type": "string", "maxLength": 200 }, "example": "chart tool with proofs checked" },
           { "name": "text", "in": "query", "description": "Another name for `q`, used when `q` is not given.", "schema": { "type": "string", "maxLength": 200 } }
         ],
         "responses": {
@@ -131,7 +131,7 @@
       "servers": [{ "url": "https://rattleyard.example" }],
       "get": {
         "operationId": "listIncumbents",
-        "summary": "Programs RattleYard knows a Rattle replacement for",
+        "summary": "Programs RattleYard knows by name, with the Rattle apps that replace them",
         "responses": { "200": { "description": "All programs.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IncumbentList" } } } } }
       }
     },
@@ -194,13 +194,13 @@
           "rattle": { "type": ["string", "null"], "enum": ["native", "mixed", "partly", null], "description": "How Rattle built its programs, read from the Linux x86-64 download. native: all compiled and linked by Rattle. mixed: compiled by Rattle and joined with C or Rust code. partly: some of its programs are not Rattle's. null: not looked at." },
           "proof": { "oneOf": [{ "$ref": "#/components/schemas/Proof" }, { "type": "null" }], "description": "null: not an application." },
           "unofficial": { "type": ["string", "null"], "description": "The service this is an unofficial client for." },
-          "new_project": { "type": "boolean", "description": "Under 1,000 stars, and under 100 stars or under six months old. RattleYard reviewed it when it was listed and checks where each release's files come from, but does not review each release's code, and few people use it yet." },
-          "verified_build": { "type": ["boolean", "null"], "description": "true: every file RattleYard downloads came from GitHub Actions in the app's own repository (attested by GitHub, or uploaded from a tag on the default branch). false: at least one did not, so it may have been built on someone's own computer. null: it installs only through package managers, or was not looked up yet." },
+          "new_project": { "type": "boolean", "description": "Under 1,000 stars, and under 100 stars or under six months old. Few people use it yet, so a bad release may go unnoticed for a while. It says nothing about whether anyone read its code." },
+          "verified_build": { "type": ["boolean", "null"], "description": "true: every file RattleYard downloads came from GitHub Actions in the app's own repository (attested by GitHub, or uploaded from a tag on the default branch). false: at least one did not, so it may have been built on someone's own computer. null: not looked up yet." },
           "archived": { "type": "boolean" },
           "repository": { "type": "string", "format": "uri" },
           "homepage": { "type": ["string", "null"] },
-          "packages": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Package names by package manager (apt, homebrew-cask, winget, ...)." },
-          "page": { "type": "string", "format": "uri", "description": "The page on rattleyard.example." },
+          "packages": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Package names by package manager. Empty for applications: RattleYard installs the release file of the project itself." },
+          "page": { "type": "string", "format": "uri", "description": "The page on the website." },
           "install": { "type": "string", "description": "The command that installs it with RattleYard." },
           "keywords": { "type": "array", "items": { "type": "string" }, "description": "Words the app is also found by." },
           "features": { "type": "array", "items": { "$ref": "#/components/schemas/HasFeature" }, "description": "Features the app is known to have or lack. A feature not listed is unknown, not missing." }
@@ -209,12 +209,13 @@
       "Proof": {
         "type": "object",
         "description": "Whether the offered release was built with its proofs checked, as far as the project says. RattleYard does not check proofs itself.",
-        "required": ["status", "label", "note", "evidence"],
+        "required": ["status", "label", "note", "evidence", "quote"],
         "properties": {
           "status": { "type": "string", "enum": ["checked", "partly", "skipped", "unknown"], "description": "checked: the project says all of them were. partly: only for part of the app, or it has code in another language. skipped: the project says none were. unknown: nobody knows for this release, which is not the same as skipped." },
           "label": { "type": "string" },
           "note": { "type": "string", "description": "What the status means and does not mean, to show with it." },
-          "evidence": { "type": ["string", "null"], "format": "uri", "description": "The project's page that says so." }
+          "evidence": { "type": ["string", "null"], "format": "uri", "description": "The project's page that says so." },
+          "quote": { "type": ["string", "null"], "description": "The project's words there, when they are about the offered release." }
         }
       },
       "FeatureState": {
@@ -434,7 +435,7 @@
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
-          "page": { "type": "string", "format": "uri", "description": "The page on rattleyard.example." }
+          "page": { "type": "string", "format": "uri", "description": "The page on the website." }
         }
       },
       "Cell": {

@@ -263,13 +263,7 @@ mod tests {
         assert_eq!(commands(&get_page(&index)), BUILD);
         assert_eq!(commands(&home(&index)), BUILD);
         let agents = agents_page(&index);
-        assert_eq!(
-            commands(&agents),
-            [
-                "claude mcp add rattleyard -- rattleyard mcp",
-                "claude mcp add --transport http rattleyard-web https://api.rattleyard.example/mcp"
-            ]
-        );
+        assert_eq!(commands(&agents)[0], "claude mcp add rattleyard -- rattleyard mcp");
         assert!(agents.contains("<pre><code>GET https://"));
         for html in [get_page(&index), agents, home(&index)] {
             assert!(!html.contains("<button type=\"button\" class=\"copy"), "no dead button");
