@@ -3,6 +3,8 @@
 
 use super::json::{read_json, write_json};
 use super::{audit, by_hand, review};
+use rattleyard_core::compat;
+use rattleyard_core::platform::Os;
 use rattleyard_core::policy::{Policy, now_secs};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -83,7 +85,8 @@ fn sandbox_check(dir: &Path) -> audit::Check {
     use audit::Outcome;
     const HOME: &str = "/home/sandbox";
     let check = |o, d: String| audit::Check::new(audit::SANDBOX, o, d);
-    let mut started = Vec::new();
+    // Each program, and why it did not start in any of its runs.
+    let mut started: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut findings: Vec<String> = Vec::new();
     let runs = std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).collect::<Vec<_>>());
     for run in runs.unwrap_or_default() {
@@ -99,8 +102,17 @@ fn sandbox_check(dir: &Path) -> audit::Check {
             }
         }
         let trace = audit::program_trace(&traces, &program);
-        if audit::sandbox_started(&trace, &program) {
-            started.push(program.clone());
+        let output = std::fs::read(run.join("output")).unwrap_or_default();
+        let output = String::from_utf8_lossy(&output);
+        let exit = audit::sandbox_exit(&traces, &program);
+        let why = match &exit {
+            Some(exit) if compat::started(exit, &output, Os::Linux) => None,
+            Some(_) => Some(compat::detail(&output)),
+            None => Some(String::new()),
+        };
+        let known = started.entry(program.clone()).or_insert_with(|| why.clone());
+        if why.is_none() {
+            *known = None;
         }
         for f in audit::sandbox_findings(&trace, &program, HOME) {
             if !findings.contains(&f) {
@@ -122,9 +134,24 @@ fn sandbox_check(dir: &Path) -> audit::Check {
     if started.is_empty() {
         return check(Outcome::Unproven, "None of its programs started in the sandbox.".into());
     }
-    started.sort();
-    started.dedup();
-    let names: Vec<String> = started.iter().map(|p| format!("'{}'", name(p))).collect();
+    let not: Vec<String> = started
+        .iter()
+        .filter_map(|(p, why)| Some((p, why.as_ref()?)))
+        .map(|(p, why)| match why.is_empty() {
+            true => format!("'{}'", name(p)),
+            false => format!("'{}' ({})", name(p), audit::plain(why)),
+        })
+        .collect();
+    if !not.is_empty() {
+        return check(
+            Outcome::Unproven,
+            format!(
+                "Did not start in the sandbox, so nobody saw what it does: {}.",
+                not.join(", ")
+            ),
+        );
+    }
+    let names: Vec<String> = started.keys().map(|p| format!("'{}'", name(p))).collect();
     check(
         Outcome::Pass,
         format!(
@@ -216,5 +243,34 @@ mod tests {
         let c = sandbox_check(Path::new("/nonexistent/rattleyard-sandbox-runs"));
         assert_eq!(c.outcome, audit::Outcome::Unproven);
         assert_eq!(c.detail, "None of its programs started in the sandbox.");
+    }
+
+    #[test]
+    fn a_program_that_could_not_start_is_no_pass() {
+        let runs = std::env::temp_dir().join(format!("rattleyard-runs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&runs);
+        let run = |n: &str, program: &str, end: &str, output: &str| {
+            let dir = runs.join(n);
+            std::fs::create_dir_all(dir.join("trace")).unwrap();
+            std::fs::write(dir.join("program"), format!("{program}\n")).unwrap();
+            std::fs::write(dir.join("output"), output).unwrap();
+            let trace = format!("execve(\"{program}\", [\"{program}\"], 0x7ffd /* 3 vars */) = 0\n+++ {end} +++\n");
+            std::fs::write(dir.join("trace/trace.2"), trace).unwrap();
+        };
+        run("1", "/app/tool", "killed by SIGSEGV", "");
+        run("2", "/app/tool", "exited with 1", "Usage: tool FILE");
+        let c = sandbox_check(&runs);
+        assert_eq!(c.outcome, audit::Outcome::Pass, "{}", c.detail);
+
+        let missing =
+            "/app/window: error while loading shared libraries: libgtk-3.so.0: cannot open shared object file";
+        run("3", "/app/window", "exited with 127", missing);
+        let c = sandbox_check(&runs);
+        std::fs::remove_dir_all(&runs).unwrap();
+        assert_eq!(c.outcome, audit::Outcome::Unproven);
+        assert_eq!(
+            c.detail,
+            format!("Did not start in the sandbox, so nobody saw what it does: 'window' ({missing}).")
+        );
     }
 }

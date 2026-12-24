@@ -3,6 +3,7 @@
 //! VirusTotal key; the `source` and `sandbox` jobs each add one check per app
 //! as a [`Part`]; the `verdict` job combines them.
 
+use rattleyard_core::compat::Exit;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -793,9 +794,19 @@ fn started(line: &str) -> Option<u32> {
     outer.unwrap_or(result).split_whitespace().next()?.parse().ok()
 }
 
-/// The program ran: its own `execve` succeeded.
-pub fn sandbox_started(trace: &str, program: &str) -> bool {
-    trace.lines().any(|l| execs(l, program))
+/// How `program` itself ended, by the trace of the process that became it.
+/// `None` when its own `execve` did not succeed.
+pub fn sandbox_exit(traces: &BTreeMap<u32, String>, program: &str) -> Option<Exit> {
+    let own = traces.values().find(|t| t.lines().any(|l| execs(l, program)))?;
+    let end = own.lines().rev().find_map(|l| l.trim().strip_prefix("+++ "));
+    let word = |after: &str| end?.strip_prefix(after)?.split_whitespace().next();
+    Some(match (word("exited with "), word("killed by ")) {
+        (Some(code), _) => Exit::Code(code.parse().unwrap_or(-1)),
+        // The time limit ends a program with these, and so does the sandbox
+        // that goes down with it.
+        (_, None | Some("SIGTERM" | "SIGKILL")) => Exit::TimedOut,
+        (_, Some(_)) => Exit::Signal(0),
+    })
 }
 
 fn first_string(call: &str) -> Option<String> {
@@ -1169,7 +1180,6 @@ openat(AT_FDCWD, "/dev/null", O_RDWR) = 4
 connect(5, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT
 +++ exited with 0 +++
 "#;
-        assert!(sandbox_started(trace, APP));
         assert_eq!(sandbox_findings(trace, APP, HOME), Vec::<String>::new());
     }
 
@@ -1324,7 +1334,23 @@ unlink("x") = 0
     #[test]
     fn a_program_that_never_started_is_not_a_pass() {
         let trace = r#"execve("/app/tool", ["/app/tool"], 0x7ffd) = -1 ENOEXEC (Exec format error)"#;
-        assert!(!sandbox_started(trace, APP));
+        assert_eq!(sandbox_exit(&BTreeMap::from([(1, trace.into())]), APP), None);
+        let ended = |how: &str| {
+            let ran = format!("execve(\"/app/tool\", [\"/app/tool\"], 0x7ffd) = 0\n{how}\n");
+            sandbox_exit(
+                &BTreeMap::from([(1, "execve(\"/usr/bin/bwrap\", …) = 0".into()), (2, ran)]),
+                APP,
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            ended("+++ exited with 127 +++"),
+            Exit::Code(127),
+            "a library is missing"
+        );
+        assert_eq!(ended("+++ killed by SIGSEGV (core dumped) +++"), Exit::Signal(0));
+        assert_eq!(ended("+++ killed by SIGTERM +++"), Exit::TimedOut);
+        assert_eq!(ended(""), Exit::TimedOut);
     }
 
     #[test]

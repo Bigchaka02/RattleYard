@@ -15,12 +15,19 @@ const COLUMNS: [&str; 7] = [COMPILED, PROVENANCE, PUBLISHER, VIRUSTOTAL, FLAGS, 
 pub fn summary(mut apps: Vec<AppReview>, parts: &[Part]) -> Option<Verdict> {
     for app in &mut apps {
         add_later(app, parts, &LATER_CHECKS);
-        // A sandbox that started nothing does not stop a listing, but whoever
-        // asked for the run must hear that it showed nothing.
-        for c in app.checks.iter_mut().filter(|c| c.name == SANDBOX) {
-            if c.outcome == Outcome::Unproven {
-                c.outcome = Outcome::Human;
-            }
+        // In a pull request these two only advise, and a maintainer reads the
+        // comment. Here nobody else does, so what they found counts, and a
+        // sandbox that started nothing showed nothing.
+        for c in app
+            .checks
+            .iter_mut()
+            .filter(|c| [FLAGS, SANDBOX].contains(&c.name.as_str()))
+        {
+            let found = parts.iter().find(|p| p.app == app.id && p.check.name == c.name);
+            c.outcome = match found.map(|p| p.check.outcome) {
+                Some(Outcome::Unproven) | None => Outcome::Human,
+                Some(outcome) => outcome,
+            };
         }
     }
     let outcome = apps.iter().map(worst).max()?;
@@ -173,5 +180,25 @@ mod tests {
             );
         }
         assert!(summary(Vec::new(), &[]).is_none());
+
+        // What only advises in a pull request keeps a run by hand from being green.
+        for (name, found) in [
+            (FLAGS, "`x.sh:1`: sends to webhook.site"),
+            (SANDBOX, "started another program: sh"),
+        ] {
+            let mut parts = parts(&["a"]);
+            parts.retain(|p| p.check.name != name);
+            parts.push(Part {
+                app: "a".into(),
+                check: Check::new(name, Outcome::Human, found),
+            });
+            let v = summary(vec![app("a", scanned())], &parts).unwrap();
+            assert_eq!(v.outcome, Outcome::Human);
+            assert!(
+                v.comment.contains(&format!("- 👀 **{name}** (`a`): {found}")),
+                "{}",
+                v.comment
+            );
+        }
     }
 }

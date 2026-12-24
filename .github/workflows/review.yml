@@ -234,6 +234,9 @@ jobs:
           cargo build -q -p rattleyard-core --bin rattleyard-registry
           cargo build -q -p rattleyard-app-check
           cp target/debug/rattleyard-registry target/debug/rattleyard-app-check out/
+          # The jobs that handle other people's code get these with the rest and
+          # no token: without one they could not check out a private repository.
+          cp .github/app-check/clone.sh .github/app-check/sandbox.sh out/
       - name: Review
         if: steps.read.outputs.apps != '0' && steps.same.outputs.previous == ''
         env:
@@ -265,15 +268,12 @@ jobs:
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.review.outputs.artifact }}
           path: review
       - name: Fetch each app's source at its release tag
-        run: bash .github/app-check/clone.sh review/review.json "$RUNNER_TEMP/src"
+        run: bash review/clone.sh review/review.json "$RUNNER_TEMP/src"
       - name: Pick the files Claude reads
         run: |
           chmod +x review/rattleyard-app-check
@@ -355,15 +355,12 @@ jobs:
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.review.outputs.artifact }}
           path: review
       - name: Fetch each app's source at its release tag
-        run: bash .github/app-check/clone.sh review/review.json "$RUNNER_TEMP/src"
+        run: bash review/clone.sh review/review.json "$RUNNER_TEMP/src"
       - name: Check the source
         run: |
           chmod +x review/rattleyard-app-check
@@ -385,9 +382,6 @@ jobs:
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.review.outputs.artifact }}
@@ -396,6 +390,11 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq bubblewrap strace rpm2cpio cpio
+          # What windowed apps link, the same as in compat.yml: without it they
+          # would not start, and nobody would see what they do.
+          sudo apt-get install -y -q --no-install-recommends libfuse2t64 libgtk-3-0t64 \
+            libwebkit2gtk-4.1-0 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 \
+            libwayland-egl1 libvulkan1 libgl1 libegl1 libasound2t64 libxcursor1 libxi6 libxrandr2
           # Ubuntu only lets programs with an AppArmor profile create user
           # namespaces, which bubblewrap needs.
           sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
@@ -407,7 +406,7 @@ jobs:
           chmod a+rx "$runs"
           chmod +x review/rattleyard-registry
           review/rattleyard-registry bait > "$RUNNER_TEMP/bait.txt"
-          bash .github/app-check/sandbox.sh review/review.json "$runs" "$RUNNER_TEMP/bait.txt"
+          bash review/sandbox.sh review/review.json "$runs" "$RUNNER_TEMP/bait.txt"
           mkdir -p parts
           review/rattleyard-registry sandbox review/review.json "$runs" parts/sandbox.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
