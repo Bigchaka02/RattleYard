@@ -26,7 +26,7 @@ RattleYard is early and not launched. Pages that mention a website, an API addre
 | [0007](decisions/0007-own-name-and-look.md) | Own name and look |
 | [0008](decisions/0008-scan-every-new-release.md) | Every new release is scanned before it is offered |
 | [0009](decisions/0009-first-catalogue-left-out.md) | First catalogue: what was left out and why |
-| [0010](decisions/0010-one-app-one-file.md) | One app, one file (being built) |
+| [0010](decisions/0010-one-app-one-file.md) | One app, one file |
 
 ## Use
 
