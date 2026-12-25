@@ -1,0 +1,181 @@
+name: Compat
+
+# Installs every application on a Linux x86-64 machine, the only system Rattle
+# compiles for, looks at how Rattle built its programs and starts each once
+# (crates/core/src/compat.rs), then publishes the results as compat.json on the
+# `registry` release and has the Registry workflow put them in the index. A
+# failed test only labels an application.
+#
+# The test job runs other people's programs. It gets no token, no secrets,
+# no checkout and no cache, and hands its results over as an artifact. The
+# publish job builds the tool again and takes the index by its artifact id, so
+# nothing that ran on the test machine can change either, and it keeps only
+# reports it expected. The test job stops starting new applications after 45
+# minutes; each run that publishes results starts the Registry workflow, which
+# starts this one again.
+#
+# Asleep until the repository variable RATTLEYARD_LIVE is "true". By hand it
+# runs before that too, once the Registry workflow published an index.
+on:
+  workflow_run:
+    workflows: [Registry]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Test only these application ids (comma-separated) that are due a test
+        type: string
+        default: ""
+      first_run:
+        description: Start with no earlier results, so every application is tested again
+        type: boolean
+        default: false
+
+permissions: {}
+
+# A run that is asleep has a group of its own, so it never replaces one by hand.
+concurrency:
+  group: compat-${{ (vars.RATTLEYARD_LIVE == 'true' || github.event_name == 'workflow_dispatch') && 'publish' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  due:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.RATTLEYARD_LIVE == 'true' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+      inputs: ${{ steps.inputs.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: compat
+      - name: Fetch the index and earlier results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST_RUN: ${{ inputs.first_run == true }}
+        run: |
+          mkdir inputs
+          bash .github/registry-file.sh index.json inputs/index.json
+          [ "$FIRST_RUN" = true ] || bash .github/registry-file.sh compat.json inputs/compat.json
+      - name: Find out whether an application is due a test
+        id: due
+        run: |
+          cargo build -q --release -p rattleyard-core --bin rattleyard-compat
+          platforms=$(target/release/rattleyard-compat due inputs/index.json inputs/compat.json)
+          due=false
+          if [[ $platforms == *'"linux-x86_64"'* ]]; then due=true; fi
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+          [ "$due" = true ] || echo "No application is due a test on Linux x86-64." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.due.outputs.due == 'true'
+        id: inputs
+        with:
+          name: inputs
+          path: inputs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.due.outputs.due == 'true'
+        with:
+          name: tester
+          path: target/release/rattleyard-compat
+
+  test:
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 75
+    steps:
+      # What a Linux desktop has and a CI machine lacks: AppImage needs FUSE 2,
+      # and windowed apps link GTK, WebKitGTK (Tauri), Wayland, X11 and audio.
+      - name: Install desktop libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libfuse2t64 libgtk-3-0t64 \
+            libwebkit2gtk-4.1-0 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 \
+            libwayland-egl1 libvulkan1 libgl1 libegl1 libasound2t64 libxcursor1 libxi6 libxrandr2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tester
+          path: tester
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: inputs
+          path: inputs
+      - name: Test the applications due a test
+        timeout-minutes: 55
+        continue-on-error: true
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          chmod +x tester/rattleyard-compat
+          only=()
+          if [ -n "$ONLY" ]; then only=(--only "$ONLY"); fi
+          tester/rattleyard-compat test inputs/index.json inputs/compat.json results.json --minutes 45 "${only[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results
+          path: results.json
+          if-no-files-found: ignore
+
+  publish:
+    needs: [due, test]
+    if: always() && needs.due.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: compat
+          save-if: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.due.outputs.inputs }}
+          path: inputs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results
+          path: results
+      - name: Keep the reports that were due
+        id: merge
+        run: |
+          results=$(find results -name results.json)
+          if [ -z "$results" ]; then echo "taken=0" >> "$GITHUB_OUTPUT"; exit; fi
+          cargo build -q --release -p rattleyard-core --bin rattleyard-compat
+          taken=$(target/release/rattleyard-compat merge inputs/index.json inputs/compat.json compat.json "linux-x86_64=$results")
+          echo "taken=$taken" >> "$GITHUB_OUTPUT"
+          echo "Kept $taken new reports." >> "$GITHUB_STEP_SUMMARY"
+          if [ -s failures.md ]; then
+            { echo; echo "## Offered releases that failed a test"; echo; cat failures.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Publish the results and rebuild the index
+        if: steps.merge.outputs.taken != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload registry compat.json --clobber
+          gh workflow run registry.yml --ref main

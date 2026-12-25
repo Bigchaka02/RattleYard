@@ -1,0 +1,7 @@
+[proofs-checked]
+version = "v0.1.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/moelsaka01/lastcopy/blob/94e01a53e39d3340f770802fbcf7ba32330de030/.github/workflows/prove.yml"
+quote = "rattle-run --proved --release"
+note = "The proof says the plan never removes the last copy. The code that moves files is tested, not proved."

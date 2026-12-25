@@ -1,0 +1,51 @@
+name: Dependencies
+
+# Advisories are published after a dependency is added, so this also runs
+# weekly on main, not only when the lock files change. The weekly run is
+# asleep until the repository variable RATTLEYARD_LIVE is "true".
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - deny.toml
+      - .github/workflows/deps.yml
+  pull_request:
+    paths:
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - deny.toml
+      - .github/workflows/deps.yml
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deps-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-deny:
+    if: github.event_name != 'schedule' || vars.RATTLEYARD_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check
+          arguments: --locked
+      # `cargo xtask set-version` changes the versions of our own crates only in
+      # the root lock file, so the Worker's is not checked with --locked.
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        if: always()
+        with:
+          manifest-path: worker/Cargo.toml
+          command: check
+          arguments: ""

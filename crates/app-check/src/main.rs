@@ -1,0 +1,349 @@
+//! The New app check's look at a submitted app's source, at the release tag
+//! RattleYard would install. Each command is its own job, so that the one with
+//! the Anthropic key touches nothing of the app but text already collected:
+//!
+//! - `collect` picks the files Claude reads.
+//! - `inspect` runs the free checks: the fixed rules.
+//! - `source` has Claude read what `collect` picked, once every other check of
+//!   the pull request is clear. With `SOURCE_REVIEWS` set to a folder, it keeps
+//!   each review Claude finishes there and reuses it for the same release
+//!   instead of paying for it again. With `EACH_APP_ALONE=true`, for a run by
+//!   hand, an app waits only for its own checks.
+//!
+//! All read the apps from the `review` job's `review.json` (`source` from the
+//! one `rattleyard-registry before-source` adds the free checks to) and find each one's
+//! clone in `<src-root>/<id>`. `inspect` and `source` write one part per app
+//! and check for the `verdict` job. None builds or runs the app's code.
+
+mod collect;
+mod flags;
+mod kept;
+mod review;
+
+use collect::Collected;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+use std::process::ExitCode;
+
+/// The fields of the `review` job's `AppReview` this needs.
+#[derive(Deserialize)]
+struct App {
+    id: String,
+    target: Option<Target>,
+    #[serde(default)]
+    checks: Vec<Prior>,
+}
+
+/// A check another job already ran.
+#[derive(Deserialize)]
+struct Prior {
+    outcome: String,
+}
+
+#[derive(Deserialize)]
+struct Target {
+    owner: String,
+    repo: String,
+    tag: Option<String>,
+    #[serde(default)]
+    proofs_claimed: bool,
+}
+
+/// The `verdict` job's `Part`.
+#[derive(Serialize)]
+struct Part {
+    app: String,
+    check: Check,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Check {
+    name: &'static str,
+    outcome: Outcome,
+    detail: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Pass,
+    /// Told to people who install the app. It does not stop the listing.
+    Noted,
+    /// Runs again with the check it waits for.
+    Wait,
+    Human,
+    Fail,
+}
+
+pub const SOURCE: &str = "Source review";
+pub const FLAGS: &str = "Red flags";
+
+const USAGE: &str = "usage: rattleyard-app-check collect <review.json> <src-root> <files.json> \
+| inspect <review.json> <src-root> <out.json> \
+| source <review.json> <files.json> <out.json>";
+
+#[derive(Serialize, Deserialize)]
+struct Material {
+    app: String,
+    commit: Option<String>,
+    collected: Collected,
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let done = match args.as_slice() {
+        ["collect", review, root, out] => collect_all(review, Path::new(root), out),
+        ["inspect", review, root, out] => inspect_all(review, Path::new(root), out),
+        ["source", review, files, out] => review_all(review, files, out).await,
+        _ => {
+            eprintln!("{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+}
+
+fn write_json(path: &str, value: &impl Serialize) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| format!("{path}: {e}"))
+}
+
+fn add(parts: &mut Vec<Part>, app: &str, checks: Vec<Check>) {
+    for check in checks {
+        println!("{app}: {}: {:?}: {}", check.name, check.outcome, check.detail);
+        parts.push(Part {
+            app: app.to_string(),
+            check,
+        });
+    }
+}
+
+fn no_source(target: &Target) -> &'static str {
+    match target.tag {
+        None => "No release tag to read the source at.",
+        Some(_) => "The source at the release tag could not be fetched.",
+    }
+}
+
+fn collect_all(review: &str, root: &Path, out: &str) -> Result<(), String> {
+    let mut found = Vec::new();
+    for app in read_json::<Vec<App>>(review)? {
+        let src = root.join(&app.id);
+        if app.target.is_none() || !src.join(".git").exists() {
+            continue;
+        }
+        let collected = collect::collect(&src);
+        println!("{}: {} files to read", app.id, collected.files().count());
+        found.push(Material {
+            commit: kept::commit(&src),
+            collected,
+            app: app.id,
+        });
+    }
+    write_json(out, &found)
+}
+
+fn inspect_all(review: &str, root: &Path, out: &str) -> Result<(), String> {
+    let mut parts = Vec::new();
+    for app in read_json::<Vec<App>>(review)? {
+        let Some(target) = app.target else { continue };
+        let src = root.join(&app.id);
+        let check = if src.join(".git").exists() {
+            flags::check(&src, target.proofs_claimed)
+        } else {
+            Check::new(FLAGS, Outcome::Human, no_source(&target))
+        };
+        add(&mut parts, &app.id, vec![check]);
+    }
+    write_json(out, &parts)
+}
+
+async fn review_all(review: &str, files: &str, out: &str) -> Result<(), String> {
+    let found: Vec<Material> = read_json(files)?;
+    let client = std::env::var("ANTHROPIC_API_KEY")
+        .is_ok_and(|k| !k.is_empty())
+        .then(anthropic::Client::from_env)
+        .and_then(Result::ok);
+    let limit = std::env::var("CLAUDE_LIMIT").ok().filter(|l| !l.is_empty());
+    let accepted = std::env::var("MAINTAINER_ACCEPTS").is_ok_and(|v| v == "true");
+    let reviews = std::env::var_os("SOURCE_REVIEWS")
+        .filter(|d| !d.is_empty())
+        .map(std::path::PathBuf::from);
+    let alone = std::env::var("EACH_APP_ALONE").is_ok_and(|v| v == "true");
+    let mut parts = Vec::new();
+    let apps = read_json::<Vec<App>>(review)?;
+    let together = held(apps.iter().flat_map(|a| &a.checks), accepted);
+    for app in apps {
+        let held = if alone {
+            held(app.checks.iter(), accepted)
+        } else {
+            together
+        };
+        let Some(target) = app.target else { continue };
+        let check = match found.iter().find(|m| m.app == app.id) {
+            None => Check::new(SOURCE, Outcome::Human, no_source(&target)),
+            Some(m) => {
+                let repo = format!("{}/{}", target.owner, target.repo);
+                let release = reviews.as_deref().zip(m.commit.as_deref());
+                let earlier = release.and_then(|(dir, commit)| kept::read(dir, &repo, commit));
+                match (gate(held, limit.as_deref(), earlier), &client) {
+                    (Some(held), _) => held,
+                    (None, Some(c)) => {
+                        let check = review::review(c, &repo, &m.collected).await;
+                        if let Some((dir, commit)) = release {
+                            kept::write(dir, &repo, commit, &check);
+                        }
+                        check
+                    }
+                    (None, None) => Check::new(SOURCE, Outcome::Human, "Not run: `ANTHROPIC_API_KEY` is not set."),
+                }
+            }
+        };
+        add(&mut parts, &app.id, vec![check]);
+    }
+    write_json(out, &parts)
+}
+
+/// What another check of the pull request holds the source review back for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Held {
+    Failed,
+    Waiting,
+    Undecided,
+}
+
+/// Claude is paid for, and a pull request merges as a whole, so Claude reads
+/// none of its apps until every other check of them all is clear. A maintainer
+/// who `accepted` what needs one, with the `merge` label, lets it through.
+fn held<'a>(checks: impl Iterator<Item = &'a Prior> + Clone, accepted: bool) -> Option<Held> {
+    let any = |o: &str| checks.clone().any(|c| c.outcome == o);
+    if any("fail") {
+        Some(Held::Failed)
+    } else if any("wait") {
+        Some(Held::Waiting)
+    } else if any("human") && !accepted {
+        Some(Held::Undecided)
+    } else {
+        None
+    }
+}
+
+/// The check for an app Claude does not read now, if it does not: another
+/// check holds it back, an `earlier` review of the same release stands in for
+/// it, or the workflow says why not (`limit`).
+fn gate(held: Option<Held>, limit: Option<&str>, earlier: Option<Check>) -> Option<Check> {
+    let not_run = |why: &str| Some(Check::new(SOURCE, Outcome::Human, format!("Not run: {why}")));
+    match held {
+        Some(Held::Failed) => not_run("another check failed."),
+        Some(Held::Waiting) => Some(Check::new(SOURCE, Outcome::Wait, "Runs once the other checks pass.")),
+        _ if earlier.is_some() => earlier,
+        Some(Held::Undecided) => {
+            not_run("another check needs a maintainer first. Adding the `merge` label accepts it and runs this review.")
+        }
+        None => limit.and_then(|why| not_run(&plain(why))),
+    }
+}
+
+impl Check {
+    pub fn new(name: &'static str, outcome: Outcome, detail: impl Into<String>) -> Check {
+        Check {
+            name,
+            outcome,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// Text from the source or a tool, safe in a comment: no markup, links or
+/// mentions of its own.
+pub fn plain(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '`' => out.push('\''),
+            '|' => out.push('/'),
+            '<' => out.push('‹'),
+            '>' => out.push('›'),
+            '[' => out.push('('),
+            ']' => out.push(')'),
+            '@' => out.push_str("@\u{2060}"),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn prior(outcomes: &[&str]) -> Vec<Prior> {
+        outcomes.iter().map(|o| Prior { outcome: o.to_string() }).collect()
+    }
+
+    fn outcome(held: Option<Held>, earlier: Option<Check>) -> Option<Outcome> {
+        gate(held, None, earlier).map(|c| c.outcome)
+    }
+
+    #[test]
+    fn claude_reads_only_once_every_other_check_is_clear() {
+        let held = |outcomes: &[&str]| held(prior(outcomes).iter(), false);
+        assert_eq!(held(&["pass", "noted", "unproven"]), None);
+        assert_eq!(held(&["pass", "human"]), Some(Held::Undecided));
+        assert_eq!(held(&["human", "wait"]), Some(Held::Waiting));
+        assert_eq!(held(&["wait", "fail"]), Some(Held::Failed));
+
+        assert_eq!(outcome(None, None), None);
+        assert_eq!(outcome(Some(Held::Undecided), None), Some(Outcome::Human));
+        assert_eq!(outcome(Some(Held::Waiting), None), Some(Outcome::Wait));
+        assert_eq!(outcome(Some(Held::Failed), None), Some(Outcome::Human));
+    }
+
+    #[test]
+    fn a_maintainer_accepts_what_needs_one_but_not_a_failed_or_waiting_check() {
+        let held = |outcomes: &[&str]| held(prior(outcomes).iter(), true);
+        assert_eq!(held(&["pass", "human"]), None);
+        assert_eq!(held(&["human", "wait"]), Some(Held::Waiting));
+        assert_eq!(held(&["human", "fail"]), Some(Held::Failed));
+    }
+
+    #[test]
+    fn the_workflow_limit_stops_a_review() {
+        let held = gate(None, Some("the pull request is a draft."), None).unwrap();
+        assert_eq!(
+            (held.outcome, held.detail.as_str()),
+            (Outcome::Human, "Not run: the pull request is a draft.")
+        );
+    }
+
+    #[test]
+    fn an_earlier_review_of_the_release_stands_in() {
+        let earlier = || {
+            Some(Check::new(
+                SOURCE,
+                Outcome::Pass,
+                "From the last review of this release: clean.",
+            ))
+        };
+        let draft = gate(None, Some("the pull request is a draft."), earlier()).unwrap();
+        assert_eq!(draft.outcome, Outcome::Pass);
+        assert_eq!(outcome(None, earlier()), Some(Outcome::Pass));
+        assert_eq!(outcome(Some(Held::Undecided), earlier()), Some(Outcome::Pass));
+        assert_eq!(outcome(Some(Held::Failed), earlier()), Some(Outcome::Human));
+        assert_eq!(outcome(Some(Held::Waiting), earlier()), Some(Outcome::Wait));
+    }
+}

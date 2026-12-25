@@ -1,0 +1,15 @@
+name = "gz"
+repository = "https://github.com/babang1da/rattle-gz"
+description = "Compresses .gz files on every core and unpacks them, with GNU gzip's flags."
+category = "terminal"
+alternatives_to = [
+  { name = "gzip", relation = "partial", notes = "Holds the whole file in memory; larger files still need gzip.", compared_on = "linux", checked = "2026-12-22" },
+  { name = "pigz", relation = "partial", notes = "Holds the whole file in memory; larger files still need pigz.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["gz"]
+keywords = ["compression", "gunzip", "zcat", "deflate"]
+
+[install.linux]
+type = "github-release"
+asset_pattern = "gz-linux-x86_64"
+arches = ["x86_64"]

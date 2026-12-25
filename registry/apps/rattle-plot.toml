@@ -1,0 +1,9 @@
+name = "plot"
+repository = "https://github.com/babang1da/rattle-plot"
+description = "Draws line, bar, scatter, area, histogram, heatmap and box charts from a few lines of text, and warns about mistakes in them."
+category = "data"
+alternatives_to = [
+  { name = "Matplotlib", relation = "partial", notes = "Seven chart types from a short text file. No Python API, annotations or interactive charts.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["plot"]
+keywords = ["chart", "ai agent", "mcp", "csv", "graph"]

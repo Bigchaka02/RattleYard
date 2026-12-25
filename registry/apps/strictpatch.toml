@@ -1,0 +1,9 @@
+name = "strictpatch"
+repository = "https://github.com/Moha-df/strictpatch"
+description = "Applies search-and-replace edits to files only when every block matches exactly once, or changes nothing."
+category = "development"
+alternatives_to = [
+  { name = "patch", relation = "partial", notes = "Reads search-and-replace blocks, not unified diffs, so existing .patch files do not work.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["strictpatch"]
+keywords = ["ai agent", "edit files", "search replace"]

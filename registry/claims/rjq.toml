@@ -1,0 +1,6 @@
+[proofs-checked]
+version = "v0.3.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnshulDesai/rjq/blob/a248455f8abeb69638139f10387354e9dd29180a/README.md"
+quote = "From v0.2.0 the Linux x86-64 release is built with Rattle and its proofs pass, with every math builtin matching jq bit for bit."

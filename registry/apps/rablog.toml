@@ -1,0 +1,15 @@
+name = "rablog"
+repository = "https://github.com/nwnuyhs/rablog"
+description = "Builds a static blog from a folder of Markdown files, with RSS, a sitemap and live preview."
+category = "development"
+alternatives_to = [
+  { name = "Hugo", relation = "partial", notes = "Made for blogs, with its own themes and settings. Hugo themes and templates do not work.", compared_on = "linux", checked = "2026-12-22" },
+  { name = "Jekyll", relation = "partial", notes = "Made for blogs, with its own themes and settings. Liquid templates and Jekyll plugins do not work.", compared_on = "linux", checked = "2026-12-22" },
+]
+binaries = ["rablog"]
+keywords = ["blog", "static site", "markdown"]
+
+[install.linux]
+type = "github-release"
+asset_pattern = "rablog"
+arches = ["x86_64"]

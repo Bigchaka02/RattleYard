@@ -1,0 +1,7 @@
+[proofs-checked]
+version = "v0.1.0"
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/smol-hu/plotlet/blob/055e497e11ef0d5fa521b98584fc54a1472979de/proofs/VERDICT.txt"
+quote = "bazel-bin/cli/plotlet: 752696 bytes, sha256 c69f17232a5f1e577d349f13b7a1cec51735d4d096e4b239747a4fa1eeb204ae"
+note = "Its proof record names the exact file in the release."

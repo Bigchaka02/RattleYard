@@ -1,0 +1,7 @@
+[proofs-checked]
+version = "v0.1.1"
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/wwq0327/mojian/blob/60d0288e29a2d020eeb414f73f86fb26b17c80a4/README.md"
+quote = "FFI 外壳 //src:mojian 使用 proved = False，不在证明范围内"
+note = "Covers the Markdown core, but not its doc and state modules, which open files and keep the window's size. The window, written in C, and the finished program are not proved."

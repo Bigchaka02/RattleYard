@@ -1,0 +1,101 @@
+name: Site
+
+# Builds rattleyard.example from the published index and puts it on GitHub
+# Pages. Its links start at the root, so it needs a domain of its own. Asleep
+# until the repository variables RATTLEYARD_LIVE and RATTLEYARD_SITE are both
+# "true". Before that it runs by hand only, once the Registry workflow
+# published an index.
+on:
+  workflow_run:
+    workflows: [Registry]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ["site/**", "crates/core/src/bin/rattleyard-site.rs", "crates/core/src/bin/rattleyard-site/**", "docs/assets/hero.png", "crates/rattleyard/assets/logo-*.png", "crates/site-web/**", "crates/xtask/src/site_web.rs", "Cargo.lock", ".github/workflows/site.yml"]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A run that is asleep has a group of its own, so it never replaces one by hand.
+concurrency:
+  group: site-${{ (vars.RATTLEYARD_LIVE == 'true' && vars.RATTLEYARD_SITE == 'true' || github.event_name == 'workflow_dispatch') && 'publish' || github.run_id }}
+
+# Build and deploy are separate jobs. In one job, deploy-pages sometimes looked
+# for the artifact a fraction of a second after the upload and found none
+# (actions/deploy-pages#451), and a re-run then failed on two artifacts. The
+# gap between jobs gives GitHub time to list it, and a failed deploy can be
+# re-run on its own.
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.RATTLEYARD_LIVE == 'true' && vars.RATTLEYARD_SITE == 'true' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the search
+        run: cargo xtask site-web
+      - name: Build the pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RATTLEYARD_PICTURES: require
+        run: |
+          # The Registry workflow replaces this asset with --clobber, which
+          # leaves a moment without it.
+          for i in 1 2 3 4 5; do
+            gh release download registry -p index.json --clobber && break
+            [ "$i" = 5 ] && exit 1
+            sleep 10
+          done
+          RATTLEYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
+          # Authors of merged pull requests, most first, then anyone else
+          # GitHub counts commits for. rattleyard-site leaves out the team and bots.
+          {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=closed&per_page=100" \
+              --jq '.[] | select(.merged_at != null and .user.type == "User") | .user.login' \
+              | sort | uniq -c | sort -k1,1nr -k2 | awk '{ print $2 }'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/contributors?per_page=100" \
+              --jq '.[] | select(.type == "User") | .login'
+          } > contributors.txt || : > contributors.txt
+          RATTLEYARD_CONTRIBUTORS=$PWD/contributors.txt
+          git log --diff-filter=A --format='commit %H' --name-only -- 'registry/apps/*.toml' \
+            | awk '/^commit / { sha = $2; next } /\.toml$/ { n = split($0, p, "/"); sub(/\.toml$/, "", p[n]); print sha, p[n] }' > added.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/commits?path=registry/apps&per_page=100" \
+            --jq '.[] | "\(.sha) \(.author.login // "")"' > authors.txt || : > authors.txt
+          awk 'NR == FNR { if (NF == 2) login[$1] = $2; next } $1 in login { print $2, login[$1] }' authors.txt added.txt > contributed.txt
+          RATTLEYARD_CONTRIBUTED=$PWD/contributed.txt
+          export RATTLEYARD_STARS RATTLEYARD_CONTRIBUTORS RATTLEYARD_CONTRIBUTED
+          cargo run -q -p rattleyard-core --features site --bin rattleyard-site -- index.json _site target/site-web
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Say what GitHub Pages needs
+        if: github.event.repository.private
+        run: echo "::warning::The website was built but not put online, because GitHub Pages needs a public repository or a paid plan."
+      - id: deploy
+        if: ${{ !github.event.repository.private }}
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
